@@ -518,3 +518,13 @@ def test_heatmap_white_labels_meet_aa_contrast() -> None:
     """White HAPPY/NOT_HAPPY/BLOCKED cell labels clear WCAG AA 4.5:1 on their fills."""
     for fill in (pel.COLOR_HAPPY, pel.COLOR_NOT_HAPPY, pel.COLOR_BLOCKED):
         assert _wcag_contrast_ratio("#ffffff", fill) >= 4.5, fill
+
+
+def test_empty_cell_boundary_and_label_meet_contrast() -> None:
+    """Empty cells are perceptible on white via their dark stroke, and their muted label stays AA."""
+    assert _wcag_contrast_ratio(pel.COLOR_EMPTY_LINE, "#ffffff") >= 3.0
+    assert _wcag_contrast_ratio(pel.COLOR_EMPTY_LINE, pel.COLOR_EMPTY) >= 3.0
+    assert _wcag_contrast_ratio(pel.COLOR_MUTED, pel.COLOR_EMPTY) >= 4.5
+    # Colored rects keep the light line, which already clears 3:1 on each saturated fill.
+    for fill in (pel.COLOR_HAPPY, pel.COLOR_NOT_HAPPY, pel.COLOR_BLOCKED):
+        assert _wcag_contrast_ratio(pel.COLOR_LINE, fill) >= 3.0, fill

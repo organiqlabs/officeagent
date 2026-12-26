@@ -34,14 +34,19 @@ MODEL_ROLES = frozenset({"gate", "headed", "catalog"})
 PARKED_SLOT = 7
 
 # Okabe–Ito hues (same family as plot_pareto.py) darkened so white cell
-# labels clear WCAG AA 4.5:1, plus an honest empty fill.
+# labels clear WCAG AA 4.5:1, plus an honest empty fill. Colored rects keep
+# the light line (already >= 3:1 against each saturated fill, and the fills
+# themselves clear 4.5:1 against the white page); empty rects get the dark
+# COLOR_EMPTY_LINE instead, since neither the old line (1.37:1) nor the old
+# empty fill (1.11:1) was perceptible against white.
 COLOR_HAPPY = "#007E5C"
 COLOR_NOT_HAPPY = "#AA4B00"
 COLOR_BLOCKED = "#0072B2"
-COLOR_EMPTY = "#F1F3F4"
+COLOR_EMPTY = "#E3E6E8"
 COLOR_INK = "#202124"
 COLOR_MUTED = "#5f6368"
 COLOR_LINE = "#dadce0"
+COLOR_EMPTY_LINE = "#6e7781"
 
 HEATMAP_NAME = "eval2-heatmap.svg"
 COVERAGE_NAME = "eval2-coverage.svg"
@@ -627,7 +632,7 @@ def write_heatmap_svg(board: Eval2Board, out_path: Path) -> Path:
                     oracle_text = "oracle unknown"
                 else:
                     oracle_text = f"oracle {row.oracle}"
-            parts.append(f'  <rect x="{x + 4:.1f}" y="{y + 6:.1f}" width="{cell_w - 8}" height="{cell_h - 12}" rx="6" fill="{fill}" stroke="{COLOR_LINE}"/>\n')
+            parts.append(f'  <rect x="{x + 4:.1f}" y="{y + 6:.1f}" width="{cell_w - 8}" height="{cell_h - 12}" rx="6" fill="{fill}" stroke="{COLOR_EMPTY_LINE if fill == COLOR_EMPTY else COLOR_LINE}"/>\n')
             parts.append(f'  <text x="{x + cell_w / 2:.1f}" y="{y + 26:.1f}" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" fill="{ink}">{_esc(bar_text)}</text>\n')
             parts.append(f'  <text x="{x + cell_w / 2:.1f}" y="{y + 42:.1f}" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="10" fill="{ink}">{_esc(oracle_text)}</text>\n')
     parts.append(f'  <text x="{left}" y="{height - 18}" font-family="DejaVu Sans, sans-serif" font-size="10" fill="{COLOR_MUTED}">{_esc(FOOTNOTE)}</text>\n')
@@ -665,7 +670,7 @@ def write_coverage_svg(board: Eval2Board, out_path: Path) -> Path:
                 continue
             h = count * scale
             y -= h
-            parts.append(f'  <rect x="{x:.1f}" y="{y:.1f}" width="{bar_w}" height="{h:.1f}" fill="{fill}" stroke="{COLOR_LINE}" data-segment="{_esc(label)}"/>\n')
+            parts.append(f'  <rect x="{x:.1f}" y="{y:.1f}" width="{bar_w}" height="{h:.1f}" fill="{fill}" stroke="{COLOR_EMPTY_LINE if fill == COLOR_EMPTY else COLOR_LINE}" data-segment="{_esc(label)}"/>\n')
             # Direct label for every segment: color alone must not carry the category.
             if h >= 14:
                 ink = COLOR_MUTED if label == "no data" else "#ffffff"
@@ -681,7 +686,7 @@ def write_coverage_svg(board: Eval2Board, out_path: Path) -> Path:
     legend_y = height - 28
     for i, (fill, label) in enumerate(((COLOR_HAPPY, "HAPPY"), (COLOR_NOT_HAPPY, "NOT_HAPPY"), (COLOR_BLOCKED, "BLOCKED"), (COLOR_EMPTY, "no data"))):
         lx = 24 + i * 110
-        parts.append(f'  <rect x="{lx}" y="{legend_y - 10}" width="12" height="12" fill="{fill}" stroke="{COLOR_LINE}"/>\n')
+        parts.append(f'  <rect x="{lx}" y="{legend_y - 10}" width="12" height="12" fill="{fill}" stroke="{COLOR_EMPTY_LINE if fill == COLOR_EMPTY else COLOR_LINE}"/>\n')
         parts.append(f'  <text x="{lx + 18}" y="{legend_y}" font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_INK}">{label}</text>\n')
     coverage_desc = "; ".join(
         f"{model.display_name}: {board.happy_count(model.openrouter_id)} HAPPY, "
@@ -707,7 +712,7 @@ def write_cost_svg(board: Eval2Board, out_path: Path) -> Path:
         parts = [
             f'  <text x="{left}" y="28" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="{COLOR_INK}">Eval-2 headed cost for results (HAPPY cells)</text>\n',
             f'  <text x="{left}" y="46" font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_MUTED}">Hard (HAPPY) first. C²/$ = partial² / USD among successes (same shape as the string pack).</text>\n',
-            f'  <rect x="{left}" y="64" width="{width - 48}" height="40" rx="6" fill="{COLOR_EMPTY}" stroke="{COLOR_LINE}"/>\n',
+            f'  <rect x="{left}" y="64" width="{width - 48}" height="40" rx="6" fill="{COLOR_EMPTY}" stroke="{COLOR_EMPTY_LINE}"/>\n',
             f'  <text x="{width / 2:.1f}" y="89" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" fill="{COLOR_MUTED}">No HAPPY cell has recorded total_cost_usd yet</text>\n',
         ]
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -760,7 +765,7 @@ def write_partial_svg(board: Eval2Board, out_path: Path) -> Path:
         parts = [
             f'  <text x="{left}" y="28" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" fill="{COLOR_INK}">Eval-2 headed partial / cost (recorded oracle quality)</text>\n',
             f'  <text x="{left}" y="46" font-family="DejaVu Sans, sans-serif" font-size="11" fill="{COLOR_MUTED}">Hard (HAPPY) → partial → C²/$. No invented denominators.</text>\n',
-            f'  <rect x="{left}" y="64" width="{width - 48}" height="40" rx="6" fill="{COLOR_EMPTY}" stroke="{COLOR_LINE}"/>\n',
+            f'  <rect x="{left}" y="64" width="{width - 48}" height="40" rx="6" fill="{COLOR_EMPTY}" stroke="{COLOR_EMPTY_LINE}"/>\n',
             f'  <text x="{width / 2:.1f}" y="89" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" fill="{COLOR_MUTED}">No cell has recorded oracle partial yet</text>\n',
         ]
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -796,7 +801,7 @@ def write_partial_svg(board: Eval2Board, out_path: Path) -> Path:
             extras: list[str] = [row.result.product_bar or "no data"]
             if row.partial_score is not None:
                 bar_w = row.partial_score * bar_max_w
-                parts.append(f'  <rect x="{x:.1f}" y="{y - 18:.1f}" width="{bar_w:.1f}" height="16" rx="3" fill="{fill}" stroke="{COLOR_LINE}" data-partial-score="{row.partial_score:.2f}"/>\n')
+                parts.append(f'  <rect x="{x:.1f}" y="{y - 18:.1f}" width="{bar_w:.1f}" height="16" rx="3" fill="{fill}" stroke="{COLOR_EMPTY_LINE if fill == COLOR_EMPTY else COLOR_LINE}" data-partial-score="{row.partial_score:.2f}"/>\n')
                 extras.append(_format_partial(row.partial_score))
                 label_x = x + bar_w + 8
             else:
