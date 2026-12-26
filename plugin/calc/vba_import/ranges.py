@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from plugin.calc.vba_import.scope import Project
 
 RANGE_TYPES = ("range", "excel.range", "object")
+_FIELDS_BY_TYPE: dict[type, tuple[Any, ...]] = {}
 MAY_BE_RANGE = (None, "variant", *RANGE_TYPES)
 _VALUE = ("value", "value2")
 
@@ -145,7 +146,10 @@ class _Reader:
 
     def _with_fields_rewritten(self, node: N) -> N:
         """A copy of *node* with every dataclass field rewritten by ``changed``."""
-        changes = {f.name: self.changed(getattr(node, f.name)) for f in fields(cast("Any", node))}
+        node_fields = _FIELDS_BY_TYPE.get(type(node))
+        if node_fields is None:
+            node_fields = _FIELDS_BY_TYPE[type(node)] = fields(cast("Any", node))
+        changes = {f.name: self.changed(getattr(node, f.name)) for f in node_fields}
         return cast("N", replace(cast("Any", node), **changes))
 
     def changed(self, value: Any) -> Any:

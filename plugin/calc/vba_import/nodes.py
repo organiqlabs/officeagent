@@ -314,24 +314,28 @@ class Module:
 
 
 def children(node: Node) -> Iterator[Node]:
-    """The nodes directly inside *node*, in source order."""
+    """The nodes directly inside *node*, in source order.
 
-    def nodes_in(value: Any) -> Iterator[Node]:
+    Iterative stack walk: this is the traversal primitive under every
+    analysis pass, so it avoids a nested generator call per node.
+    """
+    stack: list[Any] = list(vars(node).values())
+    stack.reverse()
+    while stack:
+        value = stack.pop()
         if isinstance(value, Node):
             yield value
         elif isinstance(value, tuple):
-            for item in value:
-                yield from nodes_in(item)
-
-    for value in vars(node).values():
-        yield from nodes_in(value)
+            stack.extend(reversed(value))
 
 
 def walk(*nodes: Node) -> Iterator[Node]:
     """Every node in *nodes*, parents first, in source order."""
-    for node in nodes:
+    stack = list(reversed(nodes))
+    while stack:
+        node = stack.pop()
         yield node
-        yield from walk(*children(node))
+        stack.extend(reversed(tuple(children(node))))
 
 
 def statements(block: Block) -> Iterator[Stmt]:

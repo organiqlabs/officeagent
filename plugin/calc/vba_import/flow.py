@@ -24,9 +24,22 @@ class Return(Stmt):
     value: Expr | None
 
 
+_key_by_name: dict[str, str] = {}
+
+
 def variable_key(node: Expr) -> str | None:
-    """The ``key`` of a plain variable name, without its type mark; None for any other expression."""
-    return key(split_type_suffix(node.name)[0]) if isinstance(node, Name) else None
+    """The ``key`` of a plain variable name, without its type mark; None for any other expression.
+
+    Names repeat across every analysis pass over a procedure, so the
+    suffix-stripped key is cached by the raw spelling.
+    """
+    if not isinstance(node, Name):
+        return None
+    cached = _key_by_name.get(node.name)
+    if cached is None:
+        cached = key(split_type_suffix(node.name)[0])
+        _key_by_name[node.name] = cached
+    return cached
 
 
 def assigned_name(statement: Stmt) -> str | None:
