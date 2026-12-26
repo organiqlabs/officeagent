@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.framework.errors import DocumentDisposedError, ToolExecutionError
-from plugin.writer.html_export import _apply_image_export_options, _inject_header_field_attributes, _range_to_content_via_temp_doc, strip_embedded_image_data
+from plugin.writer.html_export import _apply_image_export_options, _inject_header_field_attributes, range_to_content_via_temp_doc, strip_embedded_image_data
 from plugin.tests.testing_utils import DisposedException, FakeUnoEnum
 
 
@@ -35,7 +35,7 @@ def _para(style: str):
 
 
 def _run_range_export(elements=None, *, temp_doc=None, has_style: bool = True, set_style_raises: bool = False, portions_fn=None, xhtml: str = "<p>Hello</p><p>Hello</p>", export_side_effect=None, autostyle_return=None, passthrough_semantic: bool = True, walk_warnings: list[str] | None = None):
-    """Run _range_to_content_via_temp_doc with standard mocked collaborators."""
+    """Run range_to_content_via_temp_doc with standard mocked collaborators."""
     from contextlib import ExitStack
     from plugin.writer.html_export import _AutostyleMaps
 
@@ -92,7 +92,7 @@ def _run_range_export(elements=None, *, temp_doc=None, has_style: bool = True, s
         stack.enter_context(patch("plugin.writer.html_export.inject_exported_math_tex", side_effect=lambda model, ctx, content: content))
         if passthrough_semantic:
             stack.enter_context(patch("plugin.writer.html_export.xhtml_post.xhtml_to_semantic_html", side_effect=lambda xhtml_arg, *args, **kwargs: xhtml_arg))
-        html = _range_to_content_via_temp_doc(model, MagicMock(), 0, 0, None, walk_warnings=walk_warnings, source_range=source)
+        html = range_to_content_via_temp_doc(model, MagicMock(), 0, 0, None, walk_warnings=walk_warnings, source_range=source)
     return html, temp_cursor, temp_doc, autostyle_mock
 
 
@@ -210,7 +210,7 @@ def test_xtext_to_content_raises_when_scratch_missing():
 
 def test_range_export_raises_when_scratch_missing():
     with patch("plugin.writer.html_export.new_blank_writer", return_value=None), pytest.raises(ToolExecutionError, match="no scratch document"):
-        _range_to_content_via_temp_doc(MagicMock(), MagicMock(), 0, 5, None)
+        range_to_content_via_temp_doc(MagicMock(), MagicMock(), 0, 5, None)
 
 
 def test_full_export_disposal_does_not_fall_back():
@@ -330,7 +330,7 @@ def test_selection_compare_failure_is_not_a_silent_skip(exc, expected, match):
         patch("plugin.writer.html_ruby.ruby_spans_in_window", return_value=[]),
         pytest.raises(expected, match=match),
     ):
-        _range_to_content_via_temp_doc(MagicMock(), MagicMock(), 0, 0, None, source_range=source)
+        range_to_content_via_temp_doc(MagicMock(), MagicMock(), 0, 0, None, source_range=source)
 
 
 def test_trim_to_source_does_not_swallow_get_start():

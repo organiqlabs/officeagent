@@ -162,7 +162,7 @@ def _infrastructure_status(payload: dict[str, Any]) -> str | None:
     return None if status == "200 OK" else status
 
 
-def _send_execution_result(start_response: Any, result_payload: Any, req_id: Any, *, error_status: str = "200 OK") -> list[bytes]:
+def send_execution_result(start_response: Any, result_payload: Any, req_id: Any, *, error_status: str = "200 OK") -> list[bytes]:
     """Send worker result (raw JSON bytes, pool error status, or serialized dict).
 
     Eval errors stay HTTP 200 so the sheet shows them. Pass *error_status*
@@ -209,7 +209,7 @@ ResetFn = Callable[..., dict[str, Any]]
 # =============================================================================
 
 
-def _drain_body_before_error(environ: dict[str, Any], max_bytes: int = 1024 * 1024) -> None:
+def drain_body_before_error(environ: dict[str, Any], max_bytes: int = 1024 * 1024) -> None:
     """Read the unread request body before an error reply so the client does not get a TCP RST.
 
     Reads stop after one second (each read's socket timeout is the time left,
@@ -378,7 +378,7 @@ def _read_request_body(environ: dict[str, Any], settings: ComputeSettings, start
         rc.close_connection = True
         return None, _error(start_response, ec.BAD_FRAMING, "Invalid Content-Length")
     if content_length > settings.max_body_bytes:
-        _drain_body_before_error(environ, max_bytes=64 * 1024)
+        drain_body_before_error(environ, max_bytes=64 * 1024)
         rc.close_connection = True
         return None, _error(start_response, ec.PAYLOAD_TOO_LARGE, "Request body too large")
 
@@ -574,7 +574,7 @@ def _authenticate_or_401(environ: dict[str, Any], settings: ComputeSettings, sta
     if auth_err is not None:
         remote_addr = str(environ.get("REMOTE_ADDR") or "")
         _log_auth_warning(remote_addr, auth_err)
-        _drain_body_before_error(environ)
+        drain_body_before_error(environ)
         return _error(start_response, ec.UNAUTHORIZED, "Unauthorized", extra_headers=[("WWW-Authenticate", "Bearer")])
     return _check_keyless_cors(environ, settings, start_response)
 
@@ -806,7 +806,7 @@ def _handle_execute(environ: dict[str, Any], start_response: Any, settings: Comp
     # Resolved per request (shutdown can replace the pool); after validation so a bad request does not start workers.
     run_execute = get_execute()
     result_payload = run_execute(code=code, data_json=parts.data_json, session_id=session_id, init_script=init_script, req_id=req_id, deadline=admission.deadline, calc_settings=parts.calc_settings)
-    return _send_execution_result(start_response, result_payload, req_id)
+    return send_execution_result(start_response, result_payload, req_id)
 
 
 def _handle_session_reset(environ: dict[str, Any], start_response: Any, settings: ComputeSettings, admission: _Admission, *, get_reset: Callable[[], ResetFn]) -> list[bytes]:
@@ -830,7 +830,7 @@ def _handle_session_reset(environ: dict[str, Any], start_response: Any, settings
     if result_payload.get("status") == "error":
         # Unmapped reset failures are a server fault (500). Mapped codes
         # (503, 413, 400) stay on the shared table.
-        return _send_execution_result(start_response, result_payload, req_id, error_status="500 Internal Server Error")
+        return send_execution_result(start_response, result_payload, req_id, error_status="500 Internal Server Error")
 
     ok_resp: dict[str, Any] = {"status": "ok"}
     return _start_json(start_response, "200 OK", _inject_req_id(ok_resp, req_id))
@@ -873,7 +873,7 @@ def _handle_vision(environ: dict[str, Any], start_response: Any, settings: Compu
 
     vision_pool = _vision().get_vision_pool(settings)
     result_payload = vision_pool.execute(helper=helper, image=image_bytes, file_path=path_str, params=params, req_id=req_id, allow_paths=settings.ocr_allow_paths, deadline=admission.deadline)
-    return _send_execution_result(start_response, result_payload, req_id)
+    return send_execution_result(start_response, result_payload, req_id)
 
 
 def _handle_cells_sync(environ: dict[str, Any], start_response: Any, settings: ComputeSettings, admission: _Admission, *, get_mirror: Callable[[], GeometricSessionManager]) -> list[bytes]:

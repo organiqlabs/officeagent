@@ -46,7 +46,7 @@ register_alias_importer()
 # split_grid field on this pipe. Cython flatten stays on the LibrePy host.
 
 
-def _handle_request(req: dict[str, Any]) -> dict[str, Any]:
+def handle_request(req: dict[str, Any]) -> dict[str, Any]:
     req_id = req.get("id")
     action = req.get("action")
 
@@ -162,7 +162,7 @@ def _handle_request(req: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> int:
-    return run_compute_worker(_handle_request)
+    return run_compute_worker(handle_request)
 
 
 if __name__ == "__main__":

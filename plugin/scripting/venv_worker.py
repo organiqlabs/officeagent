@@ -108,7 +108,7 @@ _RETIRED_MESSAGE = "Python worker was replaced by a new venv path and will not b
 _SHARED_WORKER_RESTART_HINT = " Shared Python process restarted (all workbooks)."
 
 
-def _worker_error_message(exc: BaseException) -> str:
+def worker_error_message(exc: BaseException) -> str:
     """Build a short user-facing worker error without subprocess command paths."""
     if isinstance(exc, subprocess.TimeoutExpired):
         return f"Python worker failed: timed out after {exc.timeout} seconds"
@@ -223,7 +223,7 @@ def kill_live_warm_processes() -> int:
 
 
 @dataclass
-class _TurnState:
+class TurnState:
     """Replay guards for one request; survives an exception out of the read loop."""
 
     execution_started: bool = False
@@ -234,7 +234,7 @@ class _TurnState:
         return self.execution_started or self.dispatched_intermediate
 
 
-def _classify_read_failure(exc: BaseException, state: _TurnState) -> NotStarted | FailedAfterStart:
+def classify_read_failure(exc: BaseException, state: TurnState) -> NotStarted | FailedAfterStart:
     if isinstance(exc, (subprocess.TimeoutExpired, IpcPartialFrameTimeout)):
         return FailedAfterStart(exc, "read_timeout")
     if isinstance(exc, ValueError):
@@ -292,16 +292,37 @@ class PythonWorkerManager:
     exe: str
     env: dict[str, str]
     pool: str = WORKER_POOL_DEFAULT
+    _harness_path: str
+    _command_wrapper: Callable[..., list[str]]
+    _warm_timeout_sec: float
+    _host_read_grace_sec: float
     _primed: bool
     _primed_generation: int
     _retired: bool
     _warm: WarmChild | None
     _warm_lock: threading.Lock
 
-    def __init__(self, exe: str, env: dict[str, str], *, pool: str = WORKER_POOL_DEFAULT) -> None:
+    def __init__(
+        self,
+        exe: str,
+        env: dict[str, str],
+        *,
+        pool: str = WORKER_POOL_DEFAULT,
+        harness_path: str | None = None,
+        command_wrapper: Callable[..., list[str]] | None = None,
+        warm_timeout_sec: float | None = None,
+        host_read_grace_sec: float | None = None,
+    ) -> None:
         self.exe = exe
         self.env = _worker_env(env)
         self.pool = pool
+        # Injectable spawn seams (tests pass a stub harness script and an
+        # identity wrapper instead of monkeypatching module globals); None
+        # keeps the production defaults resolved at construction time.
+        self._harness_path = harness_path if harness_path is not None else _HARNESS_PATH
+        self._command_wrapper = command_wrapper if command_wrapper is not None else wrap_worker_command
+        self._warm_timeout_sec = WARM_WORKER_TIMEOUT_SEC if warm_timeout_sec is None else warm_timeout_sec
+        self._host_read_grace_sec = HOST_IPC_READ_GRACE_SEC if host_read_grace_sec is None else host_read_grace_sec
         self._warm = None
         # Guards _warm, _retired, env, and the warm spec; never held across a lease, retire(), or I/O.
         self._warm_lock = threading.Lock()
@@ -324,9 +345,9 @@ class PythonWorkerManager:
                 self._warm = WarmChild(
                     ChildSpec(
                         name=f"venv:{self.pool}",
-                        argv=[self.exe, _HARNESS_PATH],
+                        argv=[self.exe, self._harness_path],
                         env=dict(self.env),
-                        command_wrapper=wrap_worker_command,
+                        command_wrapper=self._command_wrapper,
                         max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES,
                         # log_start_failure=False: a missing interpreter must stay OSError (systemd retry depends on it).
                         log_start_failure=False,
@@ -499,7 +520,7 @@ class PythonWorkerManager:
         """Prime auto-imports once per warm-child generation. Returns error dict or None."""
         if self._primed and self._primed_generation == leased.generation and self._is_worker_alive():
             return None
-        prime = self._execute_ipc_unlocked(ExecRequest(code="result = None", timeout_sec=WARM_WORKER_TIMEOUT_SEC, cancel=cancel), leased=leased)
+        prime = self._execute_ipc_unlocked(ExecRequest(code="result = None", timeout_sec=int(self._warm_timeout_sec), cancel=cancel), leased=leased)
         if isinstance(prime, RetryWithNewLease):
             return prime.error
         if prime.get("status") != "ok":
@@ -549,13 +570,13 @@ class PythonWorkerManager:
         resend on the fresh child runs the script once.
         """
         self._terminate_worker()
-        return RetryWithNewLease(self._err(code, _worker_error_message(exc), attempt=2))
+        return RetryWithNewLease(self._err(code, worker_error_message(exc), attempt=2))
 
     def _fail_ipc_no_replay(self, exc: BaseException) -> dict[str, Any]:
         """Terminal IPC failure after the request may have run. Same text at each site."""
         return self._fail_no_replay("WORKER_IPC_ERROR", f"Python worker failed: {exc}{_SHARED_WORKER_RESTART_HINT}")
 
-    def _read_until_terminal(self, stdout: IO[bytes], stdin: IO[bytes], req: ExecRequest, state: _TurnState, *, host_read_timeout_sec: float, write_timeout_sec: float, allowed_tools: frozenset[str] | None, resolved_script_session_id: str | None) -> Terminal | NotStarted | FailedAfterStart:
+    def _read_until_terminal(self, stdout: IO[bytes], stdin: IO[bytes], req: ExecRequest, state: TurnState, *, host_read_timeout_sec: float, write_timeout_sec: float, allowed_tools: frozenset[str] | None, resolved_script_session_id: str | None) -> Terminal | NotStarted | FailedAfterStart:
         """Serve intermediate frames until a terminal one; flags go into *state*.
 
         *state* is the caller's object so its except handlers still see
@@ -618,7 +639,7 @@ class PythonWorkerManager:
                     continue
                 return Terminal(response)
         except (subprocess.TimeoutExpired, IpcPartialFrameTimeout, ValueError, OSError, RuntimeError) as exc:
-            return _classify_read_failure(exc, state)
+            return classify_read_failure(exc, state)
 
     def _execute_ipc_unlocked(self, req: ExecRequest, *, leased: Lease) -> dict[str, Any] | RetryWithNewLease:
         wire = req.wire()
@@ -645,7 +666,7 @@ class PythonWorkerManager:
             # The host read timeout includes a grace buffer so the child's in-process
             # signal/thread timeout fires first and returns a clean error frame without
             # terminating the warm subprocess (preserving shared workbook sessions).
-            host_read_timeout_sec = float(timeout_sec) + float(HOST_IPC_READ_GRACE_SEC)
+            host_read_timeout_sec = float(timeout_sec) + float(self._host_read_grace_sec)
             try:
                 self._write_frame_with_timeout(stdin, wire, timeout_sec=write_timeout_sec, label="request")
             except IpcFrameError as e:
@@ -662,7 +683,7 @@ class PythonWorkerManager:
             code = "VENV_TIMEOUT" if isinstance(e, subprocess.TimeoutExpired) else "WORKER_IPC_ERROR"
             return self._retry_after_kill(code, e)
 
-        state = _TurnState()
+        state = TurnState()
         outcome = self._read_until_terminal(stdout, stdin, req, state, host_read_timeout_sec=host_read_timeout_sec, write_timeout_sec=write_timeout_sec, allowed_tools=allowed_tools, resolved_script_session_id=resolved_script_session_id)
 
         if isinstance(outcome, NotStarted):
@@ -676,7 +697,7 @@ class PythonWorkerManager:
                 return self._fail_no_replay("CANCELLED", "Python worker stopped by user")
             if outcome.kind == "read_timeout":
                 log.warning("Python worker read timed out: %s", outcome.error)
-                return self._fail_no_replay("VENV_TIMEOUT", _worker_error_message(outcome.error) + _SHARED_WORKER_RESTART_HINT, details={"timeout_sec": timeout_sec})
+                return self._fail_no_replay("VENV_TIMEOUT", worker_error_message(outcome.error) + _SHARED_WORKER_RESTART_HINT, details={"timeout_sec": timeout_sec})
             # kind "ipc": a rejected frame, a pipe error after the script may have run, or stdout
             # closed after start. Resending this id could run the script, or a tool it called, twice.
             log.warning("Python worker IPC failed (not replaying): %s", outcome.error)
@@ -894,7 +915,7 @@ def shutdown_venv_workers_for_tests() -> None:
 # --- Public entrypoints ---
 
 
-def _resolve_worker_python(*, pool: str = WORKER_POOL_DEFAULT) -> tuple[str | None, dict[str, Any] | None]:
+def resolve_worker_python(*, pool: str = WORKER_POOL_DEFAULT) -> tuple[str | None, dict[str, Any] | None]:
     """Return (exe, error_response) for the configured venv / LO interpreter.
 
     Config is process-global (``get_config``), so no UNO context is needed.
@@ -928,7 +949,7 @@ def get_worker_manager(*, pool: str = WORKER_POOL_DEFAULT) -> tuple[PythonWorker
     ``python -O`` strips asserts, and a missing interpreter must still return
     the error dict.
     """
-    exe, err = _resolve_worker_python(pool=pool)
+    exe, err = resolve_worker_python(pool=pool)
     if exe is None:
         return None, err
     child_env = scrub_subprocess_env(dict(os.environ))

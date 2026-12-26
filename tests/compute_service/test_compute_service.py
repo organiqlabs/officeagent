@@ -24,7 +24,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from compute_service.config import ComputeSettings, ConfigError, clamp_timeout_ms, load_settings
-from compute_service.formula_worker import _handle_request
+from compute_service.formula_worker import handle_request
 from compute_service.formula_pool import FormulaProcessPool, shutdown_formula_pool
 from compute_service.json_egress import normalize_execute_response, sanitize_for_strict_json, to_dumb_json_value
 from tests.compute_service.multipart_encode import encode_multipart_vision
@@ -296,52 +296,52 @@ class TestTimeoutHelpers:
     def test_max_timeout_sec_1800_honored(self) -> None:
         assert clamp_timeout_ms(1_200_000, default=30, maximum=1800) == 1200
         assert clamp_timeout_ms(99_999_000, default=30, maximum=1800) == 1800
-        res = json.loads(_handle_request({"code": "result = 42", "timeout_sec": 1200})["result_json"])
+        res = json.loads(handle_request({"code": "result = 42", "timeout_sec": 1200})["result_json"])
         assert res["status"] == "ok"
         assert res["result"] == 42
-        res2 = json.loads(_handle_request({"code": "result = 43", "timeout_sec": 1200})["result_json"])
+        res2 = json.loads(handle_request({"code": "result = 43", "timeout_sec": 1200})["result_json"])
         assert res2["status"] == "ok"
         assert res2["result"] == 43
 
 
 class TestExecuteLocal:
     def test_no_session_id_runs_isolated(self) -> None:
-        r1 = json.loads(_handle_request({"code": "x = 7\nresult = x"})["result_json"])
+        r1 = json.loads(handle_request({"code": "x = 7\nresult = x"})["result_json"])
         assert r1["status"] == "ok" and r1["result"] == 7
-        r2 = json.loads(_handle_request({"code": "result = x"})["result_json"])
+        r2 = json.loads(handle_request({"code": "result = x"})["result_json"])
         assert r2["status"] == "error"
 
     def test_session_id_keeps_state(self) -> None:
         sid = "shared-test-session"
-        r1 = json.loads(_handle_request({"code": "x = 11\nresult = x", "session_id": sid})["result_json"])
+        r1 = json.loads(handle_request({"code": "x = 11\nresult = x", "session_id": sid})["result_json"])
         assert r1["status"] == "ok" and r1["result"] == 11
-        r2 = json.loads(_handle_request({"code": "result = x + 1", "session_id": sid})["result_json"])
+        r2 = json.loads(handle_request({"code": "result = x + 1", "session_id": sid})["result_json"])
         assert r2["status"] == "ok" and r2["result"] == 12
 
     def test_large_matrix_is_nested_lists_not_split_grid(self) -> None:
-        r = json.loads(_handle_request({"code": "import numpy as np\nresult = np.arange(120).reshape(10, 12)"})["result_json"])
+        r = json.loads(handle_request({"code": "import numpy as np\nresult = np.arange(120).reshape(10, 12)"})["result_json"])
         assert r["status"] == "ok"
         assert isinstance(r["result"], list)
         assert r["result"][9][-1] == 119
         assert "__wa_payload__" not in (r["result"] if isinstance(r["result"], dict) else {})
 
     def test_nan_in_result_is_null(self) -> None:
-        r = json.loads(_handle_request({"code": "result = float('nan')"})["result_json"])
+        r = json.loads(handle_request({"code": "result = float('nan')"})["result_json"])
         assert r["status"] == "ok"
         assert r["result"] is None
         json.dumps(r, allow_nan=False)
 
     def test_init_script_shared_seeds_session(self) -> None:
         sid = "shared-init-session"
-        r1 = json.loads(_handle_request({"code": "CELL = 1\nresult = HELPER + 1", "session_id": sid, "init_script": "HELPER = 41"})["result_json"])
+        r1 = json.loads(handle_request({"code": "CELL = 1\nresult = HELPER + 1", "session_id": sid, "init_script": "HELPER = 41"})["result_json"])
         assert r1["status"] == "ok", r1
         assert r1["result"] == 42
-        r2 = json.loads(_handle_request({"code": "result = HELPER + CELL + 1", "session_id": sid, "init_script": "HELPER = 41"})["result_json"])
+        r2 = json.loads(handle_request({"code": "result = HELPER + CELL + 1", "session_id": sid, "init_script": "HELPER = 41"})["result_json"])
         assert r2["status"] == "ok", r2
         assert r2["result"] == 43
 
     def test_init_script_isolated_seeds_request(self) -> None:
-        r = json.loads(_handle_request({"code": "result = HELPER", "init_script": "HELPER = 7"})["result_json"])
+        r = json.loads(handle_request({"code": "result = HELPER", "init_script": "HELPER = 7"})["result_json"])
         assert r["status"] == "ok", r
         assert r["result"] == 7
 
@@ -351,8 +351,8 @@ class TestExecuteLocal:
 
         init = "ONCE_ISO = 7"
         with patch.object(vs, "_run_on_executor", wraps=vs._run_on_executor) as mock_run:
-            r1 = json.loads(_handle_request({"code": "result = ONCE_ISO", "init_script": init})["result_json"])
-            r2 = json.loads(_handle_request({"code": "result = ONCE_ISO + 1", "init_script": init})["result_json"])
+            r1 = json.loads(handle_request({"code": "result = ONCE_ISO", "init_script": init})["result_json"])
+            r2 = json.loads(handle_request({"code": "result = ONCE_ISO + 1", "init_script": init})["result_json"])
         assert r1["status"] == "ok" and r1["result"] == 7, r1
         assert r2["status"] == "ok" and r2["result"] == 8, r2
         # One init execution + two isolated cell executions (not init twice).
@@ -365,8 +365,8 @@ class TestExecuteLocal:
         sid = "shared-init-once"
         init = "ONCE_SHARED = 10"
         with patch.object(vs, "_run_on_executor", wraps=vs._run_on_executor) as mock_run:
-            r1 = json.loads(_handle_request({"code": "result = ONCE_SHARED", "session_id": sid, "init_script": init})["result_json"])
-            r2 = json.loads(_handle_request({"code": "result = ONCE_SHARED + 1", "session_id": sid, "init_script": init})["result_json"])
+            r1 = json.loads(handle_request({"code": "result = ONCE_SHARED", "session_id": sid, "init_script": init})["result_json"])
+            r2 = json.loads(handle_request({"code": "result = ONCE_SHARED + 1", "session_id": sid, "init_script": init})["result_json"])
         assert r1["status"] == "ok" and r1["result"] == 10, r1
         assert r2["status"] == "ok" and r2["result"] == 11, r2
         assert mock_run.call_count == 3
@@ -375,9 +375,9 @@ class TestExecuteLocal:
     @pytest.mark.parametrize("removed", [None, "  \n\t"], ids=["absent", "blank"])
     def test_shared_init_removed_drops_old_bindings(self, removed: str | None) -> None:
         sid = "shared-init-removed"
-        r1 = json.loads(_handle_request({"code": "CELL = 1\nresult = OLD_INIT", "session_id": sid, "init_script": "OLD_INIT = 5"})["result_json"])
+        r1 = json.loads(handle_request({"code": "CELL = 1\nresult = OLD_INIT", "session_id": sid, "init_script": "OLD_INIT = 5"})["result_json"])
         assert r1["status"] == "ok" and r1["result"] == 5, r1
-        r2 = json.loads(_handle_request({"code": "result = OLD_INIT", "session_id": sid, "init_script": removed})["result_json"])
+        r2 = json.loads(handle_request({"code": "result = OLD_INIT", "session_id": sid, "init_script": removed})["result_json"])
         assert r2["status"] == "error" and "OLD_INIT" in r2["error"], r2
 
 
@@ -1361,11 +1361,11 @@ class TestRequestBodyLimits:
 
     @pytest.mark.parametrize("raw_len", ["+12", " 12 ", "1_0", "-1", "²"])
     def test_drain_body_closes_on_non_ascii_digit_content_length(self, raw_len: str) -> None:
-        from compute_service.server import _drain_body_before_error
+        from compute_service.server import drain_body_before_error
 
         stream = io.BytesIO(b"123456789012")
         environ = {"CONTENT_LENGTH": raw_len, "wsgi.input": stream}
-        _drain_body_before_error(environ)
+        drain_body_before_error(environ)
         assert request_conn(environ).close_connection is True
         assert stream.tell() == 0
 
@@ -2110,8 +2110,8 @@ def test_admission_permits_leave_two_listeners() -> None:
     ],
 )
 def test_send_execution_result_status_mapping(payload: dict[str, Any], req_id: str, expected_status: str, expected_code: str) -> None:
-    """_send_execution_result maps result codes and empty result_json to HTTP statuses."""
-    from compute_service.server import _send_execution_result
+    """send_execution_result maps result codes and empty result_json to HTTP statuses."""
+    from compute_service.server import send_execution_result
 
     status_holder: list[str] = []
 
@@ -2119,7 +2119,7 @@ def test_send_execution_result_status_mapping(payload: dict[str, Any], req_id: s
         status_holder.append(status)
         del resp_headers
 
-    out = _send_execution_result(start_response, payload, req_id)
+    out = send_execution_result(start_response, payload, req_id)
     parsed = json.loads(b"".join(out))
     assert status_holder[0].startswith(expected_status)
     assert parsed.get("code") == expected_code
@@ -2129,7 +2129,7 @@ def test_send_execution_result_status_mapping(payload: dict[str, Any], req_id: s
 
 def test_result_json_worker_fault_bytes_are_forwarded_at_200() -> None:
     """The host must not re-dumps or re-status a forwarded cell body."""
-    from compute_service.server import _send_execution_result
+    from compute_service.server import send_execution_result
 
     raw = b'{"status":"error","code":"WORKER_EXECUTION_ERROR","error":"boom"}'
     status_holder: list[str] = []
@@ -2138,7 +2138,7 @@ def test_result_json_worker_fault_bytes_are_forwarded_at_200() -> None:
         status_holder.append(status)
         del resp_headers
 
-    out = _send_execution_result(start_response, {"status": "error", "code": "WORKER_EXECUTION_ERROR", "result_json": raw}, "cell-1")
+    out = send_execution_result(start_response, {"status": "error", "code": "WORKER_EXECUTION_ERROR", "result_json": raw}, "cell-1")
     assert status_holder[0].startswith("200")
     assert out == [raw]
 
@@ -2170,7 +2170,7 @@ def test_wrong_method_is_405() -> None:
 
 def test_send_execution_result_drops_unencodable_id() -> None:
     """The 500 fallback must still write when req_id itself is not strict JSON."""
-    from compute_service.server import _send_execution_result
+    from compute_service.server import send_execution_result
 
     status_holder: list[str] = []
 
@@ -2178,7 +2178,7 @@ def test_send_execution_result_drops_unencodable_id() -> None:
         status_holder.append(status)
         del resp_headers
 
-    out = _send_execution_result(start_response, {"status": "ok", "result": float("nan")}, float("inf"))
+    out = send_execution_result(start_response, {"status": "ok", "result": float("nan")}, float("inf"))
     parsed = json.loads(b"".join(out))
     assert status_holder[0].startswith("500")
     assert parsed.get("code") == "INTERNAL_ERROR"
@@ -3034,7 +3034,7 @@ def test_body_settimeout_failure_is_408() -> None:
 
 
 def test_drain_restores_socket_timeout() -> None:
-    from compute_service.server import _drain_body_before_error
+    from compute_service.server import drain_body_before_error
 
     class _Conn:
         def __init__(self, timeout: float | None) -> None:
@@ -3066,20 +3066,20 @@ def test_drain_restores_socket_timeout() -> None:
     conn = _Conn(30.0)
     env = {"CONTENT_LENGTH": "10", "wsgi.input": body}
     request_conn(env).connection = conn
-    _drain_body_before_error(env)
+    drain_body_before_error(env)
     assert conn.timeout == 30.0
 
     # None is blocking. It must be restored, not left at the 1s drain budget.
     blocking = _Conn(None)
     env2 = {"CONTENT_LENGTH": "10", "wsgi.input": body}
     request_conn(env2).connection = blocking
-    _drain_body_before_error(env2)
+    drain_body_before_error(env2)
     assert blocking.timeout is None
 
     unread = _Unread()
     env3 = {"CONTENT_LENGTH": "10", "wsgi.input": body}
     request_conn(env3).connection = unread
-    _drain_body_before_error(env3)
+    drain_body_before_error(env3)
     assert unread.set_calls == 0
     assert unread.timeout == 30.0
 
@@ -3398,26 +3398,26 @@ def test_sigterm_abandons_inflight_execute_and_exits(tmp_path: Path) -> None:
 
 
 def test_drain_body_chunked_closes_connection() -> None:
-    from compute_service.server import _drain_body_before_error
+    from compute_service.server import drain_body_before_error
 
     # Chunked with no length marks close_connection and leaves input unread.
     stream1 = io.BytesIO(b"smuggled")
     env1 = {"HTTP_TRANSFER_ENCODING": "chunked", "wsgi.input": stream1}
-    _drain_body_before_error(env1)
+    drain_body_before_error(env1)
     assert request_conn(env1).close_connection is True
     assert stream1.tell() == 0
 
     # Content-Length with chunked encoding leaves bytes unconsumed and closes socket.
     stream2 = io.BytesIO(b"0\r\n\r\nGET /health...")
     env2 = {"HTTP_TRANSFER_ENCODING": "chunked", "CONTENT_LENGTH": "5", "wsgi.input": stream2}
-    _drain_body_before_error(env2)
+    drain_body_before_error(env2)
     assert request_conn(env2).close_connection is True
     assert stream2.tell() == 0
 
     # Content-Length without chunked header drains normally.
     stream3 = io.BytesIO(b"12345")
     env3 = {"CONTENT_LENGTH": "5", "wsgi.input": stream3}
-    _drain_body_before_error(env3)
+    drain_body_before_error(env3)
     assert request_conn(env3).close_connection is not True
     assert stream3.tell() == 5
 

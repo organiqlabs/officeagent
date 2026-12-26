@@ -30,10 +30,10 @@ from plugin.scripting.venv_worker import (
     PythonWorkerManager,
     RetryWithNewLease,
     Terminal,
-    _TurnState,
-    _classify_read_failure,
-    _resolve_worker_python,
-    _worker_error_message,
+    TurnState,
+    classify_read_failure,
+    resolve_worker_python,
+    worker_error_message,
     get_worker_manager,
     parse_worker_stdout_frame,
     reset_python_session,
@@ -204,7 +204,7 @@ def _protect_worker_harness_os_exit(monkeypatch: pytest.MonkeyPatch) -> Any:
 def test_worker_error_message_strips_command_path():
     long_cmd = ["/very/long/path/to/python", "/very/long/path/to/worker_harness.py"]
     exc = subprocess.TimeoutExpired(cmd=long_cmd, timeout=3)
-    msg = _worker_error_message(exc)
+    msg = worker_error_message(exc)
     assert msg == "Python worker failed: timed out after 3 seconds"
     assert "Command" not in msg
     assert "/very/long" not in msg
@@ -278,9 +278,7 @@ def test_manager_real_spawn_drains_stderr_flood(tmp_path, monkeypatch):
         ).lstrip(),
         encoding="utf-8",
     )
-    monkeypatch.setattr(venv_worker_module, "_HARNESS_PATH", str(child))
-    monkeypatch.setattr(venv_worker_module, "wrap_command_for_sandbox", lambda cmd, **_kwargs: cmd)
-    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")})
+    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")}, harness_path=str(child), command_wrapper=lambda cmd, **_kwargs: cmd)
     drain = None
     try:
         result = mgr.execute(ExecRequest(code="result = 42", timeout_sec=5))
@@ -315,9 +313,7 @@ def test_worker_crash_mid_request_retries_and_recovers(tmp_path, monkeypatch):
         ).lstrip(),
         encoding="utf-8",
     )
-    monkeypatch.setattr(venv_worker_module, "_HARNESS_PATH", str(child))
-    monkeypatch.setattr(venv_worker_module, "wrap_command_for_sandbox", lambda cmd, **_kwargs: cmd)
-    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")})
+    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")}, harness_path=str(child), command_wrapper=lambda cmd, **_kwargs: cmd)
     mgr._ensure_warmed_unlocked = lambda leased, cancel: None
     try:
         result = mgr.execute(ExecRequest(code="result = 42", timeout_sec=5))
@@ -332,8 +328,7 @@ def test_worker_crash_mid_request_retries_and_recovers(tmp_path, monkeypatch):
 def test_idle_worker_sigkill_recovers_on_next_execute(monkeypatch):
     """Killing an idle real worker with SIGKILL respawns a fresh worker on the next execute."""
 
-    monkeypatch.setattr(venv_worker_module, "wrap_command_for_sandbox", lambda cmd, **_kwargs: cmd)
-    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")})
+    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")}, command_wrapper=lambda cmd, **_kwargs: cmd)
     try:
         first = mgr.execute(ExecRequest(code="result = 0", timeout_sec=10))
         assert first["status"] == "ok"
@@ -371,11 +366,7 @@ def test_worker_child_dies_without_response_fails_promptly(tmp_path: Any, monkey
         ).lstrip(),
         encoding="utf-8",
     )
-    monkeypatch.setattr(venv_worker_module, "_HARNESS_PATH", str(child))
-    monkeypatch.setattr(venv_worker_module, "wrap_command_for_sandbox", lambda cmd, **_kwargs: cmd)
-    monkeypatch.setattr(venv_worker_module, "WARM_WORKER_TIMEOUT_SEC", 8.0)
-    monkeypatch.setattr(venv_worker_module, "HOST_IPC_READ_GRACE_SEC", 8.0)
-    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")})
+    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")}, harness_path=str(child), command_wrapper=lambda cmd, **_kwargs: cmd, warm_timeout_sec=8.0, host_read_grace_sec=8.0)
     mgr._ensure_warmed_unlocked = lambda *args, **kwargs: None
     t0 = time.monotonic()
     try:
@@ -403,11 +394,7 @@ def test_worker_child_hung_zero_bytes_times_out_without_replay(tmp_path: Any, mo
         ).lstrip(),
         encoding="utf-8",
     )
-    monkeypatch.setattr(venv_worker_module, "_HARNESS_PATH", str(child))
-    monkeypatch.setattr(venv_worker_module, "wrap_command_for_sandbox", lambda cmd, **_kwargs: cmd)
-    monkeypatch.setattr(venv_worker_module, "WARM_WORKER_TIMEOUT_SEC", 1.0)
-    monkeypatch.setattr(venv_worker_module, "HOST_IPC_READ_GRACE_SEC", 0.5)
-    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")})
+    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")}, harness_path=str(child), command_wrapper=lambda cmd, **_kwargs: cmd, warm_timeout_sec=1.0, host_read_grace_sec=0.5)
     t0 = time.monotonic()
     try:
         res = mgr.execute(ExecRequest(code="result = 1", timeout_sec=1))
@@ -433,11 +420,7 @@ def test_worker_child_hung_partial_frame_times_out_without_replay(tmp_path: Any,
         ).lstrip(),
         encoding="utf-8",
     )
-    monkeypatch.setattr(venv_worker_module, "_HARNESS_PATH", str(child))
-    monkeypatch.setattr(venv_worker_module, "wrap_command_for_sandbox", lambda cmd, **_kwargs: cmd)
-    monkeypatch.setattr(venv_worker_module, "WARM_WORKER_TIMEOUT_SEC", 1.0)
-    monkeypatch.setattr(venv_worker_module, "HOST_IPC_READ_GRACE_SEC", 0.5)
-    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")})
+    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")}, harness_path=str(child), command_wrapper=lambda cmd, **_kwargs: cmd, warm_timeout_sec=1.0, host_read_grace_sec=0.5)
     t0 = time.monotonic()
     try:
         res = mgr.execute(ExecRequest(code="result = 1", timeout_sec=1))
@@ -462,9 +445,7 @@ def test_terminate_worker_kills_grandchild(tmp_path, monkeypatch):
         ).lstrip(),
         encoding="utf-8",
     )
-    monkeypatch.setattr(venv_worker_module, "_HARNESS_PATH", str(child))
-    monkeypatch.setattr(venv_worker_module, "wrap_command_for_sandbox", lambda cmd, **_kwargs: cmd)
-    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")})
+    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")}, harness_path=str(child), command_wrapper=lambda cmd, **_kwargs: cmd)
     monkeypatch.setattr(mgr, "_ensure_warmed_unlocked", lambda leased, cancel: None)
     gpid = None
     try:
@@ -502,10 +483,9 @@ def test_blocked_stdin_write_times_out_and_releases_lock(tmp_path, monkeypatch):
 
     child = tmp_path / "blocked_stdin_worker.py"
     child.write_text(("import sys\n" + _STUB_WORKER_EMIT_READY + "import time\ntime.sleep(60)\n").lstrip(), encoding="utf-8")
-    monkeypatch.setattr(venv_worker_module, "wrap_command_for_sandbox", lambda cmd, **_kwargs: cmd)
     env = {k: v for k, v in os.environ.items() if isinstance(v, str)}
     env["WRITERAGENT_IS_WORKER"] = "1"
-    spec = ChildSpec(name="blocked-stdin-test", argv=[sys.executable, str(child)], env=env, command_wrapper=venv_worker_module.wrap_command_for_sandbox)
+    spec = ChildSpec(name="blocked-stdin-test", argv=[sys.executable, str(child)], env=env, command_wrapper=lambda cmd, **_kwargs: cmd)
     warm = WarmChild(spec)
     mgr = PythonWorkerManager.__new__(PythonWorkerManager)
     mgr.exe = sys.executable
@@ -1800,8 +1780,6 @@ def test_execute_serialized_after_pipe_lock_release(monkeypatch):
 def test_io_session_starts_new_session_without_preexec(monkeypatch: pytest.MonkeyPatch) -> None:
     """setsid belongs on the C spawn path, not a Python preexec_fn."""
     import plugin.framework.managed_subprocess as ms
-    from plugin.scripting.venv_worker import _HARNESS_PATH
-
     popen = MagicMock()
     proc = MagicMock()
     proc.pid = 7
@@ -1822,13 +1800,12 @@ def test_io_session_starts_new_session_without_preexec(monkeypatch: pytest.Monke
 
     monkeypatch.setattr(ms.subprocess, "Popen", popen)
     monkeypatch.setattr(ms, "start_stderr_drain", fake_drain)
-    monkeypatch.setattr(venv_worker_module, "wrap_command_for_sandbox", lambda cmd, **_kwargs: cmd)
-    mgr = PythonWorkerManager(sys.executable, {})
+    mgr = PythonWorkerManager(sys.executable, {}, command_wrapper=lambda cmd, **_kwargs: cmd)
     monkeypatch.setattr(mgr, "_ensure_warmed_unlocked", lambda leased, cancel: None)
     try:
         _session_ok(mgr)
         call_args, kwargs = popen.call_args
-        assert call_args[0] == [mgr.exe, _HARNESS_PATH]
+        assert call_args[0][0] == mgr.exe and call_args[0][1].endswith("worker_harness.py")
         assert "preexec_fn" not in kwargs
         assert kwargs["env"] == mgr.env
         assert kwargs["env"] is not mgr.env
@@ -2001,7 +1978,7 @@ def test_warm_venv_worker_embeddings_timeout(monkeypatch):
         def warm(self):
             pass
 
-    monkeypatch.setattr(vw, "_resolve_worker_python", lambda pool: ("dummy_exe", None))
+    monkeypatch.setattr(vw, "resolve_worker_python", lambda pool: ("dummy_exe", None))
     monkeypatch.setattr(vw.PythonWorkerManager, "get", lambda exe, env, pool: DummyManager())
     import sys
     import types
@@ -2115,7 +2092,7 @@ def test_intermediate_dispatch_observes_serving_flag(frame_type: str | None, rai
             return True
         return False
 
-    turn_state = vw._TurnState()
+    turn_state = vw.TurnState()
     with patch.object(mgr, "_read_frame_bytes", side_effect=response_bytes_sequence), patch("plugin.scripting.venv_worker._maybe_dispatch_intermediate_response", side_effect=mock_dispatch):
         result = mgr._read_until_terminal(io.BytesIO(), io.BytesIO(), ExecRequest(allow_heartbeat=False, timeout_sec=1), turn_state, host_read_timeout_sec=1.0, write_timeout_sec=1.0, allowed_tools=None, resolved_script_session_id=None)
 
@@ -2598,8 +2575,7 @@ def test_io_session_popen_runs_on_supervisor_spawner_thread(monkeypatch: pytest.
 
     monkeypatch.setattr(ms.subprocess, "Popen", fake_popen)
     monkeypatch.setattr("plugin.framework.managed_subprocess.start_stderr_drain", lambda *args, **kwargs: None)
-    monkeypatch.setattr("plugin.scripting.venv_worker.wrap_command_for_sandbox", lambda cmd, *args, **kwargs: cmd)
-    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")})
+    mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")}, command_wrapper=lambda cmd, **_kwargs: cmd)
     helper_ident: int | None = None
 
     def helper_run() -> None:
@@ -2812,16 +2788,16 @@ def test_maybe_dispatch_ppt_master_missing_dependency_reraises(monkeypatch):
 @pytest.mark.parametrize(
     ("exc", "state", "expected_type", "expected_kind"),
     [
-        (subprocess.TimeoutExpired("x", 1), _TurnState(), FailedAfterStart, "read_timeout"),
-        (IpcPartialFrameTimeout("x"), _TurnState(), FailedAfterStart, "read_timeout"),
-        (ValueError("bad frame"), _TurnState(), FailedAfterStart, "ipc"),
-        (RuntimeError("pipe error"), _TurnState(execution_started=True), FailedAfterStart, "ipc"),
-        (OSError("pipe error"), _TurnState(dispatched_intermediate=True), FailedAfterStart, "ipc"),
-        (RuntimeError("worker died"), _TurnState(), NotStarted, None),
+        (subprocess.TimeoutExpired("x", 1), TurnState(), FailedAfterStart, "read_timeout"),
+        (IpcPartialFrameTimeout("x"), TurnState(), FailedAfterStart, "read_timeout"),
+        (ValueError("bad frame"), TurnState(), FailedAfterStart, "ipc"),
+        (RuntimeError("pipe error"), TurnState(execution_started=True), FailedAfterStart, "ipc"),
+        (OSError("pipe error"), TurnState(dispatched_intermediate=True), FailedAfterStart, "ipc"),
+        (RuntimeError("worker died"), TurnState(), NotStarted, None),
     ],
 )
-def test_classify_read_failure_kinds(exc: BaseException, state: _TurnState, expected_type: type, expected_kind: str | None) -> None:
-    outcome = _classify_read_failure(exc, state)
+def test_classify_read_failure_kinds(exc: BaseException, state: TurnState, expected_type: type, expected_kind: str | None) -> None:
+    outcome = classify_read_failure(exc, state)
     assert isinstance(outcome, expected_type)
     assert outcome.error is exc
     if expected_kind is not None:
@@ -2892,7 +2868,7 @@ def test_orphan_venv_harness_dies_with_parent(tmp_path: Any) -> None:
 
 def test_embeddings_pool_requires_configured_venv():
     with patch("plugin.scripting.venv_worker.configured_venv_path", return_value=""), patch("plugin.scripting.venv_worker.resolve_libreoffice_python") as mock_lo:
-        exe, err = _resolve_worker_python(pool=WORKER_POOL_EMBEDDINGS)
+        exe, err = resolve_worker_python(pool=WORKER_POOL_EMBEDDINGS)
     assert exe is None
     assert err is not None
     assert err["code"] == "VENV_NOT_FOUND"
@@ -2901,7 +2877,7 @@ def test_embeddings_pool_requires_configured_venv():
 
 def test_embeddings_pool_invalid_venv_path():
     with patch("plugin.scripting.venv_worker.configured_venv_path", return_value="/no/such/venv"):
-        exe, err = _resolve_worker_python(pool=WORKER_POOL_EMBEDDINGS)
+        exe, err = resolve_worker_python(pool=WORKER_POOL_EMBEDDINGS)
     assert exe is None
     assert err is not None
     assert err["code"] == "VENV_NOT_FOUND"
@@ -2915,14 +2891,14 @@ def test_embeddings_pool_resolves_valid_venv(tmp_path):
     py.write_text("#!/bin/sh\necho ok\n")
     py.chmod(py.stat().st_mode | stat.S_IEXEC)
     with patch("plugin.scripting.venv_worker.configured_venv_path", return_value=str(venv)):
-        exe, err = _resolve_worker_python(pool=WORKER_POOL_EMBEDDINGS)
+        exe, err = resolve_worker_python(pool=WORKER_POOL_EMBEDDINGS)
     assert err is None
     assert exe == str(py)
 
 
 def test_default_pool_falls_back_to_lo_python_when_venv_empty():
     with patch("plugin.scripting.venv_worker.configured_venv_path", return_value=""), patch("plugin.scripting.venv_worker.resolve_libreoffice_python", return_value=sys.executable) as mock_lo:
-        exe, err = _resolve_worker_python(pool=WORKER_POOL_DEFAULT)
+        exe, err = resolve_worker_python(pool=WORKER_POOL_DEFAULT)
     assert err is None
     assert exe == sys.executable
     mock_lo.assert_called_once()

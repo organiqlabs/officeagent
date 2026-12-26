@@ -56,9 +56,9 @@ def test_range_export_keeps_bold_inside_odd_para_uno(ctx: Any, doc: Any) -> None
     para.setPropertyValue("ParaFirstLineIndent", -2000)
     para.setPropertyValue("ParaBackColor", 0xFFE4C4)
 
-    from plugin.writer.html_export import _range_to_content_via_temp_doc
+    from plugin.writer.html_export import range_to_content_via_temp_doc
 
-    html = _range_to_content_via_temp_doc(doc, ctx, 0, 16, None)
+    html = range_to_content_via_temp_doc(doc, ctx, 0, 16, None)
     assert "BOLD" in html, html
     compact = html.lower().replace(" ", "")
     has_emphasis = "<strong>" in compact or "<b>" in compact or "font-weight:bold" in compact or "font-weight:700" in compact
@@ -174,7 +174,7 @@ def test_selection_export_returns_the_outline_entry_uno(ctx: Any, doc: Any) -> N
     from plugin.framework.tool import ToolContext
     from plugin.app import get_services
     from plugin.writer.get_document_content import GetDocumentContent
-    from plugin.writer.html_export import _range_to_content_via_temp_doc
+    from plugin.writer.html_export import range_to_content_via_temp_doc
 
     outline = "#2.3.4.TOC_ENTRY_TITLE.|outline"
     body = "BODY_SENTENCE_UNIQUE"
@@ -206,7 +206,7 @@ def test_selection_export_returns_the_outline_entry_uno(ctx: Any, doc: Any) -> N
     # scope=range still uses offsets. The second paragraph starts after the
     # body text plus the paragraph break.
     start = len(body) + 1
-    ranged = _range_to_content_via_temp_doc(doc, ctx, start, start + len(toc), None)
+    ranged = range_to_content_via_temp_doc(doc, ctx, start, start + len(toc), None)
     assert "TOC_ENTRY_TITLE" in ranged, ranged
     assert body not in ranged, ranged
     assert "|outline" in ranged or "%7Coutline" in ranged, ranged
@@ -3482,7 +3482,7 @@ def _paragraph_texts(html: str) -> list[str]:
 def test_range_seek_lands_on_block_start_uno(ctx, doc):
     """Every sought offset lands on a paragraph start that is not inside a deletion."""
     from plugin.doc.text_helpers import TrackedDeletions, _body_blocks
-    from plugin.writer.html_export import _seek_offset, document_to_content
+    from plugin.writer.html_export import seek_offset, document_to_content
     from tests.doc.test_text_helpers_uno import _mixed_length_body
 
     text = _mixed_length_body(doc)
@@ -3491,7 +3491,7 @@ def test_range_seek_lands_on_block_start_uno(ctx, doc):
     deletions = TrackedDeletions(doc)
     landed = 0
     for offset in range(1, total + 1):
-        found = _seek_offset(doc, text, offset, deletions)
+        found = seek_offset(doc, text, offset, deletions)
         if found is None:
             continue
         point, base = found
@@ -3503,13 +3503,13 @@ def test_range_seek_lands_on_block_start_uno(ctx, doc):
         landed += 1
     later = [block for block in blocks if block.para is not None and block.start > 0 and not block.opened]
     assert later
-    assert _seek_offset(doc, text, later[-1].start, deletions) is not None
+    assert seek_offset(doc, text, later[-1].start, deletions) is not None
     assert landed > 0
     # The paragraph ends in a bookmark and a comment. The range read copies it from a
     # selection whose bounds are 0 and the paragraph length.
     beta = next(block for block in blocks if block.text == "Beta three four.")
     assert beta.start > 0 and beta.opened is False
-    assert _seek_offset(doc, text, beta.start, deletions) is not None
+    assert seek_offset(doc, text, beta.start, deletions) is not None
     html = document_to_content(doc, ctx, scope="range", range_start=beta.start, range_end=beta.end)
     assert "Beta three four." in html
 
@@ -3527,7 +3527,7 @@ def test_range_seek_jumps_over_a_long_deletion_uno(ctx, doc):
     from unittest.mock import patch
 
     from plugin.doc.text_helpers import TrackedDeletions, iter_elements, read_visible_body
-    from plugin.writer.html_export import _seek_offset, document_to_content, visible_lead_length
+    from plugin.writer.html_export import seek_offset, document_to_content, visible_lead_length
 
     text = doc.getText()
     cursor = text.createTextCursor()
@@ -3556,7 +3556,7 @@ def test_range_seek_jumps_over_a_long_deletion_uno(ctx, doc):
         return visible_lead_length(body, point, widths)
 
     with patch("plugin.writer.html_export.visible_lead_length", _counting):
-        found = _seek_offset(doc, text, start, TrackedDeletions(doc))
+        found = seek_offset(doc, text, start, TrackedDeletions(doc))
     assert found is not None
     assert found[1] == 201
     assert calls <= 3
@@ -3569,7 +3569,7 @@ def test_range_seek_jumps_over_a_long_deletion_uno(ctx, doc):
 def test_range_read_after_trailing_table_keeps_table_uno(ctx, doc):
     """A range that ends on the empty paragraph after a table still contains the table."""
     from plugin.doc.text_helpers import TrackedDeletions, read_visible_body
-    from plugin.writer.html_export import _seek_offset, document_to_content
+    from plugin.writer.html_export import seek_offset, document_to_content
 
     text = doc.getText()
     cursor = text.createTextCursor()
@@ -3586,7 +3586,7 @@ def test_range_read_after_trailing_table_keeps_table_uno(ctx, doc):
     start = len(visible) - 20
     html = document_to_content(doc, ctx, scope="range", range_start=start, range_end=len(visible))
     assert "sig A" in html
-    assert _seek_offset(doc, text, start, TrackedDeletions(doc)) is not None
+    assert seek_offset(doc, text, start, TrackedDeletions(doc)) is not None
 
 
 @native_test
@@ -3594,7 +3594,7 @@ def test_range_read_after_trailing_table_keeps_table_uno(ctx, doc):
 def test_selection_after_deleted_break_starts_at_host_uno(ctx, doc):
     """A selection inside the paragraph after a deleted break starts the walk on its predecessor."""
     from plugin.doc.text_helpers import TrackedDeletions, iter_elements
-    from plugin.writer.html_export import _selection_start, document_to_content
+    from plugin.writer.html_export import selection_start, document_to_content
 
     text = doc.getText()
     cursor = text.createTextCursor()
@@ -3616,7 +3616,7 @@ def test_selection_after_deleted_break_starts_at_host_uno(ctx, doc):
     inside = text.createTextCursorByRange(tail.getStart())
     inside.goRight(4, False)
     inside.gotoEndOfParagraph(True)
-    point = _selection_start(text, inside, TrackedDeletions(doc))
+    point = selection_start(text, inside, TrackedDeletions(doc))
     assert point is not None
     assert text.compareRegionStarts(host.getStart(), point) == 0
 

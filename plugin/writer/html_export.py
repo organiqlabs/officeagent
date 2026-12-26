@@ -768,7 +768,7 @@ def _copy_formula_runs(para: Any, portions: list[tuple[Any, str]], trim_start: i
         range_copy.copy_text_run(p, temp_text, temp_cursor, slice_text)
 
 
-def _seek_offset(model: Any, body: Any, start: int, deletions: TrackedDeletions) -> tuple[Any, int] | None:
+def seek_offset(model: Any, body: Any, start: int, deletions: TrackedDeletions) -> tuple[Any, int] | None:
     """Paragraph start at or before visible offset *start*, and that paragraph's visible offset.
 
     Cursor steps are not visible characters (fields expand; dummy characters are dropped),
@@ -803,7 +803,7 @@ def _seek_offset(model: Any, body: Any, start: int, deletions: TrackedDeletions)
     return (cur.getStart(), pos) if pos > 0 else None
 
 
-def _selection_start(text: Any, source: Any, deletions: TrackedDeletions) -> Any | None:
+def selection_start(text: Any, source: Any, deletions: TrackedDeletions) -> Any | None:
     """Paragraph where a selection walk can begin, or None to walk the whole text.
 
     None for a ``_TableStartRange`` and for the text's first paragraph, which keeps
@@ -1375,7 +1375,7 @@ def _export_semantic(doc: Any, *, read_ruby: bool, fodt: str | None = None, live
     )
 
 
-def _range_to_content_via_temp_doc(model: Any, ctx: Any, start: int, end: int, max_chars: int | None, *, include_images: bool = False, walk_warnings: list[str] | None = None, source_range: Any = None) -> str:
+def range_to_content_via_temp_doc(model: Any, ctx: Any, start: int, end: int, max_chars: int | None, *, include_images: bool = False, walk_warnings: list[str] | None = None, source_range: Any = None) -> str:
     """Export a character range, or *source_range* itself, via a hidden temp document.
 
     *source_range* is the selection. It is copied from that cursor's text, not
@@ -1396,13 +1396,13 @@ def _range_to_content_via_temp_doc(model: Any, ctx: Any, start: int, end: int, m
         elements: Iterator[Any] | None = None
         if source_range is not None:
             past_end, window = _selection_window(text, source_range)
-            first = _selection_start(text, source_range, deletions)
+            first = selection_start(text, source_range, deletions)
             if first is not None:
                 last = text.createTextCursorByRange(source_range.getEnd())
                 last.gotoEndOfParagraph(False)
                 elements = _elements_between(text, first, last.getEnd())
         else:
-            found = _seek_offset(model, text, start, deletions) if start > 0 else None
+            found = seek_offset(model, text, start, deletions) if start > 0 else None
             base = 0
             if found is not None:
                 first, base = found
@@ -1423,7 +1423,7 @@ def _range_to_content_via_temp_doc(model: Any, ctx: Any, start: int, end: int, m
         except Exception as e:
             # A closed document must not start a second export.
             reraise_if_disposed(e)
-            log.exception("_range_to_content_via_temp_doc (XHTML) failed; falling back to StarWriter")
+            log.exception("range_to_content_via_temp_doc (XHTML) failed; falling back to StarWriter")
             # Degraded path: strips the mark and leaves a blank paragraph rather than omitting it.
             content = _export_starwriter_html(temp_doc).replace(xhtml_post.DELETED_MARK, "")
             _append_starwriter_fallback_warning(walk_warnings)
@@ -1447,7 +1447,7 @@ def _range_to_content_via_temp_doc(model: Any, ctx: Any, start: int, end: int, m
         raise ToolExecutionError("Could not read that part of the document (%s)." % _reason(e)) from e
     finally:
         if temp_doc is not None:
-            best_effort(lambda: close_scratch_document(temp_doc), "_range_to_content_via_temp_doc: close temp doc failed")
+            best_effort(lambda: close_scratch_document(temp_doc), "range_to_content_via_temp_doc: close temp doc failed")
             range_copy.release_scratch_style_holds(temp_doc)
 
 
@@ -1574,7 +1574,7 @@ def document_to_content(
             # own. CharacterCount is not the document_length space, so clamping to it would cut a
             # read at the end short, and measuring the real length here would walk the whole body
             # a second time per range read.
-        return _range_to_content_via_temp_doc(model, ctx, start, end, max_chars, include_images=include_images, walk_warnings=walk_warnings, source_range=source)
+        return range_to_content_via_temp_doc(model, ctx, start, end, max_chars, include_images=include_images, walk_warnings=walk_warnings, source_range=source)
 
     # scope == "full" — preferred: XHTML (+ flat-ODF parent map) -> semantic data-lo-style.
     # A document with pending deletions is read from a hidden copy, because storing
