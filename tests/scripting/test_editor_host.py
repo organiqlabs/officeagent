@@ -12,7 +12,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any
+from typing import Any, Callable
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -23,6 +23,17 @@ from plugin.scripting import editor_host as launch_mod
 from plugin.scripting.document_scripts import SCRIPT_PICKER_MESSAGE_TYPES
 from plugin.scripting.editor_host import PersistentEditor
 from plugin.scripting.editor_ipc import CHILD_TO_PARENT_TYPES
+
+
+def _set_send(pe: PersistentEditor, send: Callable[[dict[str, Any]], None]) -> None:
+    """Install a capture callable as ``pe.send``.
+
+    ``send`` is a bound method on PersistentEditor, so direct assignment is a
+    method-assign type error at every test site. Setting the instance
+    attribute through object.__setattr__ shadows the method the same way,
+    in this one typed place instead of 37 suppressions.
+    """
+    object.__setattr__(pe, "send", send)
 
 
 def test_editor_save_timeout_clears_the_token_and_reports():
@@ -40,7 +51,7 @@ def test_editor_save_timeout_clears_the_token_and_reports():
     def _send(message, *, session=None):
         sent.append(message)
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     with patch("plugin.scripting.editor_host.python_exec_timeout", return_value=30):
         pe._dispatch_incoming({"type": "save", "code": "x = 1", "session_id": "s1"})
     assert pe._save_tokens == {}
@@ -63,7 +74,7 @@ def test_editor_script_picker_uses_marshal_timeout():
     def _send(message, *, session=None):
         sent.append(message)
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     with patch("plugin.scripting.editor_host.python_exec_timeout", return_value=30):
         pe._dispatch_incoming({"type": "request_scripts"})
     assert pe.executor.call.call_args.kwargs["timeout"] == 35.0
@@ -82,7 +93,7 @@ def test_editor_script_picker_exception_sends_error_frame():
     def _send(message, *, session=None):
         sent.append(dict(message))
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     with patch(
         "plugin.scripting.editor_host.handle_editor_script_message",
         side_effect=ValueError("payload exceeds 16MB"),
@@ -103,7 +114,7 @@ def test_editor_script_picker_error_send_failure_stays_in_dispatch():
     def _send(message, *, session=None):
         raise ValueError("payload exceeds 16MB")
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     with patch(
         "plugin.scripting.editor_host.handle_editor_script_message",
         side_effect=RuntimeError("document disposed"),
@@ -136,7 +147,7 @@ def test_editor_save_exception_sends_error_frame():
     def _send(message, *, session=None):
         sent.append(dict(message))
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     pe._dispatch_incoming({"type": "save", "code": "x = 1", "session_id": "s1"})
     assert sent and sent[0]["type"] == "error"
     assert "document disposed" in sent[0]["message"]
@@ -164,7 +175,7 @@ def test_editor_save_error_send_failure_stays_in_dispatch():
     def _send(message, *, session=None):
         raise ValueError("payload exceeds 16MB")
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     pe._dispatch_incoming({"type": "save", "code": "x = 1", "session_id": "s1"})
     assert pe.executor.call.called
 
@@ -179,7 +190,7 @@ def test_editor_script_picker_timeout_send_failure_stays_in_dispatch():
     def _send(message, *, session=None):
         raise BrokenPipeError("pipe closed")
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     pe._dispatch_incoming({"type": "request_scripts"})
 
 
@@ -201,7 +212,7 @@ def test_editor_save_timeout_send_failure_stays_in_dispatch():
     def _send(message, *, session=None):
         raise BrokenPipeError("pipe closed")
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     pe._dispatch_incoming({"type": "save", "code": "x = 1", "session_id": "s1"})
 
 
@@ -282,7 +293,7 @@ def test_send_save_releases_save_lock_before_terminate():
     def fake_send(message: dict, *, session=None) -> None:
         launch_mod.terminate_persistent_editor()
 
-    pe.send = fake_send  # type: ignore[method-assign]
+    _set_send(pe, fake_send)
 
     try:
         pe._dispatch_incoming({"type": "save", "code": "x = 1", "session_id": "s1"})
@@ -303,7 +314,7 @@ def test_launch_monaco_editor_reuses_running_process():
     def fake_send(msg: dict, **_kw: object) -> None:
         sent_messages.append(msg)
 
-    pe.send = fake_send  # type: ignore[method-assign]
+    _set_send(pe, fake_send)
     try:
         with patch.object(type(pe), "is_running", new=property(lambda self: True)):
             pe._proc = mock_proc
@@ -560,7 +571,7 @@ def test_save_routes_to_matching_session_only():
     def fake_send(msg, session=None):
         sent.append((msg, session))
 
-    editor.send = fake_send  # type: ignore[method-assign]
+    _set_send(editor, fake_send)
 
     editor._dispatch_incoming({"type": "save", "session_id": "sid-b", "code": "x", "save_as_plain": False})
     assert seen == ["b"]
@@ -677,7 +688,7 @@ def test_load_after_save_keeps_running_session_and_marks_run_in_flight(monkeypat
     pe.executor = MagicMock()
     pe.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    monkeypatch.setattr(pe, "send", lambda message, *, session=None: sent.append(dict(message)))
+    _set_send(pe, lambda message, *, session=None: sent.append(dict(message)))
     monkeypatch.setattr(
         launch_mod,
         "handle_editor_script_message",
@@ -856,7 +867,7 @@ def test_launch_cancel_keeps_dirty_run_script_buffer():
     def _send(message: dict, session: object = None) -> None:
         sent.append(message)
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     try:
         with patch.object(launch_mod, "confirm_unsaved_monaco_edit", return_value="cancel") as confirm:
             ok = launch_mod.launch_monaco_editor(
@@ -896,7 +907,7 @@ def test_launch_save_queues_request_save_for_dirty_cell():
     def _send(message: dict, session: object = None) -> None:
         sent.append(dict(message))
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     try:
         with patch.object(launch_mod, "confirm_unsaved_monaco_edit", return_value="save"):
             ok = launch_mod.launch_monaco_editor(
@@ -1044,7 +1055,7 @@ def test_deferred_run_sends_result_later_and_keeps_pending_load():
     def _send(message, *, session=None):
         sent.append(dict(message))
 
-    editor.send = _send  # type: ignore[method-assign]
+    _set_send(editor, _send)
     editor._dispatch_incoming({"type": "save", "session_id": "sid", "code": "print(1)", "action": "run"})
     assert sent == []
     assert state.dirty is True
@@ -1082,7 +1093,7 @@ def test_sync_save_with_pending_load_sets_load_follows_and_activates_next(monkey
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, *, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, *, session=None: sent.append(dict(message)))
 
     editor._dispatch_incoming({"type": "save", "session_id": "sid1", "code": "x = 1"})
     assert sent[0]["type"] == "saved"
@@ -1145,7 +1156,7 @@ def test_sync_save_with_pending_load_sends_error_when_load_fails(monkeypatch, fa
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, *, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, *, session=None: sent.append(dict(message)))
 
     editor._dispatch_incoming({"type": "save", "session_id": "sid1", "code": "x", "action": "save"})
     assert sent[0]["type"] == "saved"
@@ -1195,7 +1206,7 @@ def test_save_script_requested_ok_sends_load_follows_and_rereads_run_script(monk
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, *, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, *, session=None: sent.append(dict(message)))
 
     editor._dispatch_incoming({
         "type": "save_script",
@@ -1239,7 +1250,7 @@ def test_save_script_requested_refused_drops_pending_load(monkeypatch):
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, *, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, *, session=None: sent.append(dict(message)))
 
     editor._dispatch_incoming({
         "type": "save_script",
@@ -1279,7 +1290,7 @@ def test_save_script_without_requested_leaves_pending_load(monkeypatch):
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, *, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, *, session=None: sent.append(dict(message)))
 
     editor._dispatch_incoming({
         "type": "save_script",
@@ -1323,7 +1334,7 @@ def test_save_script_requested_marshal_timeout_clears_pending_and_late_handler_a
 
     editor.executor.call.side_effect = _timeout
     sent: list[dict] = []
-    editor.send = lambda message, *, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, *, session=None: sent.append(dict(message)))
 
     editor._dispatch_incoming({
         "type": "save_script",
@@ -1367,7 +1378,7 @@ def test_save_script_requested_reread_exception_keeps_session_and_sends_error(mo
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, *, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, *, session=None: sent.append(dict(message)))
 
     editor._dispatch_incoming({
         "type": "save_script",
@@ -1398,7 +1409,7 @@ def test_deferred_stale_deliver_does_not_clear_dirty():
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, session=None: sent.append(dict(message)))
     editor._dispatch_incoming({"type": "save", "session_id": "sid", "code": "print(1)", "action": "run"})
     # A later save of the same (session_id, action) replaces the token. The late frame must be a no-op.
     editor._save_tokens[("sid", "run")] = object()
@@ -1431,7 +1442,7 @@ def test_deferred_run_tokens_are_keyed_by_session():
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[tuple[str | None, dict]] = []
-    editor.send = lambda message, session=None: sent.append((session.session_id if session else None, dict(message)))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, session=None: sent.append((session.session_id if session else None, dict(message))))
 
     editor._dispatch_incoming({"type": "save", "session_id": "sid-a", "code": "print(1)", "action": "run"})
     editor._dispatch_incoming({"type": "save", "session_id": "sid-b", "code": "print(2)", "action": "run"})
@@ -1468,7 +1479,7 @@ def test_refused_second_run_keeps_in_flight_token():
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, session=None: sent.append(dict(message)))
 
     editor._dispatch_incoming({"type": "save", "session_id": "sid", "code": "print(1)", "action": "run"})
     editor._dispatch_incoming({"type": "save", "session_id": "sid", "code": "print(2)", "action": "run"})
@@ -1501,7 +1512,7 @@ def test_non_persisted_run_reply_keeps_dirty():
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, session=None: sent.append(dict(message)))
 
     editor._dispatch_incoming({"type": "save", "session_id": "sid", "code": "print(1)", "action": "run"})
     delivered["deliver"]({"type": "saved", "ok": True, "persisted": False, "status_ok_text": "done"})
@@ -1527,7 +1538,7 @@ def test_end_session_drops_pending_run_token():
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, session=None: sent.append(dict(message)))
 
     editor._dispatch_incoming({"type": "save", "session_id": "sid", "code": "print(1)", "action": "run"})
     editor.end_session("sid", call_closed=False)
@@ -1553,7 +1564,7 @@ def test_marshal_failure_on_second_run_restores_in_flight_token():
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, session=None: sent.append(dict(message)))
 
     editor._dispatch_incoming({"type": "save", "session_id": "sid", "code": "print(1)", "action": "run"})
     editor.executor.call.side_effect = RuntimeError("marshal failed")
@@ -1577,7 +1588,7 @@ def test_run_reply_keeps_dirty_after_same_session_load(monkeypatch: pytest.Monke
     executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     monkeypatch.setattr(pe, "executor", executor)
     sent: list[dict] = []
-    monkeypatch.setattr(pe, "send", lambda message, *, session=None: sent.append(dict(message)))
+    _set_send(pe, lambda message, *, session=None: sent.append(dict(message)))
     delivered: dict[str, Any] = {}
 
     def on_save(*_args: object, **_kwargs: object):
@@ -1644,7 +1655,7 @@ def test_save_during_run_does_not_supersede_run_result_and_tags_action():
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, session=None: sent.append(dict(message)))
 
     editor._dispatch_incoming({"type": "save", "session_id": "sid", "code": "print(1)", "action": "run"})
     editor._dispatch_incoming({"type": "save", "session_id": "sid", "code": "print(1)", "action": "save"})
@@ -1674,7 +1685,7 @@ def test_deferred_start_failure_sends_error_and_keeps_pending_load():
     editor.executor = MagicMock()
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
     sent: list[dict] = []
-    editor.send = lambda message, session=None: sent.append(dict(message))  # type: ignore[method-assign]
+    _set_send(editor, lambda message, session=None: sent.append(dict(message)))
     editor._dispatch_incoming({"type": "save", "session_id": "sid", "code": "print(1)", "action": "run"})
     assert sent and sent[0]["type"] == "error"
     assert "venv missing" in sent[0]["message"]
@@ -1696,7 +1707,7 @@ def test_queue_save_send_failure_clears_pending():
         del session
         raise RuntimeError("pipe closed")
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     try:
         raised = False
         try:
@@ -1839,7 +1850,7 @@ def test_mode_switch_from_run_script_to_calc_cell_dispatches_save():
     editor.executor.call.side_effect = lambda fn, *args, **kwargs: fn()
 
     sent: list[tuple] = []
-    editor.send = lambda msg, session=None: sent.append((msg, session))  # type: ignore[method-assign]
+    _set_send(editor, lambda msg, session=None: sent.append((msg, session)))
 
     # Dispatch incoming save from cell editor
     editor._dispatch_incoming({
@@ -2641,7 +2652,7 @@ def test_prepare_save_cancel_when_focused_session_disappears():
     def _send(message: dict, session: object = None) -> None:
         sent.append(dict(message))
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
 
     def _confirm_and_clear(_ctx: object, _label: str) -> str:
         pe.sessions.clear()
@@ -2682,7 +2693,7 @@ def test_queue_save_then_load_true_when_request_sent():
     def _send(message: dict, session: object = None) -> None:
         sent.append(dict(message))
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     try:
         res = launch_mod.queue_save_then_load(
             {"type": "load", "mode": "run_script", "script_name": "Demo", "code": "print(1)"},
@@ -2729,7 +2740,7 @@ def test_launch_enriches_load_when_sent():
     def fake_send(msg: dict, **_kw: object) -> None:
         sent_messages.append(msg)
 
-    pe.send = fake_send  # type: ignore[method-assign]
+    _set_send(pe, fake_send)
     try:
         with patch.object(type(pe), "is_running", new=property(lambda self: True)):
             pe._proc = mock_proc
@@ -2767,7 +2778,7 @@ def test_launch_enriches_pending_load_when_save_is_queued():
     def _send(message: dict, session: object = None) -> None:
         sent.append(dict(message))
 
-    pe.send = _send  # type: ignore[method-assign]
+    _set_send(pe, _send)
     try:
         mock_doc = object()
         with patch.object(launch_mod, "confirm_unsaved_monaco_edit", return_value="save"):
@@ -2810,7 +2821,7 @@ def test_editor_save_marshal_error_reports_and_clears_pending():
         def _send(message, *, session=None):
             sent.append(message)
 
-        pe.send = _send  # type: ignore[method-assign]
+        _set_send(pe, _send)
         pe._dispatch_incoming({"type": "save", "code": "x = 1", "session_id": "s1"})
         assert pe._save_tokens == {}
         assert state.pending_load is None
@@ -2832,7 +2843,7 @@ def test_editor_script_picker_marshal_error_sends_error_frame():
         def _send(message, *, session=None):
             sent.append(message)
 
-        pe.send = _send  # type: ignore[method-assign]
+        _set_send(pe, _send)
         pe._dispatch_incoming({"type": "request_scripts"})
         assert sent and sent[0]["message"] == "The script list update failed."
 
