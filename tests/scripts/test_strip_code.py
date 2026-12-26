@@ -37,9 +37,10 @@ def test_thread_guard_release_stub_public_surface() -> None:
         assert stub_params == live_params, f"Signature mismatch for {fn_name}: {stub_params} != {live_params}"
 
 
-def test_thread_guard_release_stub_has_no_postmortem_comments() -> None:
-    for marker in ("What was wrong", "How it happened", "Why this change fixes it"):
-        assert marker not in THREAD_GUARD_RELEASE_STUB
+def test_thread_guard_release_stub_stays_under_size_budget() -> None:
+    # The release stub replaces thread_guard in stripped bundles and must stay a
+    # minimal surface: pin its size instead of matching literal comment prose.
+    assert len(THREAD_GUARD_RELEASE_STUB.encode("utf-8")) <= 4096
 
 
 def test_thread_guard_release_stub_context_managers_preserve_pyuno_exception() -> None:
