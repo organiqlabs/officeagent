@@ -360,7 +360,11 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                     'section_set_password',
                     'section_set_protection',
                     'section_set_visibility'],
-    'shapes': [   'page_get_info',
+    'shapes': [   'media_shape_delete',
+                  'media_shape_get',
+                  'media_shape_insert',
+                  'media_shape_update',
+                  'page_get_info',
                   'shape3d_create',
                   'shape_align',
                   'shape_connect',
@@ -550,6 +554,10 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'manual_read': ('manual', 'read'),
     'math_insert': ('math', 'insert'),
     'math_run_symbolic': ('math', 'run_symbolic'),
+    'media_shape_delete': ('draw', 'media_shape_delete'),
+    'media_shape_get': ('draw', 'media_shape_get'),
+    'media_shape_insert': ('draw', 'media_shape_insert'),
+    'media_shape_update': ('draw', 'media_shape_update'),
     'memory_upsert': ('memory', 'upsert'),
     'merge_cells': ('calc', 'merge_cells'),
     'named_range_add': ('named_range', 'add'),
@@ -1428,6 +1436,56 @@ class _DrawProxy:
             description (optional): New description text.
         """
         return _result(call_host_tool("layer_update", name=name, new_name=new_name, is_visible=is_visible, is_locked=is_locked, is_printable=is_printable, title=title, description=description))
+
+    def media_shape_delete(self, shape: int | str, *, page: int | None = None) -> _Item:
+        """Delete a media shape from its page. The linked media file is not touched.
+
+        Args:
+            shape (required): Index or Name of the media shape.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+        """
+        return _result(call_host_tool("media_shape_delete", shape=shape, page=page))
+
+    def media_shape_get(self, shape: int | str, *, page: int | None = None) -> _Item:
+        """Get a media shape's name, media URL and MIME type, loop/mute/volume_db, position, and size.
+
+        Args:
+            shape (required): Index or Name of the media shape.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+        """
+        return _result(call_host_tool("media_shape_get", shape=shape, page=page))
+
+    def media_shape_insert(self, x: int, y: int, width: int, height: int, *, page: int | None = None, media_path: str | None = None, media_url: str | None = None, loop: bool | None = None, mute: bool | None = None, volume_db: float | None = None, name: str | None = None) -> _Item:
+        """Insert a media shape on a Draw/Impress page (x/y/width/height in 1/100 mm) linked to a local media file: pass media_path (must exist) or a file:// media_url. Optional loop, mute, and volume_db (-100..0). Creation does not play the media; playback needs a visible window.
+
+        Args:
+            x (required): Left position in 1/100 mm.
+            y (required): Top position in 1/100 mm.
+            width (required): Width in 1/100 mm (positive).
+            height (required): Height in 1/100 mm (positive).
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+            media_path (optional): Local media file path (must exist).
+            media_url (optional): file:// URL of the media file (alternative to media_path).
+            loop (optional): Loop playback.
+            mute (optional): Start muted.
+            volume_db (optional): Playback volume in decibels, -100 (silent) to 0 (full).
+            name (optional): Shape name (unique on the page).
+        """
+        return _result(call_host_tool("media_shape_insert", page=page, x=x, y=y, width=width, height=height, media_path=media_path, media_url=media_url, loop=loop, mute=mute, volume_db=volume_db, name=name))
+
+    def media_shape_update(self, shape: int | str, *, page: int | None = None, media_path: str | None = None, media_url: str | None = None, loop: bool | None = None, mute: bool | None = None, volume_db: float | None = None) -> _Item:
+        """Update a media shape: replace the media file (media_path or file:// media_url, must exist) and/or set loop, mute, volume_db (-100..0). The URL is applied before volume, which LibreOffice only accepts once media is loaded.
+
+        Args:
+            shape (required): Index or Name of the media shape.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+            media_path (optional): New local media file path (must exist).
+            media_url (optional): New file:// media URL (alternative to media_path).
+            loop (optional):
+            mute (optional):
+            volume_db (optional): Playback volume in decibels, -100 to 0.
+        """
+        return _result(call_host_tool("media_shape_update", shape=shape, page=page, media_path=media_path, media_url=media_url, loop=loop, mute=mute, volume_db=volume_db))
 
     def shape3d_create(self, kind: str, *, page: int | None = None, name: str | None = None, size: list[int] | None = None, position: list[int] | None = None, depth: int | None = None, polygon: list[list[int]] | None = None, end_angle: float | None = None, horizontal_segments: int | None = None, vertical_segments: int | None = None, into_scene: str | None = None) -> _Item:
         """Create a 3D shape on a Draw/Impress page (all lengths in 1/100 mm, the unit shapes use). cube/sphere take size [w, h, d] and position [x, y, z] (the stored minimum-corner vector); extrude takes a closed `polygon` ([x, y] points) and `depth`; lathe takes a profile `polygon` plus optional end_angle (degrees) and segment counts; polygon takes 3D points [[x, y, z], ...]; scene creates an empty scene for later shapes. With `into_scene` naming an existing scene on the page, the new shape goes into that scene instead of onto the page. Scenes take no size/position.
