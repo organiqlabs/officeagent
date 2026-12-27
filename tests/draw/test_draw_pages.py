@@ -1047,3 +1047,134 @@ def test_slide_background_hatch_and_none():
     out = _bg_run(page, created, style="none")
     assert out["status"] == "ok", out
     assert page.background is created[-1]
+
+
+class _FakeHandoutShape:
+    def __init__(self, type_name: str = "com.sun.star.drawing.RectangleShape", name: str = "") -> None:
+        self._type = type_name
+        self._name = name
+        self.String = ""
+        self._pos = SimpleNamespace(X=1000, Y=2000)
+        self._size = SimpleNamespace(Width=3000, Height=2000)
+
+    def getShapeType(self) -> str:
+        return self._type
+
+    def getPropertyValue(self, prop: str) -> Any:
+        if prop == "Name":
+            return self._name
+        raise KeyError(prop)
+
+    def setPropertyValue(self, prop: str, value: Any) -> None:
+        if prop == "Name":
+            self._name = value
+
+    def getPosition(self) -> Any:
+        return self._pos
+
+    def setPosition(self, point: Any) -> None:
+        self._pos = point
+
+    def getSize(self) -> Any:
+        return self._size
+
+    def setSize(self, size: Any) -> None:
+        self._size = size
+
+
+class _FakeHandoutPage:
+    def __init__(self, shapes: list[_FakeHandoutShape]) -> None:
+        self.shapes = list(shapes)
+        self.props: dict[str, int] = {"Width": 21590, "Height": 27940, "BorderLeft": 0, "BorderRight": 0, "BorderTop": 0, "BorderBottom": 0}
+
+    def getCount(self) -> int:
+        return len(self.shapes)
+
+    def getByIndex(self, index: int) -> _FakeHandoutShape:
+        return self.shapes[index]
+
+    def add(self, shape: _FakeHandoutShape) -> None:
+        self.shapes.append(shape)
+
+    def remove(self, shape: _FakeHandoutShape) -> None:
+        self.shapes.remove(shape)
+
+    def getPropertyValue(self, prop: str) -> Any:
+        if prop == "Name":
+            return "Default"
+        return self.props[prop]
+
+    def setPropertyValue(self, prop: str, value: Any) -> None:
+        self.props[prop] = value
+
+
+def _handout_ctx(page: _FakeHandoutPage, created: list[_FakeHandoutShape]):
+    doc = MagicMock()
+    doc.getHandoutMasterPage.return_value = page
+    doc.createInstance.side_effect = lambda _svc: created.append(_FakeHandoutShape(_svc)) or created[-1]
+    ctx = MagicMock()
+    ctx.doc = doc
+    ctx.active_page_index = 0
+    return ctx
+
+
+def _handout_patches():
+    return (
+        patch("plugin.draw.pages.WriterCompoundUndo", lambda _doc, _title: __import__("contextlib").nullcontext()),
+        patch("plugin.draw.pages.page_shape_names", return_value=[]),
+    )
+
+
+def test_handout_master_get_describes_shapes():
+    from plugin.draw.pages import HandoutMasterGet
+
+    page = _FakeHandoutPage([_FakeHandoutShape("com.sun.star.presentation.HandoutShape"), _FakeHandoutShape("com.sun.star.presentation.HeaderShape")])
+    ctx = _handout_ctx(page, [])
+    box = {"landscape": False, "paper": {"width": 21590, "height": 27940}, "margins": {"left": 0, "right": 0, "top": 0, "bottom": 0}}
+    with patch("plugin.draw.pages.page_box", return_value=box):
+        out = HandoutMasterGet().execute(ctx)
+    assert out["status"] == "ok" and out["name"] == "Default"
+    assert out["shapes"][0]["type"] == "HandoutShape"
+    assert out["shapes"][1]["type"] == "HeaderShape"
+    assert out["paper"]["width"] == 21590
+
+
+def test_handout_master_add_move_remove_shape():
+    from plugin.draw.pages import HandoutMasterAddShape, HandoutMasterMoveShape, HandoutMasterRemoveShape
+
+    page = _FakeHandoutPage([_FakeHandoutShape("com.sun.star.presentation.HeaderShape")])
+    created: list[_FakeHandoutShape] = []
+    ctx = _handout_ctx(page, created)
+    patches = _handout_patches()
+    for p in patches:
+        p.start()
+    try:
+        added = HandoutMasterAddShape().execute(ctx, kind="rectangle", x=1000, y=2000, width=3000, height=2000, name="Box", text="Hi")
+        assert added["status"] == "ok", added
+        assert added["index"] == 1 and added["shape"]["name"] == "Box"
+        assert created[0].String == "Hi"
+        moved = HandoutMasterMoveShape().execute(ctx, index=1, x=1500, width=4000)
+        assert moved["shape"]["position"] == [1500, 2000]
+        assert moved["shape"]["size"] == [4000, 2000]
+        assert HandoutMasterMoveShape().execute(ctx, index=9, x=0)["code"] == "INVALID_PARAM"
+        removed = HandoutMasterRemoveShape().execute(ctx, index=1)
+        assert removed["status"] == "ok" and removed["shape_count"] == 1
+    finally:
+        for p in patches:
+            p.stop()
+
+
+def test_handout_master_set_setup_validation():
+    from plugin.draw.pages import HandoutMasterSetSetup
+
+    page = _FakeHandoutPage([])
+    ctx = _handout_ctx(page, [])
+    box = {"landscape": False, "paper": {"width": 21590, "height": 27940}, "margins": {"left": 0, "right": 0, "top": 0, "bottom": 0}}
+    ctx2 = ctx
+    with patch("plugin.draw.pages.page_box", return_value=box), patch("plugin.draw.pages.WriterCompoundUndo", lambda _doc, _title: __import__("contextlib").nullcontext()):
+        assert HandoutMasterSetSetup().execute(ctx2)["code"] == "INVALID_PARAM"
+        assert HandoutMasterSetSetup().execute(ctx2, width=0)["code"] == "INVALID_PARAM"
+        assert HandoutMasterSetSetup().execute(ctx2, border_left=21590)["code"] == "INVALID_PARAM"
+        out = HandoutMasterSetSetup().execute(ctx2, width=21000, border_top=1000)
+    assert out["status"] == "ok", out
+    assert page.props["Width"] == 21000 and page.props["BorderTop"] == 1000

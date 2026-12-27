@@ -21,6 +21,7 @@ from typing import Any, Literal
 from urllib.request import pathname2url
 
 import uno
+from com.sun.star.awt import Point, Size
 
 from plugin.framework.doc_type import IMPRESS_DOCUMENT_SERVICE, is_impress
 from plugin.doc.compound_undo import WriterCompoundUndo
@@ -30,7 +31,7 @@ from plugin.draw.layouts import apply_slide_layout, layout_id, unknown_layout_er
 from plugin.draw.masters import iter_masters
 from plugin.draw.placeholders import slide_title
 from plugin.draw.tables import table_cells_for_shape, table_matrix_to_tsv
-from plugin.draw.tree import is_group, iter_shape_addresses
+from plugin.draw.tree import is_group, iter_shape_addresses, page_shape_names
 from plugin.doc.visual_helpers import color_param
 from plugin.draw.shape_clone import fill_style_kind
 from plugin.framework.color import parse_color_to_uno_int
@@ -465,6 +466,42 @@ class RenameSlide(_SlideMutationTool):
         return {"status": "ok", "message": "Slide renamed", "page": page_idx, "name": wanted, "active_page_index": bridge.get_active_page_index()}
 
 
+def _setup_problem(effective: dict[str, int]) -> str | None:
+    """Validation message for a merged page setup, or None when it is usable.
+
+    LibreOffice accepts any integers for Width/Height/Border*, so the
+    tools refuse non-positive sizes, negative borders, and borders that
+    cover the whole page before writing anything.
+    """
+    if effective["Width"] <= 0 or effective["Height"] <= 0:
+        return "width and height must be positive (1/100 mm); got width=%d, height=%d." % (effective["Width"], effective["Height"])
+    for prop in ("BorderLeft", "BorderRight", "BorderTop", "BorderBottom"):
+        if effective[prop] < 0:
+            return "%s must not be negative (got %d)." % (prop, effective[prop])
+    if effective["BorderLeft"] + effective["BorderRight"] >= effective["Width"]:
+        return "border_left + border_right must stay smaller than width (%d + %d >= %d)." % (effective["BorderLeft"], effective["BorderRight"], effective["Width"])
+    if effective["BorderTop"] + effective["BorderBottom"] >= effective["Height"]:
+        return "border_top + border_bottom must stay smaller than height (%d + %d >= %d)." % (effective["BorderTop"], effective["BorderBottom"], effective["Height"])
+    return None
+
+
+_SETUP_FIELDS = (("width", "Width"), ("height", "Height"), ("border_left", "BorderLeft"), ("border_right", "BorderRight"), ("border_top", "BorderTop"), ("border_bottom", "BorderBottom"))
+
+
+def _setup_changes(kwargs: Any) -> tuple[dict[str, int], str | None]:
+    """(property changes from width/height/border_* kwargs, problem message)."""
+    changes: dict[str, int] = {}
+    for param, prop in _SETUP_FIELDS:
+        if kwargs.get(param) is not None:
+            try:
+                changes[prop] = int(kwargs[param])
+            except (TypeError, ValueError):
+                return {}, "%s must be an integer (1/100 mm)." % param
+    if not changes:
+        return {}, "Nothing to set: pass at least one of width, height, border_left, border_right, border_top, border_bottom."
+    return changes, None
+
+
 class GetSlidePageSetup(ToolBase):
     """Get one slide's paper size and margins."""
 
@@ -511,16 +548,9 @@ class SetSlidePageSetup(_SlideMutationTool):
     tier: str = "core"
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
-        fields = (("width", "Width"), ("height", "Height"), ("border_left", "BorderLeft"), ("border_right", "BorderRight"), ("border_top", "BorderTop"), ("border_bottom", "BorderBottom"))
-        changes: dict[str, int] = {}
-        for param, prop in fields:
-            if kwargs.get(param) is not None:
-                try:
-                    changes[prop] = int(kwargs[param])
-                except (TypeError, ValueError):
-                    return self._tool_error("%s must be an integer (1/100 mm)." % param, code="INVALID_PARAM")
-        if not changes:
-            return self._tool_error("Nothing to set: pass at least one of width, height, border_left, border_right, border_top, border_bottom.", code="INVALID_PARAM")
+        changes, problem = _setup_changes(kwargs)
+        if problem is not None:
+            return self._tool_error(problem, code="INVALID_PARAM")
         bridge = DrawBridge(ctx.doc)
         page, actual_idx = bridge.resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
         box = page_box(ctx.doc, page)
@@ -528,15 +558,9 @@ class SetSlidePageSetup(_SlideMutationTool):
             return self._tool_error("Could not read the current page setup of slide %d." % actual_idx)
         effective: dict[str, int] = {"Width": int(box["paper"]["width"]), "Height": int(box["paper"]["height"]), "BorderLeft": int(box["margins"]["left"]), "BorderRight": int(box["margins"]["right"]), "BorderTop": int(box["margins"]["top"]), "BorderBottom": int(box["margins"]["bottom"])}
         effective.update(changes)
-        if effective["Width"] <= 0 or effective["Height"] <= 0:
-            return self._tool_error("width and height must be positive (1/100 mm); got width=%d, height=%d." % (effective["Width"], effective["Height"]), code="INVALID_PARAM")
-        for prop in ("BorderLeft", "BorderRight", "BorderTop", "BorderBottom"):
-            if effective[prop] < 0:
-                return self._tool_error("%s must not be negative (got %d)." % (prop, effective[prop]), code="INVALID_PARAM")
-        if effective["BorderLeft"] + effective["BorderRight"] >= effective["Width"]:
-            return self._tool_error("border_left + border_right must stay smaller than width (%d + %d >= %d)." % (effective["BorderLeft"], effective["BorderRight"], effective["Width"]), code="INVALID_PARAM")
-        if effective["BorderTop"] + effective["BorderBottom"] >= effective["Height"]:
-            return self._tool_error("border_top + border_bottom must stay smaller than height (%d + %d >= %d)." % (effective["BorderTop"], effective["BorderBottom"], effective["Height"]), code="INVALID_PARAM")
+        problem = _setup_problem(effective)
+        if problem is not None:
+            return self._tool_error(problem, code="INVALID_PARAM")
 
         pages = bridge.get_pages()
         targets = [pages.getByIndex(i) for i in range(pages.getCount())] if kwargs.get("apply_to_all") else [page]
@@ -939,3 +963,247 @@ class SetSlideBackground(_SlideMutationTool):
             reraise_if_disposed(exc)
             return self._tool_error("Could not set the page background: %s" % exc, code="BACKGROUND_SET_FAILED")
         return {"status": "ok", "message": "Background updated", "page": actual_idx, "pages_changed": len(targets), "background": _describe_background(page)}
+
+
+# --- Handout master (XHandoutMasterSupplier) ----------------------------------
+# doc.getHandoutMasterPage() returns the single handout master DrawPage
+# (not a container of pages): it carries the HandoutShape placeholders plus
+# header/date/footer/page-number shapes, and is edited like any draw page
+# (add/move/remove shapes, page setup) without touching the deck's slides.
+
+_HANDOUT_SHAPE_KINDS = {"rectangle": "RectangleShape", "ellipse": "EllipseShape", "text": "TextShape"}
+
+
+def _handout_page(doc: Any) -> Any | None:
+    if not hasattr(doc, "getHandoutMasterPage"):
+        return None
+    return uno_read(lambda: doc.getHandoutMasterPage(), None)
+
+
+def _handout_shape_entry(index: int, shape: Any) -> dict[str, Any]:
+    shape_type = uno_read(lambda: str(shape.getShapeType()), "")
+    entry: dict[str, Any] = {
+        "index": index,
+        "type": shape_type.rsplit(".", 1)[-1],
+        "name": uno_read(lambda: str(shape.getPropertyValue("Name") or ""), ""),
+    }
+    position = uno_read(lambda: shape.getPosition(), None)
+    if position is not None:
+        entry["position"] = [int(position.X), int(position.Y)]
+    size = uno_read(lambda: shape.getSize(), None)
+    if size is not None:
+        entry["size"] = [int(size.Width), int(size.Height)]
+    text = uno_read(lambda: str(shape.String or ""), "")
+    if text:
+        entry["text"] = text[:80]
+    return entry
+
+
+class HandoutMasterGet(ToolBase):
+    """Describe the handout master page and its shapes."""
+
+    name: str | None = "handout_master_get"
+    description: str = "Get the handout master page: name, paper size and margins (1/100 mm), and its shapes (index, type such as HandoutShape/HeaderShape, name, position, size, text)."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+    uno_services: list[str] | None = [IMPRESS_DOCUMENT_SERVICE]
+    tier: str = "core"
+    is_mutation: bool | None = False
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        page = _handout_page(ctx.doc)
+        if page is None:
+            return self._tool_error("This document does not expose a handout master page (Impress only).")
+        box = page_box(ctx.doc, page)
+        shapes = [_handout_shape_entry(i, page.getByIndex(i)) for i in range(uno_read(lambda: int(page.getCount()), 0))]
+        result: dict[str, Any] = {"status": "ok", "name": uno_read(lambda: str(page.getPropertyValue("Name") or ""), "") or uno_read(lambda: str(page.Name or ""), ""), "shapes": shapes}
+        if box is not None:
+            result.update(box)
+        return result
+
+
+class HandoutMasterSetSetup(_SlideMutationTool):
+    """Set the handout master page's paper size and/or margins."""
+
+    name: str | None = "handout_master_set_setup"
+    description: str = "Set the handout master page's paper width/height and border margins (all 1/100 mm); omitted fields keep current values. Same validation as slide_set_page_setup."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "width": {"type": "integer", "description": "Paper width in 1/100 mm."},
+            "height": {"type": "integer", "description": "Paper height in 1/100 mm."},
+            "border_left": {"type": "integer", "description": "Left margin in 1/100 mm."},
+            "border_right": {"type": "integer", "description": "Right margin in 1/100 mm."},
+            "border_top": {"type": "integer", "description": "Top margin in 1/100 mm."},
+            "border_bottom": {"type": "integer", "description": "Bottom margin in 1/100 mm."},
+        },
+        "required": [],
+    }
+    tier: str = "core"
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        page = _handout_page(ctx.doc)
+        if page is None:
+            return self._tool_error("This document does not expose a handout master page (Impress only).")
+        changes, problem = _setup_changes(kwargs)
+        if problem is not None:
+            return self._tool_error(problem, code="INVALID_PARAM")
+        box = page_box(ctx.doc, page)
+        if box is None:
+            return self._tool_error("Could not read the handout master page setup.")
+        effective: dict[str, int] = {
+            "Width": int(box["paper"]["width"]),
+            "Height": int(box["paper"]["height"]),
+            "BorderLeft": int(box["margins"]["left"]),
+            "BorderRight": int(box["margins"]["right"]),
+            "BorderTop": int(box["margins"]["top"]),
+            "BorderBottom": int(box["margins"]["bottom"]),
+        }
+        effective.update(changes)
+        problem = _setup_problem(effective)
+        if problem is not None:
+            return self._tool_error(problem, code="INVALID_PARAM")
+        try:
+            with WriterCompoundUndo(ctx.doc, "OfficeAgent: Set handout master setup"):
+                for prop, value in changes.items():
+                    page.setPropertyValue(prop, value)
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error("Could not set the handout master page setup: %s" % exc)
+        readback = page_box(ctx.doc, page)
+        result: dict[str, Any] = {"status": "ok", "message": "Handout master setup updated"}
+        if readback is not None:
+            result.update(readback)
+        return result
+
+
+class HandoutMasterAddShape(_SlideMutationTool):
+    """Add a rectangle, ellipse, or text shape to the handout master page."""
+
+    name: str | None = "handout_master_add_shape"
+    description: str = "Add a rectangle, ellipse, or text shape to the handout master page at x/y/width/height (1/100 mm), optionally named and with text. Returns the new shape's index."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "kind": {"type": "string", "enum": list(_HANDOUT_SHAPE_KINDS)},
+            "x": {"type": "integer", "description": "Left position in 1/100 mm."},
+            "y": {"type": "integer", "description": "Top position in 1/100 mm."},
+            "width": {"type": "integer", "description": "Width in 1/100 mm (positive)."},
+            "height": {"type": "integer", "description": "Height in 1/100 mm (positive)."},
+            "name": {"type": "string", "description": "Shape name (unique on the handout page)."},
+            "text": {"type": "string", "description": "Initial text content."},
+        },
+        "required": ["kind", "x", "y", "width", "height"],
+    }
+    tier: str = "core"
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        kind = str(kwargs.get("kind") or "").strip().lower()
+        service_tail = _HANDOUT_SHAPE_KINDS.get(kind)
+        if service_tail is None:
+            return self._tool_error("kind must be one of: %s." % ", ".join(_HANDOUT_SHAPE_KINDS), code="INVALID_PARAM")
+        page = _handout_page(ctx.doc)
+        if page is None:
+            return self._tool_error("This document does not expose a handout master page (Impress only).")
+        try:
+            x, y, width, height = int(kwargs["x"]), int(kwargs["y"]), int(kwargs["width"]), int(kwargs["height"])
+        except (TypeError, ValueError):
+            return self._tool_error("x, y, width, and height must be integers (1/100 mm).", code="INVALID_PARAM")
+        if width <= 0 or height <= 0:
+            return self._tool_error("width and height must be positive (1/100 mm).", code="INVALID_PARAM")
+        name = str(kwargs.get("name") or "").strip()
+        if name and name in page_shape_names(page):
+            return self._tool_error("A shape named %r already exists on the handout master page; choose another name." % name, code="INVALID_PARAM")
+        try:
+            with WriterCompoundUndo(ctx.doc, "OfficeAgent: Add handout shape"):
+                shape = ctx.doc.createInstance(f"com.sun.star.drawing.{service_tail}")
+                if shape is None:
+                    return self._tool_error("Could not create a %s shape." % kind)
+                shape.setPosition(Point(x, y))
+                shape.setSize(Size(width, height))
+                page.add(shape)
+                if name:
+                    shape.setPropertyValue("Name", name)
+                if kwargs.get("text"):
+                    shape.String = str(kwargs["text"])
+                index = page.getCount() - 1
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error("Could not add the shape to the handout master page: %s" % exc)
+        return {"status": "ok", "index": index, "shape": _handout_shape_entry(index, shape)}
+
+
+class HandoutMasterMoveShape(_SlideMutationTool):
+    """Move and/or resize one shape on the handout master page by index."""
+
+    name: str | None = "handout_master_move_shape"
+    description: str = "Move and/or resize the handout master shape at `index` (see handout_master_get). Omitted x/y/width/height keep current values; width/height must be positive."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "index": {"type": "integer", "description": "0-based shape index on the handout master page."},
+            "x": {"type": "integer", "description": "New left position in 1/100 mm."},
+            "y": {"type": "integer", "description": "New top position in 1/100 mm."},
+            "width": {"type": "integer", "description": "New width in 1/100 mm (positive)."},
+            "height": {"type": "integer", "description": "New height in 1/100 mm (positive)."},
+        },
+        "required": ["index"],
+    }
+    tier: str = "core"
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        page = _handout_page(ctx.doc)
+        if page is None:
+            return self._tool_error("This document does not expose a handout master page (Impress only).")
+        index = int(kwargs["index"])
+        count = uno_read(lambda: int(page.getCount()), 0)
+        if not 0 <= index < count:
+            return self._tool_error("Index %d is out of range; the handout master page has %d shape(s)." % (index, count), code="INVALID_PARAM")
+        if kwargs.get("width") is not None and int(kwargs["width"]) <= 0:
+            return self._tool_error("width must be positive (1/100 mm).", code="INVALID_PARAM")
+        if kwargs.get("height") is not None and int(kwargs["height"]) <= 0:
+            return self._tool_error("height must be positive (1/100 mm).", code="INVALID_PARAM")
+        if all(kwargs.get(p) is None for p in ("x", "y", "width", "height")):
+            return self._tool_error("Nothing to change: pass at least one of x, y, width, height.", code="INVALID_PARAM")
+        shape = page.getByIndex(index)
+        try:
+            with WriterCompoundUndo(ctx.doc, "OfficeAgent: Move handout shape"):
+                if kwargs.get("x") is not None or kwargs.get("y") is not None:
+                    current = shape.getPosition()
+                    shape.setPosition(Point(int(kwargs["x"]) if kwargs.get("x") is not None else int(current.X), int(kwargs["y"]) if kwargs.get("y") is not None else int(current.Y)))
+                if kwargs.get("width") is not None or kwargs.get("height") is not None:
+                    current_size = shape.getSize()
+                    shape.setSize(Size(int(kwargs["width"]) if kwargs.get("width") is not None else int(current_size.Width), int(kwargs["height"]) if kwargs.get("height") is not None else int(current_size.Height)))
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error("Could not move the handout master shape: %s" % exc)
+        return {"status": "ok", "shape": _handout_shape_entry(index, shape)}
+
+
+class HandoutMasterRemoveShape(_SlideMutationTool):
+    """Remove one shape from the handout master page by index."""
+
+    name: str | None = "handout_master_remove_shape"
+    description: str = "Remove the handout master shape at `index` (see handout_master_get). LibreOffice may refuse removing built-in placeholders."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {"index": {"type": "integer", "description": "0-based shape index on the handout master page."}},
+        "required": ["index"],
+    }
+    tier: str = "core"
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        page = _handout_page(ctx.doc)
+        if page is None:
+            return self._tool_error("This document does not expose a handout master page (Impress only).")
+        index = int(kwargs["index"])
+        count = uno_read(lambda: int(page.getCount()), 0)
+        if not 0 <= index < count:
+            return self._tool_error("Index %d is out of range; the handout master page has %d shape(s)." % (index, count), code="INVALID_PARAM")
+        shape = page.getByIndex(index)
+        try:
+            with WriterCompoundUndo(ctx.doc, "OfficeAgent: Remove handout shape"):
+                page.remove(shape)
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error("Could not remove the handout master shape: %s" % exc)
+        return {"status": "ok", "removed_index": index, "shape_count": uno_read(lambda: int(page.getCount()), 0)}

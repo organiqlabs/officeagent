@@ -253,6 +253,11 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
     'draw': [   'design_apply',
                 'design_list',
                 'get_deck_info',
+                'handout_master_add_shape',
+                'handout_master_get',
+                'handout_master_move_shape',
+                'handout_master_remove_shape',
+                'handout_master_set_setup',
                 'placeholder_get_text',
                 'placeholder_list',
                 'placeholder_set_text',
@@ -503,6 +508,11 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'get_deck_info': ('draw', 'get_deck_info'),
     'get_sheet_summary': ('calc', 'get_sheet_summary'),
     'get_tree': ('writer', 'get_tree'),
+    'handout_master_add_shape': ('draw', 'handout_master_add_shape'),
+    'handout_master_get': ('draw', 'handout_master_get'),
+    'handout_master_move_shape': ('draw', 'handout_master_move_shape'),
+    'handout_master_remove_shape': ('draw', 'handout_master_remove_shape'),
+    'handout_master_set_setup': ('draw', 'handout_master_set_setup'),
     'image_crop_and_highlight': ('image', 'crop_and_highlight'),
     'image_delete': ('image', 'delete'),
     'image_download': ('image', 'download'),
@@ -1325,6 +1335,57 @@ class _DrawProxy:
     def get_deck_info(self) -> _Item:
         """Get presentation metadata: slide count, slide width and height (1/100 mm, the unit shapes use), master slide names, and whether it is an Impress document."""
         return _result(call_host_tool("get_deck_info"))
+
+    def handout_master_add_shape(self, kind: str, x: int, y: int, width: int, height: int, *, name: str | None = None, text: str | None = None) -> _Item:
+        """Add a rectangle, ellipse, or text shape to the handout master page at x/y/width/height (1/100 mm), optionally named and with text. Returns the new shape's index.
+
+        Args:
+            kind (required): One of: rectangle, ellipse, text.
+            x (required): Left position in 1/100 mm.
+            y (required): Top position in 1/100 mm.
+            width (required): Width in 1/100 mm (positive).
+            height (required): Height in 1/100 mm (positive).
+            name (optional): Shape name (unique on the handout page).
+            text (optional): Initial text content.
+        """
+        return _result(call_host_tool("handout_master_add_shape", kind=kind, x=x, y=y, width=width, height=height, name=name, text=text))
+
+    def handout_master_get(self) -> _Item:
+        """Get the handout master page: name, paper size and margins (1/100 mm), and its shapes (index, type such as HandoutShape/HeaderShape, name, position, size, text)."""
+        return _result(call_host_tool("handout_master_get"))
+
+    def handout_master_move_shape(self, index: int, *, x: int | None = None, y: int | None = None, width: int | None = None, height: int | None = None) -> _Item:
+        """Move and/or resize the handout master shape at `index` (see handout_master_get). Omitted x/y/width/height keep current values; width/height must be positive.
+
+        Args:
+            index (required): 0-based shape index on the handout master page.
+            x (optional): New left position in 1/100 mm.
+            y (optional): New top position in 1/100 mm.
+            width (optional): New width in 1/100 mm (positive).
+            height (optional): New height in 1/100 mm (positive).
+        """
+        return _result(call_host_tool("handout_master_move_shape", index=index, x=x, y=y, width=width, height=height))
+
+    def handout_master_remove_shape(self, index: int) -> _Item:
+        """Remove the handout master shape at `index` (see handout_master_get). LibreOffice may refuse removing built-in placeholders.
+
+        Args:
+            index (required): 0-based shape index on the handout master page.
+        """
+        return _result(call_host_tool("handout_master_remove_shape", index=index))
+
+    def handout_master_set_setup(self, *, width: int | None = None, height: int | None = None, border_left: int | None = None, border_right: int | None = None, border_top: int | None = None, border_bottom: int | None = None) -> _Item:
+        """Set the handout master page's paper width/height and border margins (all 1/100 mm); omitted fields keep current values. Same validation as slide_set_page_setup.
+
+        Args:
+            width (optional): Paper width in 1/100 mm.
+            height (optional): Paper height in 1/100 mm.
+            border_left (optional): Left margin in 1/100 mm.
+            border_right (optional): Right margin in 1/100 mm.
+            border_top (optional): Top margin in 1/100 mm.
+            border_bottom (optional): Bottom margin in 1/100 mm.
+        """
+        return _result(call_host_tool("handout_master_set_setup", width=width, height=height, border_left=border_left, border_right=border_right, border_top=border_top, border_bottom=border_bottom))
 
     def layer_create(self, name: str, *, index: int | None = None, is_visible: bool | None = None, is_locked: bool | None = None, is_printable: bool | None = None, title: str | None = None, description: str | None = None) -> _Item:
         """Create a new layer at `index` (0-based position in the layer order; appends at the end when omitted). Optionally preset is_visible, is_locked, is_printable, title, and description. Fails when a layer with that name already exists.
