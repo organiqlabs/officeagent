@@ -67,7 +67,65 @@ KNOWN_PROPERTIES = (
     "DataBaseName",
     "DataTableName",
     "DataColumnName",
+    "DataBaseURL",
+    "DataCommandType",
+    "SetNumber",
+    "TrueContent",
+    "FalseContent",
 )
+
+# Master-level settings a field exposes only through getTextFieldMaster() (User fields
+# keep their value on the master; Database fields keep datasource/column on it).
+MASTER_PROPERTIES: dict[str, tuple[str, ...]] = {
+    "com.sun.star.text.fieldmaster.User": ("Name", "Content", "Value", "IsExpression"),
+    "com.sun.star.text.fieldmaster.SetExpression": ("Name", "SubType"),
+    "com.sun.star.text.fieldmaster.Database": ("DataBaseName", "DataTableName", "DataColumnName", "DataCommandType"),
+}
+
+
+def _field_master_properties(field: Any) -> dict[str, Any]:
+    """Scalar readback of *field*'s TextFieldMaster (empty when the field has none)."""
+    get_master = getattr(field, "getTextFieldMaster", None)
+    if not callable(get_master):
+        return {}
+    try:
+        master = get_master()
+    except Exception as e:
+        reraise_if_disposed(e)
+        return {}
+    if master is None:
+        return {}
+    try:
+        services = master.getSupportedServiceNames()
+    except Exception as e:
+        reraise_if_disposed(e)
+        return {}
+    # PyUNO returns a tuple/list; a mock or placeholder object is not a real master.
+    if not isinstance(services, (tuple, list)):
+        return {}
+    for service in services:
+        names = MASTER_PROPERTIES.get(service)
+        if not names:
+            continue
+        try:
+            info = master.getPropertySetInfo()
+            valid = {p.Name for p in info.getProperties()}
+        except Exception as e:
+            reraise_if_disposed(e)
+            return {}
+        properties: dict[str, Any] = {}
+        for prop_name in names:
+            if prop_name not in valid:
+                continue
+            try:
+                value = master.getPropertyValue(prop_name)
+            except Exception as e:
+                reraise_if_disposed(e)
+                continue
+            if isinstance(value, (int, float, str, bool)):
+                properties[prop_name] = value
+        return properties
+    return {}
 
 
 def _iter_body_field_identity(doc: Any, hasher: Any) -> Iterator[tuple[int, Any, str, str, str]]:
@@ -116,7 +174,7 @@ class FieldsUpdateAll(ToolWriterFieldBase):
 
 class FieldsList(ToolWriterFieldBase):
     name: str | None = "field_list"
-    description: str = "List all text fields in the document. Returns their types and text content, allowing you to identify and inspect fields like page numbers or dates. pending_deletion=true marks a field inside a pending tracked deletion."
+    description: str = "List all text fields in the document: each row has its service, presentation, text content, properties, and (for fields backed by a field master) the master settings (variable name/content/value, database column). pending_deletion=true marks a field inside a pending tracked deletion."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -151,7 +209,10 @@ class FieldsList(ToolWriterFieldBase):
                     except Exception as e:
                         reraise_if_disposed(e)
 
-            row: dict[str, Any] = {"id": field_id, "presentation": presentation, "content": content, "location": location, "properties": props}
+            master_props = _field_master_properties(field)
+            row: dict[str, Any] = {"id": field_id, "service": service, "presentation": presentation, "content": content, "location": location, "properties": props}
+            if master_props:
+                row["master"] = master_props
             # A field inside struck text goes when the deletion is accepted.
             if deletions.overlaps(field.getAnchor()):
                 row["pending_deletion"] = True

@@ -105,6 +105,61 @@ def test_fields_list_with_items(mock_ctx):
     assert res["fields"][0]["properties"]["NumberingType"] == 4
 
 
+def test_fields_list_reads_service_conditional_and_db_properties(mock_ctx):
+    field = MagicMock()
+    field.supportsService.return_value = False
+    field.getSupportedServiceNames.return_value = ["com.sun.star.text.textfield.ConditionalText"]
+    field.getPresentation.side_effect = ["YES", "Conditional text 1 == 1 YES : NO"]
+    field.getPropertySetInfo.return_value.getProperties.return_value = [
+        SimpleNamespace(Name="Condition"),
+        SimpleNamespace(Name="TrueContent"),
+        SimpleNamespace(Name="FalseContent"),
+        SimpleNamespace(Name="DataBaseURL"),
+        SimpleNamespace(Name="DataCommandType"),
+        SimpleNamespace(Name="SetNumber"),
+    ]
+    values = {
+        "Condition": "1 == 1",
+        "TrueContent": "YES",
+        "FalseContent": "NO",
+        "DataBaseURL": "file:///db.odb",
+        "DataCommandType": 0,
+        "SetNumber": 2,
+    }
+    field.getPropertyValue.side_effect = lambda name: values.get(name)
+    field.getAnchor.return_value = MagicMock()
+    _attach_fields(mock_ctx.doc, field)
+
+    res = FieldsList().execute(mock_ctx)
+
+    row = res["fields"][0]
+    assert row["service"] == "com.sun.star.text.textfield.ConditionalText"
+    assert row["properties"] == values
+    assert "master" not in row
+
+
+def test_fields_list_reads_field_master_settings(mock_ctx):
+    field = MagicMock()
+    field.supportsService.return_value = False
+    field.getSupportedServiceNames.return_value = ["com.sun.star.text.textfield.User"]
+    field.getPresentation.side_effect = ["Alice", "User Field Client = Alice"]
+    field.getPropertySetInfo.return_value.getProperties.return_value = []
+    field.getAnchor.return_value = MagicMock()
+    master = MagicMock()
+    master.getSupportedServiceNames.return_value = ("com.sun.star.text.TextFieldMaster", "com.sun.star.text.fieldmaster.User")
+    master.getPropertySetInfo.return_value.getProperties.return_value = [SimpleNamespace(Name=n) for n in ("Name", "Content", "Value", "IsExpression", "InstanceName")]
+    master_values = {"Name": "Client", "Content": "Alice", "Value": 0.0, "IsExpression": False, "InstanceName": "User.Client"}
+    master.getPropertyValue.side_effect = lambda name: master_values.get(name)
+    field.getTextFieldMaster.return_value = master
+    _attach_fields(mock_ctx.doc, field)
+
+    res = FieldsList().execute(mock_ctx)
+
+    row = res["fields"][0]
+    assert row["service"] == "com.sun.star.text.textfield.User"
+    assert row["master"] == {"Name": "Client", "Content": "Alice", "Value": 0.0, "IsExpression": False}
+
+
 def test_fields_insert_page_number_custom_properties_preserved(mock_ctx):
     """Explicit properties for PageNumber override default NumberingType and SubType."""
     doc = mock_ctx.doc

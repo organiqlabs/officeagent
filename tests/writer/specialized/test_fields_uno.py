@@ -259,6 +259,76 @@ def test_field_list_flags_field_inside_pending_deletion_uno(ctx, doc):
 
 
 @native_test
+@with_native_doc("writer", reuse=False)
+def test_field_list_service_master_and_gap_properties_uno(ctx, doc):
+    """field_list reports the field service, gap properties, and TextFieldMaster settings."""
+    from plugin.writer.specialized.fields import FieldsList
+    from plugin.writer.specialized.mail_merge import InsertField as MailMergeInsertField
+
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    text = doc.getText()
+    cur = text.createTextCursor()
+
+    um = doc.createInstance("com.sun.star.text.fieldmaster.User")
+    um.setPropertyValue("Name", "Client")
+    um.setPropertyValue("Content", "Alice")
+    uf = doc.createInstance("com.sun.star.text.textfield.User")
+    uf.attachTextFieldMaster(um)
+    text.insertTextContent(cur, uf, False)
+
+    sm = doc.createInstance("com.sun.star.text.fieldmaster.SetExpression")
+    sm.setPropertyValue("Name", "Total")
+    sm.setPropertyValue("SubType", 0)
+    sf = doc.createInstance("com.sun.star.text.textfield.SetExpression")
+    sf.setPropertyValue("SubType", 0)
+    sf.setPropertyValue("Content", "40+2")
+    sf.attachTextFieldMaster(sm)
+    text.insertTextContent(cur, sf, False)
+
+    for field, props in (
+        ("ConditionalText", {"Condition": "1 == 1", "TrueContent": "YES", "FalseContent": "NO"}),
+        ("DatabaseNextSet", {"DataBaseName": "Bib", "DataTableName": "biblio", "DataCommandType": 0, "Condition": "1 == 1"}),
+        ("DatabaseSetNumber", {"DataBaseName": "Bib", "DataTableName": "biblio", "DataCommandType": 1, "SetNumber": 2}),
+    ):
+        res = FieldsInsert().execute(tool_ctx, field=field, properties=props, target="end")
+        assert res["status"] == "ok", (field, res)
+
+    res_m = MailMergeInsertField().execute(tool_ctx, column_name="First", data_source_name="Bib", table_name="biblio", command_type="table", target="end")
+    assert res_m["status"] == "ok", res_m
+    doc.getTextFields().refresh()
+
+    rows = FieldsList().execute(tool_ctx)["fields"]
+    by_service = {row["service"]: row for row in rows}
+
+    assert by_service["com.sun.star.text.textfield.User"]["master"] == {"Name": "Client", "Content": "Alice", "Value": 0.0, "IsExpression": False}
+    set_row = by_service["com.sun.star.text.textfield.SetExpression"]
+    assert set_row["properties"]["VariableName"] == "Total"
+    assert set_row["properties"]["Content"] == "40+2"
+    assert set_row["properties"]["Value"] == 42.0
+    assert set_row["master"] == {"Name": "Total", "SubType": 0}
+
+    cond = by_service["com.sun.star.text.textfield.ConditionalText"]
+    assert cond["presentation"] == "YES"
+    assert cond["properties"]["Condition"] == "1 == 1"
+    assert cond["properties"]["TrueContent"] == "YES"
+    assert cond["properties"]["FalseContent"] == "NO"
+
+    next_set = by_service["com.sun.star.text.textfield.DatabaseNextSet"]
+    assert next_set["properties"]["DataBaseName"] == "Bib"
+    assert next_set["properties"]["DataBaseURL"] == "Bib"
+    assert next_set["properties"]["DataTableName"] == "biblio"
+    assert next_set["properties"]["DataCommandType"] == 0
+    assert next_set["properties"]["Condition"] == "1 == 1"
+
+    set_num = by_service["com.sun.star.text.textfield.DatabaseSetNumber"]
+    assert set_num["properties"]["DataCommandType"] == 1
+    assert set_num["properties"]["SetNumber"] == 2
+
+    database = by_service["com.sun.star.text.textfield.Database"]
+    assert database["master"] == {"DataBaseName": "Bib", "DataTableName": "biblio", "DataColumnName": "First", "DataCommandType": 0}
+
+
+@native_test
 @with_native_doc("writer")
 def test_field_insert_bare_count_fields_arabic_uno(ctx, doc):
     """Bare PageCount and WordCount from field_insert default to Arabic digits, not letters."""
