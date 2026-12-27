@@ -276,6 +276,28 @@ def test_forms_radios_addressing(ctx, doc):
 
 
 @native_test
+@with_native_doc("writer", reuse=False)
+def test_form_list_controls_reports_binding_uno(ctx, doc):
+    _clear_doc(doc)
+    registry = get_tools()
+    mock_ctx = MockCtx(doc)
+    res = registry.get("form_create_control").execute(mock_ctx, control="text", name="bound1", label="Bound")
+    assert res["status"] == "ok", res
+    dp = doc.getDrawPage()
+    shape = next(dp.getByIndex(i) for i in range(dp.getCount()) if getattr(dp.getByIndex(i), "Name", "") == "bound1")
+    model = shape.Control
+    form = model.getParent()
+    form.setPropertyValue("DataSourceName", "Bibliography")
+    form.setPropertyValue("Command", "biblio")
+    form.setPropertyValue("CommandType", 0)
+    model.setPropertyValue("DataField", "Identifier")
+
+    listed = registry.get("form_list_controls").execute(mock_ctx)
+    row = next(c for c in listed["controls"] if c["name"] == "bound1")
+    assert row["binding"] == {"data_source_name": "Bibliography", "command": "biblio", "command_type": "table", "data_field": "Identifier"}
+
+
+@native_test
 @with_native_doc("writer")
 def test_forms_button(ctx, doc):
     _clear_doc(doc)

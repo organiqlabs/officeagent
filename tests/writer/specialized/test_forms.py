@@ -1114,6 +1114,23 @@ def test_form_list_controls_reports_stored_date_not_view_text():
         assert "text" not in control
 
 
+def test_form_list_controls_reports_database_binding():
+    form = MagicMock()
+    form.getPropertyValue.side_effect = lambda name: {"DataSourceName": "Bibliography", "Command": "biblio", "CommandType": 0}.get(name)
+    model = _FakeControl("TextField", DataField="Identifier")
+    model.getParent = lambda: form
+    control = _run_on_control(FormListControls(), model)["controls"][0]
+    assert control["binding"] == {"data_source_name": "Bibliography", "command": "biblio", "command_type": "table", "data_field": "Identifier"}
+
+    for raw, label in ((1, "query"), (2, "command"), (9, 9)):
+        form.getPropertyValue.side_effect = lambda name, raw=raw: {"DataSourceName": "Bibliography", "Command": "SELECT * FROM T", "CommandType": raw}.get(name)
+        binding = _run_on_control(FormListControls(), model)["controls"][0]["binding"]
+        assert binding["command_type"] == label
+
+    unbound = _run_on_control(FormListControls(), _FakeControl("TextField"))["controls"][0]
+    assert "binding" not in unbound
+
+
 @pytest.mark.parametrize(("text", "stored"), [("Acme", "Acme"), (42, "42")])
 def test_form_edit_control_text_field_sets_text(text, stored):
     """The text parameter also accepts integers for list boxes; a text field still stores a string."""

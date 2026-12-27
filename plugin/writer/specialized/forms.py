@@ -217,6 +217,59 @@ def _items_or_error(kwargs: dict[str, Any]) -> tuple[list[str] | None, dict[str,
 
 _STACK_MARGIN_X = 5000
 _STACK_GAP = 400
+_BINDING_COMMAND_TYPES: dict[str, int] = {"table": 0, "query": 1, "command": 2}
+_BINDING_COMMAND_TYPE_NAMES: dict[int, str] = {value: key for key, value in _BINDING_COMMAND_TYPES.items()}
+
+
+def _read_prop_scalar(obj: Any, name: str, expected: type) -> Any:
+    """Read scalar property *name*; non-matching values (including test mocks) become None."""
+    if obj is None:
+        return None
+    try:
+        getter = getattr(obj, "getPropertyValue", None)
+        value = getter(name) if callable(getter) else getattr(obj, name, None)
+    except Exception as exc:
+        if is_disposal(exc):
+            raise
+        return None
+    if expected is int:
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
+    return value if isinstance(value, expected) else None
+
+
+def _control_parent_form(model: Any) -> Any | None:
+    """Return the ``DataForm``/parent form component that owns *model*, if any."""
+    get_parent = getattr(model, "getParent", None)
+    if not callable(get_parent):
+        return None
+    try:
+        return get_parent()
+    except Exception as exc:
+        if is_disposal(exc):
+            raise
+        return None
+
+
+def _binding_command_label(raw: Any) -> Any:
+    if raw is None:
+        return "table"
+    return _BINDING_COMMAND_TYPE_NAMES.get(raw, raw)
+
+
+def _binding_readback(model: Any) -> dict[str, Any]:
+    """Current form-level database binding plus control column (UNO DataField)."""
+    form = _control_parent_form(model)
+    raw_type = _read_prop_scalar(form, "CommandType", int)
+    return {
+        "data_source_name": _read_prop_scalar(form, "DataSourceName", str) or "",
+        "command": _read_prop_scalar(form, "Command", str) or "",
+        "command_type": _binding_command_label(raw_type),
+        "data_field": _read_prop_scalar(model, "DataField", str) or "",
+    }
+
+
+def _has_binding(info: dict[str, Any]) -> bool:
+    return bool(info["data_source_name"] or info["command"] or info["data_field"] or info["command_type"] != "table")
 
 
 def _preferred_control_name(shape: Any) -> str:
@@ -810,7 +863,8 @@ class FormListControls(ToolWriterFormBase):
     name: str | None = "form_list_controls"
     description: str = (
         "List live form widgets (ControlShapes) with name, type, current text/date/State, and draw-page index "
-        "so you can edit or delete by name. Writer: document draw page. Calc: active sheet only. "
+        "so you can edit or delete by name. Writer: document draw page; a database-bound control includes a "
+        "binding dict (data_source_name, command, command_type, data_field). Calc: active sheet only. "
         "Draw/Impress: active page, or page= for a specific slide. Index is the draw-page shape index — "
         "it shifts when non-controls sit between widgets; prefer name."
     )
@@ -844,6 +898,10 @@ class FormListControls(ToolWriterFormBase):
                     info["y"] = pos.Y
                     info["width"] = sz.Width
                     info["height"] = sz.Height
+
+                    binding = _binding_readback(model)
+                    if _has_binding(binding):
+                        info["binding"] = binding
 
                     controls.append(info)
             except Exception as e:
