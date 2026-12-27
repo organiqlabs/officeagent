@@ -19,7 +19,7 @@
 import logging
 from typing import Any, Literal
 
-from plugin.framework.doc_type import is_impress
+from plugin.framework.doc_type import IMPRESS_DOCUMENT_SERVICE, is_impress
 from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.draw.bridge import DrawBridge, PageExchangeRollbackError, SlideMoveUnsupportedError, notes_text, page_box, page_size, shape_text
 from plugin.draw.base import DRAW_AND_IMPRESS, DRAW_PAGE_PROPERTY, DRAW_REQUIRED_PAGE_PROPERTY
@@ -28,7 +28,7 @@ from plugin.draw.masters import iter_masters
 from plugin.draw.placeholders import slide_title
 from plugin.draw.tables import table_cells_for_shape, table_matrix_to_tsv
 from plugin.draw.tree import is_group, iter_shape_addresses
-from plugin.framework.errors import is_disposal, reraise_if_disposed
+from plugin.framework.errors import is_disposal, reraise_if_disposed, uno_read
 from plugin.framework.tool import ToolBase, ToolContext
 from plugin.framework.tool_schema import page_index_param
 from plugin.framework.uno_context import uno_same
@@ -547,3 +547,200 @@ class SetSlidePageSetup(_SlideMutationTool):
         if readback is not None:
             result.update(readback)
         return result
+
+
+# --- Slide show (XPresentationSupplier) -------------------------------------
+# doc.getPresentation() returns the XPresentation2 playback object. Its
+# settings are XPropertySet properties; start()/end() drive the show.
+# start() aborts headless LibreOffice (no window system peer), so it is
+# refused unless the document's frame has an active top window.
+
+_SLIDESHOW_BOOL_SETTINGS = (
+    ("is_endless", "IsEndless"),
+    ("allow_animations", "AllowAnimations"),
+    ("is_full_screen", "IsFullScreen"),
+    ("is_mouse_visible", "IsMouseVisible"),
+    ("is_always_on_top", "IsAlwaysOnTop"),
+    ("is_automatic", "IsAutomatic"),
+    ("is_show_all", "IsShowAll"),
+    ("is_show_logo", "IsShowLogo"),
+    ("is_transition_on_click", "IsTransitionOnClick"),
+    ("use_pen", "UsePen"),
+    ("start_with_navigator", "StartWithNavigator"),
+)
+
+
+def _presentation(doc: Any) -> Any | None:
+    if not hasattr(doc, "getPresentation"):
+        return None
+    return uno_read(lambda: doc.getPresentation(), None)
+
+
+def _slideshow_settings(pres: Any) -> dict[str, Any]:
+    settings: dict[str, Any] = {}
+    for prop in ("CustomShow", "IsEndless", "AllowAnimations", "IsFullScreen", "IsMouseVisible", "IsAlwaysOnTop", "IsAutomatic", "Pause", "IsShowAll", "IsShowLogo", "IsTransitionOnClick", "UsePen", "StartWithNavigator"):
+        settings[prop] = uno_read(lambda p=prop: pres.getPropertyValue(p), None)
+    return settings
+
+
+def _has_active_window(doc: Any) -> bool:
+    def _check() -> bool:
+        controller = doc.getCurrentController()
+        if controller is None:
+            return False
+        frame = controller.getFrame()
+        container = frame.getContainerWindow() if frame is not None else None
+        if container is None:
+            return False
+        toolkit = container.getToolkit()
+        return toolkit is not None and toolkit.getActiveTopWindow() is not None
+
+    return uno_read(_check, False)
+
+
+class SlideshowStatus(ToolBase):
+    """Report whether a slide show is running and its current settings."""
+
+    name: str | None = "slideshow_status"
+    description: str = "Report whether this Impress document's slide show is running, plus its current settings (custom show, endless, animations, fullscreen, mouse visibility, and the other presentation properties)."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+    uno_services: list[str] | None = [IMPRESS_DOCUMENT_SERVICE]
+    tier: str = "core"
+    is_mutation: bool | None = False
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        pres = _presentation(ctx.doc)
+        if pres is None:
+            return self._tool_error("This document does not expose a presentation (Impress only).")
+        running = bool(uno_read(lambda: pres.isRunning(), False))
+        result: dict[str, Any] = {"status": "ok", "running": running, "settings": _slideshow_settings(pres)}
+        if running:
+            controller = uno_read(lambda: pres.getController(), None)
+            result["controller_present"] = controller is not None
+            if controller is not None:
+                current = uno_read(lambda: controller.getCurrentPage(), None)
+                if current is not None:
+                    result["current_page"] = uno_read(lambda: str(current.getPropertyValue("Name") or ""), "")
+        return result
+
+
+class SlideshowConfigure(ToolBase):
+    """Set slide show settings without starting playback."""
+
+    name: str | None = "slideshow_configure"
+    description: str = (
+        "Set slide show settings on the document's presentation object: custom_show (name of a custom presentation "
+        "from custom_presentation_list), or boolean flags is_endless, allow_animations, is_full_screen, "
+        "is_mouse_visible, is_always_on_top, is_automatic, is_show_all, is_show_logo, is_transition_on_click, "
+        "use_pen, start_with_navigator. Returns the settings after applying."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "custom_show": {"type": "string", "description": "Name of the custom presentation to play ('' clears it)."},
+            "is_endless": {"type": "boolean"},
+            "allow_animations": {"type": "boolean"},
+            "is_full_screen": {"type": "boolean"},
+            "is_mouse_visible": {"type": "boolean"},
+            "is_always_on_top": {"type": "boolean"},
+            "is_automatic": {"type": "boolean"},
+            "is_show_all": {"type": "boolean"},
+            "is_show_logo": {"type": "boolean"},
+            "is_transition_on_click": {"type": "boolean"},
+            "use_pen": {"type": "boolean"},
+            "start_with_navigator": {"type": "boolean"},
+        },
+        "required": [],
+    }
+    uno_services: list[str] | None = [IMPRESS_DOCUMENT_SERVICE]
+    tier: str = "core"
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        pres = _presentation(ctx.doc)
+        if pres is None:
+            return self._tool_error("This document does not expose a presentation (Impress only).")
+        changes: dict[str, Any] = {}
+        for param, prop in _SLIDESHOW_BOOL_SETTINGS:
+            if kwargs.get(param) is not None:
+                changes[prop] = bool(kwargs[param])
+        if kwargs.get("custom_show") is not None:
+            custom_show = str(kwargs["custom_show"])
+            if custom_show:
+                container = uno_read(lambda: ctx.doc.getCustomPresentations(), None)
+                if container is None or not uno_read(lambda: container.hasByName(custom_show), False):
+                    available = ", ".join(str(n) for n in uno_read(lambda: list(container.getElementNames()), [])) if container is not None else ""
+                    return self._tool_error("No custom presentation %r. Available shows: %s" % (custom_show, available or "(none)"), code="CUSTOM_PRESENTATION_NOT_FOUND")
+            changes["CustomShow"] = custom_show
+        if not changes:
+            return self._tool_error("Nothing to set: pass custom_show and/or at least one boolean setting.", code="INVALID_PARAM")
+        try:
+            for prop, value in changes.items():
+                pres.setPropertyValue(prop, value)
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error("Could not set the slide show settings: %s" % exc)
+        return {"status": "ok", "settings": _slideshow_settings(pres)}
+
+
+class SlideshowStart(ToolBase):
+    """Start the slide show in the visible Impress window."""
+
+    name: str | None = "slideshow_start"
+    description: str = (
+        "Start this document's slide show (from the first slide, or `first_page`). Requires a visible Impress window: "
+        "headless documents abort LibreOffice on start, so the tool refuses when no top window is active. Configure "
+        "playback with slideshow_configure first. Fails when a show is already running."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "first_page": {"type": "integer", "description": "0-based index of the slide to start from; omitted starts at the first slide."},
+        },
+        "required": [],
+    }
+    uno_services: list[str] | None = [IMPRESS_DOCUMENT_SERVICE]
+    tier: str = "core"
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        pres = _presentation(ctx.doc)
+        if pres is None:
+            return self._tool_error("This document does not expose a presentation (Impress only).")
+        if uno_read(lambda: pres.isRunning(), False):
+            return self._tool_error("The slide show is already running; stop it with slideshow_stop first.", code="ALREADY_RUNNING")
+        if kwargs.get("first_page") is not None:
+            bridge = DrawBridge(ctx.doc)
+            page, _idx = bridge.resolve_page(int(kwargs["first_page"]), active_page_index=ctx.active_page_index)
+            uno_read(lambda: pres.setPropertyValue("FirstPage", page), None)
+        if not _has_active_window(ctx.doc):
+            return self._tool_error("Starting a slide show needs a visible Impress window, and this document has no active top window (headless documents abort LibreOffice on start).", code="NO_ACTIVE_WINDOW")
+        try:
+            pres.start()
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error("Could not start the slide show: %s" % exc)
+        return {"status": "ok", "running": bool(uno_read(lambda: pres.isRunning(), False)), "settings": _slideshow_settings(pres)}
+
+
+class SlideshowStop(ToolBase):
+    """Stop a running slide show."""
+
+    name: str | None = "slideshow_stop"
+    description: str = "Stop this document's slide show. Safe to call when no show is running."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+    uno_services: list[str] | None = [IMPRESS_DOCUMENT_SERVICE]
+    tier: str = "core"
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        pres = _presentation(ctx.doc)
+        if pres is None:
+            return self._tool_error("This document does not expose a presentation (Impress only).")
+        was_running = bool(uno_read(lambda: pres.isRunning(), False))
+        try:
+            pres.end()
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error("Could not stop the slide show: %s" % exc)
+        return {"status": "ok", "was_running": was_running, "running": bool(uno_read(lambda: pres.isRunning(), False))}

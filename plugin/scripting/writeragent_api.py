@@ -267,7 +267,11 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                 'slide_rename',
                 'slide_search',
                 'slide_set_active',
-                'slide_set_page_setup'],
+                'slide_set_page_setup',
+                'slideshow_configure',
+                'slideshow_start',
+                'slideshow_status',
+                'slideshow_stop'],
     'embedded': ['embedded_insert'],
     'errors': ['detect_errors', 'evaluate_formula'],
     'fields': [   'document_get_properties',
@@ -640,6 +644,10 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'slide_set_notes': ('slide', 'set_notes'),
     'slide_set_page_setup': ('slide', 'set_page_setup'),
     'slide_set_transition': ('slide', 'set_transition'),
+    'slideshow_configure': ('draw', 'slideshow_configure'),
+    'slideshow_start': ('draw', 'slideshow_start'),
+    'slideshow_status': ('draw', 'slideshow_status'),
+    'slideshow_stop': ('draw', 'slideshow_stop'),
     'sort_range': ('calc', 'sort_range'),
     'sql_query_folder': ('sql', 'query_folder'),
     'style_clone': ('style', 'clone'),
@@ -1371,6 +1379,41 @@ class _DrawProxy:
             into_scene (optional): Name of an existing 3D scene on the page: add the new shape into it instead of onto the page.
         """
         return _result(call_host_tool("shape3d_create", kind=kind, page=page, name=name, size=size, position=position, depth=depth, polygon=polygon, end_angle=end_angle, horizontal_segments=horizontal_segments, vertical_segments=vertical_segments, into_scene=into_scene))
+
+    def slideshow_configure(self, *, custom_show: str | None = None, is_endless: bool | None = None, allow_animations: bool | None = None, is_full_screen: bool | None = None, is_mouse_visible: bool | None = None, is_always_on_top: bool | None = None, is_automatic: bool | None = None, is_show_all: bool | None = None, is_show_logo: bool | None = None, is_transition_on_click: bool | None = None, use_pen: bool | None = None, start_with_navigator: bool | None = None) -> _Item:
+        """Set slide show settings on the document's presentation object: custom_show (name of a custom presentation from custom_presentation_list), or boolean flags is_endless, allow_animations, is_full_screen, is_mouse_visible, is_always_on_top, is_automatic, is_show_all, is_show_logo, is_transition_on_click, use_pen, start_with_navigator. Returns the settings after applying.
+
+        Args:
+            custom_show (optional): Name of the custom presentation to play ('' clears it).
+            is_endless (optional):
+            allow_animations (optional):
+            is_full_screen (optional):
+            is_mouse_visible (optional):
+            is_always_on_top (optional):
+            is_automatic (optional):
+            is_show_all (optional):
+            is_show_logo (optional):
+            is_transition_on_click (optional):
+            use_pen (optional):
+            start_with_navigator (optional):
+        """
+        return _result(call_host_tool("slideshow_configure", custom_show=custom_show, is_endless=is_endless, allow_animations=allow_animations, is_full_screen=is_full_screen, is_mouse_visible=is_mouse_visible, is_always_on_top=is_always_on_top, is_automatic=is_automatic, is_show_all=is_show_all, is_show_logo=is_show_logo, is_transition_on_click=is_transition_on_click, use_pen=use_pen, start_with_navigator=start_with_navigator))
+
+    def slideshow_start(self, *, first_page: int | None = None) -> _Item:
+        """Start this document's slide show (from the first slide, or `first_page`). Requires a visible Impress window: headless documents abort LibreOffice on start, so the tool refuses when no top window is active. Configure playback with slideshow_configure first. Fails when a show is already running.
+
+        Args:
+            first_page (optional): 0-based index of the slide to start from; omitted starts at the first slide.
+        """
+        return _result(call_host_tool("slideshow_start", first_page=first_page))
+
+    def slideshow_status(self) -> _Item:
+        """Report whether this Impress document's slide show is running, plus its current settings (custom show, endless, animations, fullscreen, mouse visibility, and the other presentation properties)."""
+        return _result(call_host_tool("slideshow_status"))
+
+    def slideshow_stop(self) -> _Item:
+        """Stop this document's slide show. Safe to call when no show is running."""
+        return _result(call_host_tool("slideshow_stop"))
 
 draw = _DrawProxy()
 

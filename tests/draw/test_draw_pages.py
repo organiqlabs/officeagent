@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -882,3 +883,76 @@ def test_slide_set_page_setup_validation_and_apply_all():
     assert out["status"] == "ok", out
     assert out["pages_changed"] == 2
     assert p0.props == {"Height": 21000} and p1.props == {"Height": 21000}
+
+
+class _FakePresentation:
+    def __init__(self) -> None:
+        self.props: dict[str, Any] = {"CustomShow": "", "IsFullScreen": True, "AllowAnimations": True, "IsEndless": False}
+        self._running = False
+        self.started = False
+
+    def isRunning(self) -> bool:
+        return self._running
+
+    def getPropertyValue(self, prop: str) -> Any:
+        return self.props.get(prop)
+
+    def setPropertyValue(self, prop: str, value: Any) -> None:
+        self.props[prop] = value
+
+    def getController(self) -> Any:
+        return None
+
+    def start(self) -> None:
+        self.started = True
+        self._running = True
+
+    def end(self) -> None:
+        self._running = False
+
+
+def _slideshow_ctx(pres: _FakePresentation, shows: list[str] | None = None):
+    container = MagicMock()
+    container.hasByName.side_effect = lambda n: n in (shows or [])
+    container.getElementNames.return_value = shows or []
+    doc = MagicMock()
+    doc.getPresentation.return_value = pres
+    doc.getCustomPresentations.return_value = container
+    ctx = MagicMock()
+    ctx.doc = doc
+    ctx.active_page_index = 0
+    return ctx
+
+
+def test_slideshow_status_and_configure():
+    from plugin.draw.pages import SlideshowConfigure, SlideshowStatus
+
+    pres = _FakePresentation()
+    ctx = _slideshow_ctx(pres, shows=["Short"])
+    status = SlideshowStatus().execute(ctx)
+    assert status["status"] == "ok" and status["running"] is False
+    assert status["settings"]["IsFullScreen"] is True
+    out = SlideshowConfigure().execute(ctx, is_endless=True, allow_animations=False, custom_show="Short")
+    assert out["status"] == "ok", out
+    assert pres.props["IsEndless"] is True and pres.props["AllowAnimations"] is False
+    assert pres.props["CustomShow"] == "Short"
+    assert SlideshowConfigure().execute(ctx, custom_show="Missing")["code"] == "CUSTOM_PRESENTATION_NOT_FOUND"
+    assert SlideshowConfigure().execute(ctx)["code"] == "INVALID_PARAM"
+
+
+def test_slideshow_start_refuses_without_window_and_when_running():
+    from plugin.draw.pages import SlideshowStart, SlideshowStop
+
+    pres = _FakePresentation()
+    ctx = _slideshow_ctx(pres)
+    with patch("plugin.draw.pages._has_active_window", return_value=False):
+        refused = SlideshowStart().execute(ctx)
+    assert refused["code"] == "NO_ACTIVE_WINDOW"
+    assert pres.started is False
+    with patch("plugin.draw.pages._has_active_window", return_value=True):
+        started = SlideshowStart().execute(ctx)
+    assert started["status"] == "ok" and started["running"] is True
+    assert SlideshowStart().execute(ctx)["code"] == "ALREADY_RUNNING"
+    stopped = SlideshowStop().execute(ctx)
+    assert stopped["was_running"] is True and stopped["running"] is False
+    assert SlideshowStop().execute(ctx)["was_running"] is False
