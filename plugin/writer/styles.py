@@ -627,12 +627,12 @@ class StyleCreate(ToolWriterStyleBase):
     """Create a new paragraph or character style."""
 
     name: str | None = "style_create"
-    description: str = "Create a new paragraph or character style with optional inheritance and property settings. For paragraph styles, you can also define conditional rules mapping contexts (like Table or Header) to other styles."
+    description: str = "Create a new paragraph, character, or page style with optional inheritance and property settings. For paragraph styles, you can also define conditional rules mapping contexts (like Table or Header) to other styles. PageStyles creates an empty page style (no property_updates; configure with page_set_style_properties)."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "style": {"type": "string", "description": "Name of the new style."},
-            "family": enum_param(TEXT_STYLE_FAMILIES, "Style family.", default="ParagraphStyles"),
+            "family": enum_param([*TEXT_STYLE_FAMILIES, "PageStyles"], "Style family.", default="ParagraphStyles"),
             "parent_style": {"type": "string", "description": "Name of the style to inherit from (programmatic name, e.g. 'Standard', 'Text body')."},
             "property_updates": {"type": "object", "description": "Initial properties to set on the style (same keys and value forms as style_update's property_updates; see style_update's description).", "properties": _UPDATE_SCHEMA_PROPERTIES_LLM},
             "conditional_rules": {
@@ -666,6 +666,31 @@ class StyleCreate(ToolWriterStyleBase):
             cond_err = _validate_conditional_rules(conditional_rules, style_family)
             if cond_err:
                 return self._tool_error(cond_err, code="INVALID_PARAM")
+
+        if family == "PageStyles":
+            if conditional_rules:
+                return self._tool_error("conditional_rules are only supported for ParagraphStyles.", code="INVALID_PARAM")
+            if updates:
+                return self._tool_error("property_updates are not supported for PageStyles creation; create the empty style, then configure it with page_set_style_properties (or clone an existing style with style_clone).", code="INVALID_PARAM")
+            actual_parent = str(parent_style).strip() if parent_style is not None else ""
+            if actual_parent and not style_family.hasByName(actual_parent):
+                return missing_style_error(self, actual_parent, family, style_family, label="parent_style")
+            new_page_style = doc.createInstance("com.sun.star.style.PageStyle")
+            if not new_page_style:
+                return self._tool_error("Failed to create a page style instance.", code="TOOL_EXECUTION_ERROR")
+            if actual_parent:
+                try:
+                    new_page_style.setParentStyle(actual_parent)
+                except Exception as e:
+                    if is_disposal(e):
+                        raise
+                    log.warning("Failed to set parent_style '%s' on new page style", actual_parent, exc_info=True)
+                    return self._tool_error(f"Failed to set parent_style '{actual_parent}': {e}", code="TOOL_EXECUTION_ERROR")
+            style_family.insertByName(style_name, new_page_style)
+            keep_style_alive(new_page_style)
+            result = {"status": "ok", "style_name": style_name, "family": family, "service": "com.sun.star.style.PageStyle"}
+            flag_style_unreviewed(result, ctx.doc)
+            return result
 
         service = "com.sun.star.style.ConditionalParagraphStyle" if conditional_rules else _CLONE_TEXT_SERVICES[family]
 

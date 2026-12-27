@@ -183,9 +183,10 @@ _PAGE_SET_SPECS = (
     ("footnote_height_mm", "FootnoteHeight", _mm_to_hmm),
     ("register_paragraph_style", "RegisterParagraphStyle", None),
     ("page_style_layout", "PageStyleLayout", _page_style_layout_to_uno),
+    ("follow_style", "FollowStyle", None),
 )
 
-_OPTIONAL_PAGE_PROPS = frozenset({"register_paragraph_style", "first_is_shared", "page_style_layout"})
+_OPTIONAL_PAGE_PROPS = frozenset({"register_paragraph_style", "first_is_shared", "page_style_layout", "follow_style"})
 
 if TYPE_CHECKING:
     from plugin.framework.tool import ToolContext
@@ -781,6 +782,7 @@ class PageSetStyleProperties(ToolWriterPageBase):
             "footnote_height_mm": {"type": "number", "description": "Max footnote area height in mm."},
             "register_paragraph_style": {"type": "string", "description": "Register true reference style."},
             "page_style_layout": {"type": "integer", "description": "0=ALL, 1=LEFT, 2=RIGHT, 3=MIRRORED"},
+            "follow_style": {"type": "string", "description": "Next page style after this one (must already exist in PageStyles)."},
         },
         "required": [],
     }
@@ -800,6 +802,11 @@ class PageSetStyleProperties(ToolWriterPageBase):
         blocked = _disable_blocked_by_content(doc, style, kwargs)
         if blocked:
             return self._tool_error(blocked)
+
+        if kwargs.get("follow_style") is not None:
+            page_styles = uno_read(lambda: doc.getStyleFamilies().getByName("PageStyles"), None)
+            if page_styles is None or not uno_read(lambda: page_styles.hasByName(str(kwargs["follow_style"])), False):
+                return self._tool_error("follow_style %r does not exist in PageStyles; create or clone it first (style_clone family='PageStyles')." % kwargs["follow_style"], code="INVALID_PARAM", parameter="follow_style")
 
         # Background graphics validate before any UNO write: files must
         # exist, header/footer graphics need their region on (LibreOffice
@@ -885,6 +892,11 @@ class PageSetStyleProperties(ToolWriterPageBase):
                 if is_disposal(e):
                     raise
                 return fail(label, e)
+
+        if kwargs.get("follow_style") is not None:
+            stored_follow = uno_read(lambda: style.getPropertyValue("FollowStyle"), None)
+            if stored_follow != str(kwargs["follow_style"]):
+                return fail("follow_style", RuntimeError("LibreOffice kept FollowStyle=%r instead of %r for this style" % (stored_follow, kwargs["follow_style"])))
 
         # Background graphics last: header/footer toggles from the pending
         # loop are already in effect, so their graphics are not dropped.

@@ -1621,3 +1621,37 @@ def test_page_set_background_graphic_clear():
     assert res["status"] == "ok", res
     calls = [c.args for c in style.setPropertyValue.call_args_list]
     assert ("BackGraphicURL", "") in calls
+
+
+def test_page_set_follow_style_validates_existence_and_readback():
+    doc, style = _page_style_mock_doc()
+    ctx = TestingFactory.create_context(doc=doc, doc_type="writer")
+    doc.getStyleFamilies.return_value.getByName.return_value.hasByName.side_effect = lambda n: n != "NoSuch"
+    res = PageSetStyleProperties().execute(ctx, style="Standard", follow_style="NoSuch")
+    assert res["code"] == "INVALID_PARAM"
+    style.setPropertyValue.assert_not_called()
+    style.getPropertyValue.side_effect = lambda name: "Landscape" if name == "FollowStyle" else MagicMock()
+    ok = PageSetStyleProperties().execute(ctx, style="Standard", follow_style="Landscape")
+    assert ok["status"] == "ok", ok
+    assert "follow_style" in ok["updated"]
+
+
+def test_style_create_page_style_empty_and_rejects_updates():
+    from plugin.writer.styles import StyleCreate
+
+    doc = MagicMock()
+    family = MagicMock()
+    family.hasByName.return_value = False
+    doc.getStyleFamilies.return_value.getByName.return_value = family
+    new_style = MagicMock()
+    doc.createInstance.return_value = new_style
+    ctx = TestingFactory.create_context(doc=doc, doc_type="writer")
+
+    rejected = StyleCreate().execute(ctx, style="Mine", family="PageStyles", property_updates={"Width": 21000})
+    assert rejected["status"] == "error"
+    family.insertByName.assert_not_called()
+
+    created = StyleCreate().execute(ctx, style="Mine", family="PageStyles")
+    assert created["status"] == "ok", created
+    assert created["service"] == "com.sun.star.style.PageStyle"
+    family.insertByName.assert_called_once_with("Mine", new_style)
