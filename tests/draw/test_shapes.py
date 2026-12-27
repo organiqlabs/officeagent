@@ -2424,3 +2424,58 @@ def test_summary_reports_shadow_and_soft_edge() -> None:
     assert row["shadow_blur"] == 500
     assert row["shadow_transparence"] == 40
     assert row["soft_edge_radius"] == 300
+
+
+def test_apply_shape_properties_click_bookmark_and_document() -> None:
+    shape = MagicMock()
+    shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    failed = _apply_shape_properties(shape, {"click_action": "bookmark", "click_target": "TargetSlide"})
+    assert failed == []
+    calls = [c.args for c in shape.setPropertyValue.call_args_list]
+    assert calls[0][0] == "OnClick"
+    assert ("Bookmark", "TargetSlide") in calls
+
+    shape2 = MagicMock()
+    shape2.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    failed = _apply_shape_properties(shape2, {"click_action": "document", "click_target": "https://example.com/page"})
+    assert failed == []
+    calls2 = [c.args for c in shape2.setPropertyValue.call_args_list]
+    assert ("Hyperlink", "https://example.com/page") in calls2
+
+
+def test_apply_shape_properties_click_failure_and_disposal() -> None:
+    shape = MagicMock()
+    shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+
+    def _fail_on_click(name: str, value: Any) -> None:
+        if name == "OnClick":
+            raise RuntimeError("no click action")
+
+    shape.setPropertyValue.side_effect = _fail_on_click
+    failed = _apply_shape_properties(shape, {"click_action": "macro", "click_target": "Standard.Module1.Main"})
+    assert failed == ["click_action"]
+
+    shape2 = MagicMock()
+    shape2.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    shape2.setPropertyValue.side_effect = DisposedException("gone")
+    with pytest.raises(DisposedException):
+        _apply_shape_properties(shape2, {"click_action": "vanish"})
+
+
+def test_upsert_validate_click_action_targets() -> None:
+    tool = UpsertShape()
+    base = {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 1000, "height": 1000}
+    ok, err = tool.validate({**base, "click_action": "bookmark", "click_target": "Slide2"})
+    assert ok, err
+    ok, err = tool.validate({**base, "click_action": "vanish"})
+    assert ok, err
+    for bad in (
+        {"click_action": "bookmark"},
+        {"click_action": "document", "click_target": "  "},
+        {"click_action": "none", "click_target": "Slide2"},
+        {"click_target": "Slide2"},
+        {"click_action": "spin"},
+    ):
+        ok, err = tool.validate({**base, **bad})
+        assert not ok, bad
+        assert err

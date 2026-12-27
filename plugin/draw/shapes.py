@@ -767,6 +767,19 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
     if kwargs.get("soft_edge_radius") is not None and hasattr(shape, "SoftEdgeRadius"):
         _try(failed_props, "soft_edge_radius", lambda: shape.setPropertyValue("SoftEdgeRadius", int(kwargs["soft_edge_radius"])))
 
+    # Click action: DOCUMENT stores its URL in Hyperlink; BOOKMARK /
+    # PROGRAM / MACRO store their target in the Bookmark property.
+    if kwargs.get("click_action") is not None and hasattr(shape, "OnClick"):
+        click_name = str(kwargs["click_action"]).strip().upper()
+        _try(failed_props, "click_action", lambda: shape.setPropertyValue("OnClick", uno.Enum("com.sun.star.presentation.ClickAction", click_name)))
+        click_target = str(kwargs.get("click_target") or "")
+        if click_target:
+            target_prop = "Hyperlink" if click_name == "DOCUMENT" else "Bookmark"
+            if hasattr(shape, target_prop):
+                _try(failed_props, "click_target", lambda: shape.setPropertyValue(target_prop, click_target))
+            else:
+                failed_props.append("click_target")
+
     # Line Start / End arrowheads
     for param, prefix in (("line_start", "LineStart"), ("line_end", "LineEnd")):
         marker = kwargs.get(param)
@@ -943,6 +956,8 @@ class UpsertShape(_AnyDocumentShapeTool):
             "shadow_blur": {"type": "integer", "description": "Shadow blur radius, 1/100 mm (0 = hard shadow)."},
             "shadow_transparence": {"type": "integer", "description": "Shadow transparency in percent (0 opaque, 100 invisible). Default 0."},
             "soft_edge_radius": {"type": "integer", "description": "Soft-edge (feathered edge) radius, 1/100 mm. LibreOffice applies it on rectangles/custom shapes and silently ignores it elsewhere."},
+            "click_action": {"type": "string", "enum": ["none", "bookmark", "document", "program", "macro", "vanish"], "description": "Mouse-click action (OnClick). 'bookmark' jumps to the slide named by click_target, 'document' opens click_target as a URL, 'program' runs click_target as a command, 'macro' runs the macro named by click_target, 'vanish' hides the shape on click, 'none' clears the action."},
+            "click_target": {"type": "string", "description": "Target for click_action: slide name (bookmark), URL (document), program command (program), or macro name Library.Module.Macro (macro). Required for those four actions; not allowed for none/vanish."},
             "rotation_angle": {"type": "number", "description": "Rotation in degrees, counter-clockwise on screen, about rotation_origin."},
             "rotation_origin": {
                 "type": ["string", "array"],
@@ -1009,6 +1024,20 @@ class UpsertShape(_AnyDocumentShapeTool):
                 tv = arguments[t_param]
                 if isinstance(tv, bool) or not isinstance(tv, int) or not (0 <= tv <= 100):
                     return False, f"Parameter '{t_param}' must be an integer between 0 and 100"
+
+        click_action = arguments.get("click_action")
+        if click_action is not None:
+            click_name = str(click_action).strip().lower()
+            if click_name not in ("none", "bookmark", "document", "program", "macro", "vanish"):
+                return False, "Parameter 'click_action' must be one of: none, bookmark, document, program, macro, vanish"
+            click_target = arguments.get("click_target")
+            has_target = isinstance(click_target, str) and bool(click_target.strip())
+            if click_name in ("bookmark", "document", "program", "macro") and not has_target:
+                return False, f"Parameter 'click_target' is required for click_action='{click_name}'"
+            if click_name in ("none", "vanish") and has_target:
+                return False, f"Parameter 'click_target' is not allowed for click_action='{click_name}'"
+        elif arguments.get("click_target"):
+            return False, "Parameter 'click_target' requires 'click_action'"
 
         for n_param in ("shadow_blur", "soft_edge_radius"):
             if n_param in arguments:
