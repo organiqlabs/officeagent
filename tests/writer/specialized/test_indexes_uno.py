@@ -4,7 +4,7 @@ from plugin.framework.config import get_config, save
 from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import native_writer_tool_context, with_native_doc
-from plugin.writer.specialized.indexes import _CLONED_CHAR_PROPS, IndexesAddMark, IndexesCreate, IndexesDeleteTocEntry, IndexesInsertTocEntry, IndexesList, IndexesListCites, IndexesListTocEntries, IndexesRefreshTocEntry, IndexesUpdateAll
+from plugin.writer.specialized.indexes import _CLONED_CHAR_PROPS, IndexesAddMark, IndexesCreate, IndexesDeleteTocEntry, IndexesGet, IndexesInsertTocEntry, IndexesList, IndexesListCites, IndexesListTocEntries, IndexesRefreshTocEntry, IndexesUpdate, IndexesUpdateAll
 from tests.writer.doc_builders import accept_all_changes, body_texts, find_first, list_redline_types, list_redlines, recording_as, reject_all_changes, review_mode, strike_substring
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
 
@@ -1469,3 +1469,81 @@ def test_refresh_toc_entry_refuses_insertion_and_format_change_uno(ctx, doc):
         assert find_first(doc, "Heading A").getPropertyValue("CharWeight") == 100.0
     finally:
         toc.IsProtected = True
+
+
+def _add_heading2(text, title):
+    cursor = text.createTextCursor()
+    cursor.gotoEnd(False)
+    text.insertControlCharacter(cursor, 0, False)
+    cursor.gotoEnd(False)
+    text.insertString(cursor, title, False)
+    sel = text.createTextCursorByRange(cursor.getEnd())
+    if not sel.goLeft(len(title), True):
+        raise AssertionError("could not select heading %r" % title)
+    sel.setPropertyValue("ParaStyleName", "Heading 2")
+
+
+@native_test
+@with_native_doc("writer")
+def test_index_create_richer_toc_and_get_update_uno(ctx, doc):
+    text = doc.getText()
+    text.setString("")
+    _add_heading(text, "Alpha chapter", True)
+    _add_heading2(text, "Beta section")
+    tctx = native_writer_tool_context(doc, ctx)
+
+    created = IndexesCreate().execute(
+        tctx,
+        kind="toc",
+        title="Contents",
+        target="beginning",
+        level=1,
+        create_from_outline=True,
+        create_from_marks=False,
+        level_styles=["Contents 1"],
+        is_protected=False,
+        back_color="#FF0000",
+        back_transparent=False,
+    )
+    assert created.get("status") == "ok", created
+    meta = created["index"]
+    assert meta["level"] == 1, meta
+    assert meta["title"] == "Contents", meta
+    assert meta["is_protected"] is False, meta
+    assert meta["back_color"] == 0xFF0000, meta
+    assert meta["create_from_marks"] is False, meta
+    # LibreOffice pre-populates Contents 2..10 defaults; level_styles sets the first entries.
+    assert meta["level_styles"][0] == "Contents 1", meta
+
+    toc = doc.getDocumentIndexes().getByIndex(0)
+    assert toc.getPropertyValue("Level") == 1
+    assert toc.getPropertyValue("BackColor") == 0xFF0000
+
+    entries = IndexesListTocEntries().execute(tctx, include_links=False)
+    texts = [str(e.get("text", "")) for e in entries["entries"]]
+    assert any("Alpha chapter" in t for t in texts), texts
+    assert not any("Beta section" in t for t in texts), texts
+
+    got = IndexesGet().execute(tctx)
+    assert got["status"] == "ok", got
+    assert got["level"] == 1 and got["title"] == "Contents", got
+
+    updated = IndexesUpdate().execute(tctx, level=2, back_color="#00FF00")
+    assert updated["status"] == "ok", updated
+    assert updated["level"] == 2, updated
+    assert updated["back_color"] == 0x00FF00, updated
+    assert toc.getPropertyValue("Level") == 2
+
+    entries = IndexesListTocEntries().execute(tctx, include_links=False)
+    texts = [str(e.get("text", "")) for e in entries["entries"]]
+    assert any("Beta section" in t for t in texts), texts
+
+    # Re-applying the same settings is an idempotent rebuild.
+    again = IndexesUpdate().execute(tctx, level=2, back_color="#00FF00")
+    assert again["status"] == "ok", again
+    assert again["level"] == 2 and again["back_color"] == 0x00FF00, again
+
+    no_change = IndexesUpdate().execute(tctx)
+    assert no_change.get("code") == "NO_CHANGES", no_change
+    bad_style = IndexesUpdate().execute(tctx, level_styles=["No Such Style XYZ"])
+    assert bad_style.get("code") == "INVALID_PARAM", bad_style

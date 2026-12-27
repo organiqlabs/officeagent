@@ -324,11 +324,13 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
     'indexes': [   'index_add_mark',
                    'index_create',
                    'index_delete_toc_entry',
+                   'index_get',
                    'index_insert_toc_entry',
                    'index_list',
                    'index_list_cites',
                    'index_list_toc_entries',
                    'index_refresh_toc_entry',
+                   'index_update',
                    'index_update_all'],
     'layers': ['layer_create', 'layer_delete', 'layer_list', 'layer_update'],
     'mail_merge': [   'mail_merge_insert_field',
@@ -561,11 +563,13 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'index_add_mark': ('index', 'add_mark'),
     'index_create': ('index', 'create'),
     'index_delete_toc_entry': ('index', 'delete_toc_entry'),
+    'index_get': ('index', 'get'),
     'index_insert_toc_entry': ('index', 'insert_toc_entry'),
     'index_list': ('index', 'list'),
     'index_list_cites': ('index', 'list_cites'),
     'index_list_toc_entries': ('index', 'list_toc_entries'),
     'index_refresh_toc_entry': ('index', 'refresh_toc_entry'),
+    'index_update': ('index', 'update'),
     'index_update_all': ('index', 'update_all'),
     'insert_html': ('calc', 'insert_html'),
     'insert_structure': ('calc', 'insert_structure'),
@@ -2214,18 +2218,27 @@ class _IndexProxy:
         """
         return _result(call_host_tool("index_add_mark", text=text, kind=kind, primary_key=primary_key, secondary_key=secondary_key, identifier=identifier, author=author, title=title, year=year, pages=pages, bibliographic_type=bibliographic_type, fields=fields, target=target, old_content=old_content, case_sensitive=case_sensitive))
 
-    def create(self, kind: str, *, title: str | None = None, create_from_outline: bool = True, target: str | None = None, old_content: str | None = None, case_sensitive: bool | None = None) -> _Item:
-        """Create a document index (toc, alphabetical, user, illustration, table, object, bibliography). kind=bibliography inserts the reference table (com.sun.star.text.Bibliography); cites must already exist or be added with index_add_mark kind=bibliography, then index_update_all. Use target='beginning', 'end', or 'selection'. Use target='search' with old_content to find and replace text.
+    def create(self, kind: str, *, title: str | None = None, level: int | None = None, create_from_outline: bool = True, create_from_marks: bool | None = None, create_from_level_paragraph_styles: bool | None = None, create_from_chapter: bool | None = None, level_styles: builtins.list[str] | None = None, heading_paragraph_style: str | None = None, is_protected: bool | None = None, back_color: str | None = None, back_transparent: bool | None = None, target: str | None = None, old_content: str | None = None, case_sensitive: bool | None = None) -> _Item:
+        """Create a document index (toc, alphabetical, user, illustration, table, object, bibliography). kind=bibliography inserts the reference table (com.sun.star.text.Bibliography); cites must already exist or be added with index_add_mark kind=bibliography, then index_update_all. For kind='toc', level/create_from_*/level_styles/heading_paragraph_style/is_protected shape the table; back_color/back_transparent set its background (background graphics are not settable on indexes in this build). Use target='beginning', 'end', or 'selection'. Use target='search' with old_content to find and replace text.
 
         Args:
             kind (required): The type of index to create. One of: toc, alphabetical, user, illustration, table, object, bibliography.
             title (optional): The title for the index (e.g., 'Table of Contents').
-            create_from_outline (optional): Whether to create the index from the document outline (mainly for toc).
+            level (optional): TOC outline levels to include (1-10; toc only).
+            create_from_outline (optional): Build the TOC from the outline (heading paragraph styles); toc only.
+            create_from_marks (optional): Also include TOC marks (index_add_mark kind='toc'); toc only.
+            create_from_level_paragraph_styles (optional): Also build entries from level_styles paragraph styles; toc only.
+            create_from_chapter (optional): Number entries by chapter (uses chapter numbering); toc only.
+            level_styles (optional): Paragraph style names for outline levels 1..N (each must already exist); toc only.
+            heading_paragraph_style (optional): Paragraph style for the TOC heading (must already exist); toc only.
+            is_protected (optional): Protect the index against manual changes; toc only.
+            back_color (optional): Index background color (hex, name, -1 or 'transparent' for none).
+            back_transparent (optional): Make the index background transparent.
             target (optional): Where to insert the index. One of: beginning, end, selection, full_document, search.
             old_content (optional): Text to find and replace if target = 'search'.
             case_sensitive (optional): For target='search': Omit to match exact case first and ignore case only when nothing matches; true or false forces that mode.
         """
-        return _result(call_host_tool("index_create", kind=kind, title=title, create_from_outline=create_from_outline, target=target, old_content=old_content, case_sensitive=case_sensitive))
+        return _result(call_host_tool("index_create", kind=kind, title=title, level=level, create_from_outline=create_from_outline, create_from_marks=create_from_marks, create_from_level_paragraph_styles=create_from_level_paragraph_styles, create_from_chapter=create_from_chapter, level_styles=level_styles, heading_paragraph_style=heading_paragraph_style, is_protected=is_protected, back_color=back_color, back_transparent=back_transparent, target=target, old_content=old_content, case_sensitive=case_sensitive))
 
     def delete_toc_entry(self, old_content: str, *, index: int | None = None, occurrence: int | None = None, dry_run: bool | None = None, case_sensitive: bool | None = None) -> _Item:
         """Delete one table-of-contents entry (the whole paragraph). Identify it the same way as index_refresh_toc_entry: old_content matched inside the TOC only, plus optional index and occurrence. Does not call index update(), so neighboring entries, tabs, and direct formatting stay. index_update_all is the full rebuild and drops customized TOC formatting. The agent decides which row is obsolete; this tool does not compare the outline.
@@ -2238,6 +2251,14 @@ class _IndexProxy:
             case_sensitive (optional): For old_content: Omit to match exact case first and ignore case only when nothing matches; true or false forces that mode.
         """
         return _result(call_host_tool("index_delete_toc_entry", old_content=old_content, index=index, occurrence=occurrence, dry_run=dry_run, case_sensitive=case_sensitive))
+
+    def get(self, *, index: int | None = None) -> _Item:
+        """Read one table of contents' settings and entry count: level count, create-from sources (outline/marks/level styles/chapter), level paragraph styles, heading style, title, protection, and background. The index parameter is the position from index_list; omit it when the document has exactly one TOC. For the TOC rows themselves use index_list_toc_entries.
+
+        Args:
+            index (optional): Document index position from index_list. Omit when the document has exactly one TOC.
+        """
+        return _result(call_host_tool("index_get", index=index))
 
     def insert_toc_entry(self, content: str, *, page: str | None = None, hyperlink_url: str | None = None, position: str = 'end', old_content: str | None = None, level: int | None = None, index: int | None = None, occurrence: int | None = None, dry_run: bool | None = None, case_sensitive: bool | None = None) -> _Item:
         """Insert one new row into an existing table of contents. Does not call index update(), and does not modify neighboring entries. Clones the sibling row's Contents N paragraph style, direct character formatting, and tab stops. Set hyperlink_url to an outline target (#…|outline) or a text-table target (#Name|table). Page numbers follow the sibling row: plain text after a tab (generated TOC rows store digits in the entry, not a page field). Pass page to set that text when the new row is not on the sibling's page; omit it to copy the sibling's page text. position is before, after (both need old_content), or end (after the last TOC entry). index_update_all is the full rebuild and drops customized TOC formatting. The agent decides what is missing; this tool does not sync the outline.
@@ -2286,6 +2307,25 @@ class _IndexProxy:
             case_sensitive (optional): For old_content: Omit to match exact case first and ignore case only when nothing matches; true or false forces that mode.
         """
         return _result(call_host_tool("index_refresh_toc_entry", old_content=old_content, content=content, hyperlink_url=hyperlink_url, index=index, occurrence=occurrence, dry_run=dry_run, case_sensitive=case_sensitive))
+
+    def update(self, *, index: int | None = None, title: str | None = None, level: int | None = None, create_from_outline: bool | None = None, create_from_marks: bool | None = None, create_from_level_paragraph_styles: bool | None = None, create_from_chapter: bool | None = None, level_styles: builtins.list[str] | None = None, heading_paragraph_style: str | None = None, is_protected: bool | None = None, back_color: str | None = None, back_transparent: bool | None = None) -> _Item:
+        """Change one table of contents' settings (title, level count, create-from sources, level paragraph styles, heading style, protection, background color/transparent) and rebuild it. Pass only the settings to change; applying the same values again is a no-op rebuild. Refuses while the TOC holds pending tracked insertions/deletions, because rebuilding would discard them (same guard as index_update_all). The rebuild drops customized direct formatting on TOC rows; use index_refresh_toc_entry to change one row without a rebuild.
+
+        Args:
+            index (optional): Document index position from index_list. Omit when the document has exactly one TOC.
+            title (optional): New TOC title.
+            level (optional): Outline levels to include (1-10).
+            create_from_outline (optional): Build entries from the outline (heading paragraph styles).
+            create_from_marks (optional): Include TOC marks (index_add_mark kind='toc').
+            create_from_level_paragraph_styles (optional): Also build entries from level_styles paragraph styles.
+            create_from_chapter (optional): Number entries by chapter (uses chapter numbering).
+            level_styles (optional): Paragraph style names for outline levels 1..N (each must already exist).
+            heading_paragraph_style (optional): Paragraph style for the TOC heading (must already exist).
+            is_protected (optional): Protect the TOC against manual changes.
+            back_color (optional): TOC background color (hex, name, -1 or 'transparent' for none).
+            back_transparent (optional): Make the TOC background transparent.
+        """
+        return _result(call_host_tool("index_update", index=index, title=title, level=level, create_from_outline=create_from_outline, create_from_marks=create_from_marks, create_from_level_paragraph_styles=create_from_level_paragraph_styles, create_from_chapter=create_from_chapter, level_styles=level_styles, heading_paragraph_style=heading_paragraph_style, is_protected=is_protected, back_color=back_color, back_transparent=back_transparent))
 
     def update_all(self) -> _Item:
         """Refresh all document indexes (TOC, alphabetical, bibliography table). Call after inserting or editing bibliography cites so the reference list updates. A TOC refresh rebuilds every entry and drops customized direct formatting. To change one entry without that rebuild, use index_refresh_toc_entry, index_insert_toc_entry, or index_delete_toc_entry. Those tools do not call update() and do not recalculate page numbers."""
