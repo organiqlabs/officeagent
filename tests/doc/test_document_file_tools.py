@@ -208,6 +208,23 @@ def test_document_open_load_returns_none(tmp_path):
     assert res["code"] == "OPEN_FAILED"
 
 
+def test_document_open_lock_file_reports_file_locked(tmp_path):
+    """A stale/other-session .~lock file makes LibreOffice return no document; report why."""
+    target = tmp_path / "demo.odg"
+    target.write_text("x", encoding="utf-8")
+    (tmp_path / ".~lock.demo.odg#").write_text(",abdelwahab,fedora,27.12.2026 18:19,file:///home/abdelwahab/.config/libreoffice/4;", encoding="utf-8")
+    desktop = MagicMock()
+    desktop.loadComponentFromURL.return_value = None
+
+    with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)), patch("plugin.doc.document_file_tools._detect_load_filter", return_value=("draw8", "com.sun.star.drawing.DrawingDocument")), patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop):
+        res = DocumentOpen().execute(_make_ctx(), path=str(target))
+
+    assert res["status"] == "error"
+    assert res["code"] == "FILE_LOCKED"
+    assert "lock file" in res["message"]
+    assert str(target) in res["message"]
+
+
 def test_document_open_refuses_unsupported_type(tmp_path):
     target = tmp_path / "book.odm"
     target.write_text("x", encoding="utf-8")

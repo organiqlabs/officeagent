@@ -307,6 +307,13 @@ class DocumentOpen(ToolBase):
             return self._tool_error(f"Failed to open {path}: {exc}", code="OPEN_FAILED")
 
         if model is None:
+            locked = _lock_refusal(path)
+            if locked is not None:
+                return self._tool_error(
+                    f"{path} is locked by another LibreOffice session (a .~lock file exists). "
+                    "Close that LibreOffice window, or delete the stale lock file if LibreOffice is not running, then try again.",
+                    code=locked.code,
+                )
             return self._tool_error(f"LibreOffice returned no document for {path}.", code="OPEN_FAILED")
         return {"status": "ok", "already_open": False, "document": document_entry(model)}
 
