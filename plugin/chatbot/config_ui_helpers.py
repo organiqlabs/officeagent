@@ -318,41 +318,93 @@ def sync_sidebar_text_model(ctrl: Any) -> str | None:
     return _sync_sidebar_model(ctrl, "text_model", "model_lru", get_text_model)
 
 
-def sync_sidebar_agent_mode(ctrl: Any, modes: tuple[tuple[str, str], ...] = ()) -> str | None:
-    """Commit the sidebar Agent combobox selection to ``agent_backend.mode``.
+def _resolve_sidebar_choice_id(ctrl: Any, choices: tuple[tuple[str, str], ...]) -> str | None:
+    """Resolve a sidebar combobox pick to a choice id.
 
-    ``modes`` is the retained ACP backend's advertised (id, label) pairs: the
-    selected position wins, else the typed text resolves exact-id, exact-label,
-    then a unique case-insensitive match. With no advertised modes yet (no
-    session), typed text is stored as the id and validated on the next send.
-    Returns the stored mode id, or None when nothing resolvable was chosen.
+    The selected position wins, else the typed text resolves exact-id,
+    exact-label, then a unique case-insensitive match. With no advertised
+    choices yet (no session), typed text is stored as the id and validated
+    on the next send.
     """
     if not ctrl:
         return None
-    mode_id: str | None = None
-    if modes and hasattr(ctrl, "getSelectedItemPos"):
+    choice_id: str | None = None
+    if choices and hasattr(ctrl, "getSelectedItemPos"):
         try:
             pos = int(ctrl.getSelectedItemPos())
         except Exception:
             pos = -1
-        if 0 <= pos < len(modes):
-            mode_id = modes[pos][0]
-    if mode_id is None:
+        if 0 <= pos < len(choices):
+            choice_id = choices[pos][0]
+    if choice_id is None:
         if not hasattr(ctrl, "getText"):
             return None
         txt = str(ctrl.getText() or "").strip()
         if not txt:
             return None
-        exact_id = next((mid for mid, _name in modes if mid == txt), None)
-        exact_label = next((mid for mid, name in modes if name == txt), None)
+        exact_id = next((cid for cid, _name in choices if cid == txt), None)
+        exact_label = next((cid for cid, name in choices if name == txt), None)
         folded = txt.casefold()
-        folded_matches = {mid for mid, name in modes if mid.casefold() == folded or name.casefold() == folded}
-        mode_id = exact_id or exact_label or (next(iter(folded_matches)) if len(folded_matches) == 1 else None) or (txt if not modes else None)
+        folded_matches = {cid for cid, name in choices if cid.casefold() == folded or name.casefold() == folded}
+        choice_id = exact_id or exact_label or (next(iter(folded_matches)) if len(folded_matches) == 1 else None) or (txt if not choices else None)
+    return choice_id
+
+
+def sync_sidebar_agent_mode(ctrl: Any, modes: tuple[tuple[str, str], ...] = ()) -> str | None:
+    """Commit the sidebar Agent combobox selection to ``agent_backend.mode``.
+
+    ``modes`` is the retained ACP backend's advertised (id, label) pairs.
+    Returns the stored mode id, or None when nothing resolvable was chosen.
+    """
+    mode_id = _resolve_sidebar_choice_id(ctrl, modes)
     if not mode_id:
         return None
     if mode_id != str(get_config("agent_backend.mode") or ""):
         save({"agent_backend.mode": mode_id})
     return mode_id
+
+
+def sync_sidebar_acp_model(ctrl: Any, models: tuple[tuple[str, str], ...] = ()) -> str | None:
+    """Commit the sidebar Model combobox selection to ``agent_backend.model``.
+
+    ``models`` is the ACP backend's advertised (id, label) pairs. This is the
+    one persisted model key every ACP surface shares: the Settings ACP Model
+    combo writes it, the sidebar Model selector writes it, and the backend
+    applies it to the live session before each prompt. Returns the stored
+    model id, or None when nothing resolvable was chosen.
+    """
+    model_id = _resolve_sidebar_choice_id(ctrl, models)
+    if not model_id:
+        return None
+    if model_id != str(get_config("agent_backend.model") or ""):
+        save({"agent_backend.model": model_id})
+    return model_id
+
+
+def sync_sidebar_model_selector(ctrl: Any, backend: Any = None) -> str | None:
+    """Commit the chat Model selector to whichever model key the active backend owns.
+
+    The single sync entry for the sidebar Model combobox: the built-in path
+    stores ``text_model`` (with its LRU), an external ACP backend stores
+    ``agent_backend.model`` resolved against the models that backend
+    advertised (the retained session's list, else the last session's cached
+    choices). ``backend`` is the retained ACP backend instance, if any;
+    live session switching stays with the selector listener, which calls
+    this helper's result into ``backend.set_session_model``.
+    """
+    from plugin.acp.registry import normalize_backend_id
+
+    backend_id = normalize_backend_id(get_config("agent_backend.backend_id"))
+    if backend_id != "builtin":
+        models: tuple[tuple[str, str], ...] = ()
+        if backend is not None and getattr(backend, "backend_id", "") == backend_id:
+            models = backend.session_models()
+        if not models:
+            from plugin.acp.acp_backend import known_session_model_choices
+
+            models = known_session_model_choices(backend_id)
+        return sync_sidebar_acp_model(ctrl, models)
+    return sync_sidebar_text_model(ctrl)
 
 
 def endpoint_from_selector_text(text: Any) -> str:

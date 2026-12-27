@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock, patch
 from plugin.framework.event_bus import get_event_bus
-from plugin.chatbot.config_ui_helpers import populate_combobox_with_lru, sync_sidebar_agent_mode, sync_sidebar_text_model
+from plugin.chatbot.config_ui_helpers import populate_combobox_with_lru, sync_sidebar_acp_model, sync_sidebar_agent_mode, sync_sidebar_model_selector, sync_sidebar_text_model
 import pytest
 
 
@@ -198,6 +198,57 @@ def test_sync_sidebar_agent_mode_typed_without_modes_and_ambiguous_name():
     with patch("plugin.chatbot.config_ui_helpers.get_config", return_value=""), patch("plugin.chatbot.config_ui_helpers.save") as mock_save:
         assert sync_sidebar_agent_mode(ctrl, dup_modes) is None
         mock_save.assert_not_called()
+
+
+def test_sync_sidebar_acp_model_resolves_selection_and_saves_backend_model():
+    models = (("m-one", "Model One"), ("m-two", "Model Two"))
+    ctrl = MagicMock()
+    ctrl.getSelectedItemPos.return_value = 1
+    ctrl.getText.return_value = "Model Two"
+    with patch("plugin.chatbot.config_ui_helpers.get_config", return_value="m-one"), patch("plugin.chatbot.config_ui_helpers.save") as mock_save:
+        assert sync_sidebar_acp_model(ctrl, models) == "m-two"
+        mock_save.assert_called_once_with({"agent_backend.model": "m-two"})
+
+    # Already stored: no rewrite.
+    with patch("plugin.chatbot.config_ui_helpers.get_config", return_value="m-two"), patch("plugin.chatbot.config_ui_helpers.save") as mock_save:
+        assert sync_sidebar_acp_model(ctrl, models) == "m-two"
+        mock_save.assert_not_called()
+
+    # Typed id with no advertised models yet is stored for the next send to validate.
+    ctrl.getSelectedItemPos.return_value = -1
+    ctrl.getText.return_value = "typed-model"
+    with patch("plugin.chatbot.config_ui_helpers.get_config", return_value=""), patch("plugin.chatbot.config_ui_helpers.save") as mock_save:
+        assert sync_sidebar_acp_model(ctrl) == "typed-model"
+        mock_save.assert_called_once_with({"agent_backend.model": "typed-model"})
+
+
+def test_sync_sidebar_model_selector_branches_on_active_backend():
+    models = (("m-one", "Model One"), ("m-two", "Model Two"))
+    backend = MagicMock()
+    backend.backend_id = "opencode"
+    backend.session_models.return_value = models
+    ctrl = MagicMock()
+    ctrl.getSelectedItemPos.return_value = 0
+    ctrl.getText.return_value = "Model One"
+
+    def acp_config(key, default=None):
+        return {"agent_backend.backend_id": "opencode", "agent_backend.model": ""}.get(key, default)
+
+    with patch("plugin.chatbot.config_ui_helpers.get_config", side_effect=acp_config), patch("plugin.chatbot.config_ui_helpers.save") as mock_save, patch(
+        "plugin.chatbot.config_ui_helpers.sync_sidebar_text_model"
+    ) as text_sync:
+        assert sync_sidebar_model_selector(ctrl, backend) == "m-one"
+        mock_save.assert_called_once_with({"agent_backend.model": "m-one"})
+        text_sync.assert_not_called()
+
+    def builtin_config(key, default=None):
+        return {"agent_backend.backend_id": "builtin"}.get(key, default)
+
+    with patch("plugin.chatbot.config_ui_helpers.get_config", side_effect=builtin_config), patch(
+        "plugin.chatbot.config_ui_helpers.sync_sidebar_text_model", return_value="endpoint-model"
+    ) as text_sync:
+        assert sync_sidebar_model_selector(ctrl, backend) == "endpoint-model"
+        text_sync.assert_called_once_with(ctrl)
 
 
 class TestPopulateComboboxWithLruFetchOptions:
