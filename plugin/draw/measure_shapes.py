@@ -33,31 +33,12 @@ from com.sun.star.awt import Point, Size
 from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.draw.base import DRAW_PAGE_PROPERTY, ToolDrawShapeBase
 from plugin.draw.bridge import DrawBridge
-from plugin.draw.shapes import _enum_member_name, _lookup_ref
+from plugin.draw.shapes import _MEASURE_UNITS as _UNITS, _MEASURE_UNIT_NAMES as _UNIT_NAMES, _enum_member_name, _lookup_ref
 from plugin.draw.tree import page_shape_names
 from plugin.framework.errors import make_tool_error, reraise_if_disposed, uno_read
 from plugin.framework.i18n import _
 
 log = logging.getLogger(__name__)
-
-# MeasureUnit short values as read back from live shapes (the rendered
-# suffixes 80.44 mm / 8.04 cm / 3.17" ... identify each value).
-_UNITS: dict[str, int] = {
-    "locale_default": 0,
-    "mm": 1,
-    "cm": 2,
-    "m": 3,
-    "km": 4,
-    "twip": 5,
-    "pt": 6,
-    "pica": 7,
-    "inch": 8,
-    "ft": 9,
-    "mile": 10,
-    "unitless": 11,
-    "percent": 12,
-}
-_UNIT_NAMES = {value: name for name, value in _UNITS.items()}
 
 _KINDS = ("standard", "radius")
 _HORZ_POSITIONS = ("auto", "left_outside", "inside", "right_outside")

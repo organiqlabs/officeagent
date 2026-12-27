@@ -220,6 +220,26 @@ def _apply_enhanced_custom_shape_type(shape: Any, custom_shape_type: str, adjust
         return f"{type(ex).__name__}: {ex}"
 
 
+# MeasureUnit short values as read back from live MeasureShapes (the
+# rendered suffixes 80.44 mm / 8.04 cm / 3.17" ... identify each value).
+_MEASURE_UNITS: dict[str, int] = {
+    "locale_default": 0,
+    "mm": 1,
+    "cm": 2,
+    "m": 3,
+    "km": 4,
+    "twip": 5,
+    "pt": 6,
+    "pica": 7,
+    "inch": 8,
+    "ft": 9,
+    "mile": 10,
+    "unitless": 11,
+    "percent": 12,
+}
+_MEASURE_UNIT_NAMES = {value: name for name, value in _MEASURE_UNITS.items()}
+
+
 def _enum_member_name(value: Any) -> str:
     """Member name of a pyuno enum value (``CENTER`` from ``(…)('CENTER')``)."""
     raw = getattr(value, "value", value)
@@ -308,6 +328,15 @@ class GetDrawSummary(_AnyDocumentShapeTool):
             # Keep empty text on box/text shapes as fill targets, but omit it on point shapes to avoid noise.
             if text is not None and (text or not _is_point_shape(shape_type)):
                 info["text"] = text
+            if shape_type.endswith("MeasureShape"):
+                unit_value = uno_read(lambda: s.getPropertyValue("MeasureUnit"), None)
+                measure: dict[str, Any] = {
+                    "kind": _enum_member_name(uno_read(lambda: s.getPropertyValue("MeasureKind"), None)).lower(),
+                    "unit": _MEASURE_UNIT_NAMES.get(unit_value if type(unit_value) is int else -1, "locale_default"),
+                }
+                if text:
+                    measure["text"] = text
+                info["measure"] = measure
             if keep is not None:
                 info = {k: v for k, v in info.items() if k in keep}
             shapes.append(info)

@@ -360,7 +360,10 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                     'section_set_password',
                     'section_set_protection',
                     'section_set_visibility'],
-    'shapes': [   'media_shape_delete',
+    'shapes': [   'measure_shape_get',
+                  'measure_shape_insert',
+                  'measure_shape_update',
+                  'media_shape_delete',
                   'media_shape_get',
                   'media_shape_insert',
                   'media_shape_update',
@@ -554,6 +557,9 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'manual_read': ('manual', 'read'),
     'math_insert': ('math', 'insert'),
     'math_run_symbolic': ('math', 'run_symbolic'),
+    'measure_shape_get': ('draw', 'measure_shape_get'),
+    'measure_shape_insert': ('draw', 'measure_shape_insert'),
+    'measure_shape_update': ('draw', 'measure_shape_update'),
     'media_shape_delete': ('draw', 'media_shape_delete'),
     'media_shape_get': ('draw', 'media_shape_get'),
     'media_shape_insert': ('draw', 'media_shape_insert'),
@@ -1436,6 +1442,75 @@ class _DrawProxy:
             description (optional): New description text.
         """
         return _result(call_host_tool("layer_update", name=name, new_name=new_name, is_visible=is_visible, is_locked=is_locked, is_printable=is_printable, title=title, description=description))
+
+    def measure_shape_get(self, shape: int | str, *, page: int | None = None) -> _Item:
+        """Get a measure shape's kind, unit, decimal places, label placement, help-line lengths, measured text, position, and size.
+
+        Args:
+            shape (required): Index or Name of the measure shape.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+        """
+        return _result(call_host_tool("measure_shape_get", shape=shape, page=page))
+
+    def measure_shape_insert(self, x: int, y: int, width: int, height: int, *, page: int | None = None, name: str | None = None, text: str | None = None, kind: str | None = None, unit: str | None = None, decimal_places: int | None = None, text_auto_angle: bool | None = None, text_auto_angle_view: int | None = None, text_fixed_angle: int | None = None, text_horizontal_position: str | None = None, text_vertical_position: str | None = None, text_rotate90: bool | None = None, text_upside_down: bool | None = None, show_unit: bool | None = None, below_reference_edge: bool | None = None, help_line_1_length: int | None = None, help_line_2_length: int | None = None, help_line_distance: int | None = None, help_line_overhang: int | None = None, line_distance: int | None = None, overhang: int | None = None) -> _Item:
+        """Insert a measure (dimension-line) shape measuring its own box: x/y/width/height in 1/100 mm, plus optional kind/unit/decimal_places/label placement and help-line lengths. All measure options default to LibreOffice's when omitted; the result reports the effective values. Optional text overrides the measured label.
+
+        Args:
+            x (required): Left position in 1/100 mm.
+            y (required): Top position in 1/100 mm.
+            width (required): Measured width in 1/100 mm (positive).
+            height (required): Measured height in 1/100 mm (positive).
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+            name (optional): Shape name (unique on the page).
+            text (optional): Custom label text instead of the measured value.
+            kind (optional): Measurement kind: standard (linear dimension) or radius (circle radius). Default standard. One of: standard, radius.
+            unit (optional): Display unit (default locale_default, the document's measurement unit). One of: locale_default, mm, cm, m, km, twip, pt, pica, inch, ft, mile, unitless, percent.
+            decimal_places (optional): Decimal places in the measured text (0-9, default 2).
+            text_auto_angle (optional): Rotate the label to stay readable (default true).
+            text_auto_angle_view (optional): Auto-angle view threshold in hundredths of a degree.
+            text_fixed_angle (optional): Fixed label angle in hundredths of a degree (used when text_auto_angle is false).
+            text_horizontal_position (optional): Label position along the dimension line. One of: auto, left_outside, inside, right_outside.
+            text_vertical_position (optional): Label position perpendicular to the line helper lines. One of: auto, east, breakedline, west.
+            text_rotate90 (optional): Rotate label by 90 degrees.
+            text_upside_down (optional): Allow upside-down labels.
+            show_unit (optional): Show the unit suffix (default true).
+            below_reference_edge (optional): Place the dimension line below the reference edge instead of above.
+            help_line_1_length (optional): First help-line length, 1/100 mm.
+            help_line_2_length (optional): Second help-line length, 1/100 mm.
+            help_line_distance (optional): Distance from help lines to the dimension line, 1/100 mm.
+            help_line_overhang (optional): Help-line overhang past the dimension line, 1/100 mm.
+            line_distance (optional): Dimension-line distance to the measured edge, 1/100 mm.
+            overhang (optional): Dimension-line overhang past the help lines, 1/100 mm.
+        """
+        return _result(call_host_tool("measure_shape_insert", page=page, x=x, y=y, width=width, height=height, name=name, text=text, kind=kind, unit=unit, decimal_places=decimal_places, text_auto_angle=text_auto_angle, text_auto_angle_view=text_auto_angle_view, text_fixed_angle=text_fixed_angle, text_horizontal_position=text_horizontal_position, text_vertical_position=text_vertical_position, text_rotate90=text_rotate90, text_upside_down=text_upside_down, show_unit=show_unit, below_reference_edge=below_reference_edge, help_line_1_length=help_line_1_length, help_line_2_length=help_line_2_length, help_line_distance=help_line_distance, help_line_overhang=help_line_overhang, line_distance=line_distance, overhang=overhang))
+
+    def measure_shape_update(self, shape: int | str, *, page: int | None = None, text: str | None = None, kind: str | None = None, unit: str | None = None, decimal_places: int | None = None, text_auto_angle: bool | None = None, text_auto_angle_view: int | None = None, text_fixed_angle: int | None = None, text_horizontal_position: str | None = None, text_vertical_position: str | None = None, text_rotate90: bool | None = None, text_upside_down: bool | None = None, show_unit: bool | None = None, below_reference_edge: bool | None = None, help_line_1_length: int | None = None, help_line_2_length: int | None = None, help_line_distance: int | None = None, help_line_overhang: int | None = None, line_distance: int | None = None, overhang: int | None = None) -> _Item:
+        """Update a measure shape's kind, unit, decimal places, label placement, help-line lengths, and/or custom text. At least one change field is required. Delete with shape_delete.
+
+        Args:
+            shape (required): Index or Name of the measure shape.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+            text (optional): Custom label text instead of the measured value.
+            kind (optional): Measurement kind: standard (linear dimension) or radius (circle radius). Default standard. One of: standard, radius.
+            unit (optional): Display unit (default locale_default, the document's measurement unit). One of: locale_default, mm, cm, m, km, twip, pt, pica, inch, ft, mile, unitless, percent.
+            decimal_places (optional): Decimal places in the measured text (0-9, default 2).
+            text_auto_angle (optional): Rotate the label to stay readable (default true).
+            text_auto_angle_view (optional): Auto-angle view threshold in hundredths of a degree.
+            text_fixed_angle (optional): Fixed label angle in hundredths of a degree (used when text_auto_angle is false).
+            text_horizontal_position (optional): Label position along the dimension line. One of: auto, left_outside, inside, right_outside.
+            text_vertical_position (optional): Label position perpendicular to the line helper lines. One of: auto, east, breakedline, west.
+            text_rotate90 (optional): Rotate label by 90 degrees.
+            text_upside_down (optional): Allow upside-down labels.
+            show_unit (optional): Show the unit suffix (default true).
+            below_reference_edge (optional): Place the dimension line below the reference edge instead of above.
+            help_line_1_length (optional): First help-line length, 1/100 mm.
+            help_line_2_length (optional): Second help-line length, 1/100 mm.
+            help_line_distance (optional): Distance from help lines to the dimension line, 1/100 mm.
+            help_line_overhang (optional): Help-line overhang past the dimension line, 1/100 mm.
+            line_distance (optional): Dimension-line distance to the measured edge, 1/100 mm.
+            overhang (optional): Dimension-line overhang past the help lines, 1/100 mm.
+        """
+        return _result(call_host_tool("measure_shape_update", shape=shape, page=page, text=text, kind=kind, unit=unit, decimal_places=decimal_places, text_auto_angle=text_auto_angle, text_auto_angle_view=text_auto_angle_view, text_fixed_angle=text_fixed_angle, text_horizontal_position=text_horizontal_position, text_vertical_position=text_vertical_position, text_rotate90=text_rotate90, text_upside_down=text_upside_down, show_unit=show_unit, below_reference_edge=below_reference_edge, help_line_1_length=help_line_1_length, help_line_2_length=help_line_2_length, help_line_distance=help_line_distance, help_line_overhang=help_line_overhang, line_distance=line_distance, overhang=overhang))
 
     def media_shape_delete(self, shape: int | str, *, page: int | None = None) -> _Item:
         """Delete a media shape from its page. The linked media file is not touched.
