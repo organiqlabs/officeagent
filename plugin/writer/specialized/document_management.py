@@ -68,15 +68,7 @@ def _revision_rows(ctx: ToolContext, doc: Any) -> list[dict[str, Any]]:
         stamp = ""
         if getattr(dt, "Year", 0):
             stamp = "%04d-%02d-%02dT%02d:%02d:%02d" % (dt.Year, dt.Month, dt.Day, dt.Hours, dt.Minutes, dt.Seconds)
-        rows.append(
-            {
-                "index": index,
-                "identifier": str(tag.Identifier or ""),
-                "author": str(tag.Author or ""),
-                "comment": str(tag.Comment or ""),
-                "timestamp": stamp,
-            }
-        )
+        rows.append({"index": index, "identifier": str(tag.Identifier or ""), "author": str(tag.Author or ""), "comment": str(tag.Comment or ""), "timestamp": stamp})
     return rows
 
 
@@ -92,11 +84,7 @@ def _version_index_error(tool: ToolWriterDocumentManagementBase, index: Any, row
     if isinstance(index, bool) or not isinstance(index, int) or index < 1:
         return tool._tool_error("version_index must be a positive integer (1-based, from document_version_list).", code="INVALID_PARAM", parameter="version_index")
     if index > len(rows):
-        return make_tool_error(
-            "Version %d does not exist: the document has %d version(s). Call document_version_list for the valid indexes." % (index, len(rows)),
-            code="VERSION_NOT_FOUND",
-            available=[row["index"] for row in rows],
-        )
+        return make_tool_error("Version %d does not exist: the document has %d version(s). Call document_version_list for the valid indexes." % (index, len(rows)), code="VERSION_NOT_FOUND", available=[row["index"] for row in rows])
     return None
 
 
@@ -104,11 +92,7 @@ class DocumentVersionList(ToolWriterDocumentManagementBase):
     """List the document's stored local versions."""
 
     name: str | None = "document_version_list"
-    description: str = (
-        "List the current Writer document's local versions (File > Versions snapshots stored in the file): "
-        "1-based index, timestamp, author, and comment. A document that was never saved, or saved in a format "
-        "without versions, returns an empty list."
-    )
+    description: str = "List the current Writer document's local versions (File > Versions snapshots stored in the file): 1-based index, timestamp, author, and comment. A document that was never saved, or saved in a format without versions, returns an empty list."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
     is_mutation: bool | None = False
 
@@ -123,12 +107,7 @@ class DocumentVersionList(ToolWriterDocumentManagementBase):
                 raise
             log.exception("document_version_list failed")
             return self._tool_error("Could not list document versions: %s" % exc, code="VERSION_LIST_FAILED")
-        return {
-            "status": "ok",
-            "versions": rows,
-            "count": len(rows),
-            "has_location": bool(uno_read(lambda: ctx.doc.hasLocation(), False)),
-        }
+        return {"status": "ok", "versions": rows, "count": len(rows), "has_location": bool(uno_read(lambda: ctx.doc.hasLocation(), False))}
 
 
 class DocumentVersionCreate(ToolWriterDocumentManagementBase):
@@ -140,11 +119,7 @@ class DocumentVersionCreate(ToolWriterDocumentManagementBase):
         "with the given comment. The document must already have a file location (save it first with document_save); "
         "versions only exist in LibreOffice's own storage formats. Returns the new version row."
     )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {"comment": {"type": "string", "default": "", "description": "Version comment stored with the snapshot."}},
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"comment": {"type": "string", "default": "", "description": "Version comment stored with the snapshot."}}, "required": []}
     is_mutation: bool | None = True
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -156,29 +131,18 @@ class DocumentVersionCreate(ToolWriterDocumentManagementBase):
             return self._tool_error("comment must be a string.", code="INVALID_PARAM", parameter="comment")
         doc = ctx.doc
         if not uno_read(lambda: doc.hasLocation(), False):
-            return self._tool_error(
-                "This document has no file location, so LibreOffice cannot store a version in it. Save it first (document_save with a path), then call document_version_create again.",
-                code="NO_LOCATION",
-            )
+            return self._tool_error("This document has no file location, so LibreOffice cannot store a version in it. Save it first (document_save with a path), then call document_version_create again.", code="NO_LOCATION")
         if uno_read(lambda: doc.isReadonly(), False):
             return self._tool_error("Document is read-only; versions cannot be stored in it.", code="READ_ONLY")
         prompts = AbortPrompts()
         try:
-            doc.storeSelf(
-                (
-                    create_property_value("VersionComment", comment),
-                    create_property_value("InteractionHandler", prompts),
-                )
-            )
+            doc.storeSelf((create_property_value("VersionComment", comment), create_property_value("InteractionHandler", prompts)))
         except Exception as exc:
             if is_disposal(exc):
                 raise
             log.exception("document_version_create failed")
             if prompts.aborted:
-                return self._tool_error(
-                    "LibreOffice refused to save the document (the file changed on disk or is locked by another session), so no version was stored. Resolve that first, then retry.",
-                    code="SAVE_REFUSED",
-                )
+                return self._tool_error("LibreOffice refused to save the document (the file changed on disk or is locked by another session), so no version was stored. Resolve that first, then retry.", code="SAVE_REFUSED")
             return self._tool_error("Could not store a document version: %s" % exc, code="VERSION_CREATE_FAILED")
         try:
             rows = _revision_rows(ctx, doc)
@@ -195,15 +159,8 @@ class DocumentVersionOpen(ToolWriterDocumentManagementBase):
     """Open a stored local version read-only."""
 
     name: str | None = "document_version_open"
-    description: str = (
-        "Open one of the current document's local versions (1-based index from document_version_list) as a new read-only "
-        "window. The current document is unchanged. Returns the opened document's url and uid for targeting it by document_url."
-    )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {"version_index": {"type": "integer", "description": "1-based version index from document_version_list."}},
-        "required": ["version_index"],
-    }
+    description: str = "Open one of the current document's local versions (1-based index from document_version_list) as a new read-only window. The current document is unchanged. Returns the opened document's url and uid for targeting it by document_url."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"version_index": {"type": "integer", "description": "1-based version index from document_version_list."}}, "required": ["version_index"]}
     is_mutation: bool | None = False
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -260,10 +217,7 @@ def _run_dispatch(tool: ToolWriterDocumentManagementBase, ctx: ToolContext, comm
     """Run a dispatch on the current document's frame; (state, result) or an error payload."""
     controller = uno_read(lambda: ctx.doc.getCurrentController(), None)
     if controller is None:
-        return None, tool._tool_error(
-            "This document has no visible Writer window to run %s on. Open it in LibreOffice first." % command,
-            code="NO_CONTROLLER",
-        )
+        return None, tool._tool_error("This document has no visible Writer window to run %s on. Open it in LibreOffice first." % command, code="NO_CONTROLLER")
     try:
         res = execute_dispatch(ctx.ctx, controller, command, args)
     except Exception as exc:
@@ -345,20 +299,8 @@ class DocumentCompare(ToolWriterDocumentManagementBase):
         state, result = outcome
         after = _redline_count(doc)
         if state != 1:
-            return self._tool_error(
-                "LibreOffice did not run the comparison (dispatch state %r)." % (state,),
-                code="COMPARE_FAILED",
-                redlines_before=before,
-                redlines_after=after,
-            )
-        return {
-            "status": "ok",
-            "source": source,
-            "redlines_before": before,
-            "redlines_after": after,
-            "new_changes": after - before,
-            "dispatch_result": result,
-        }
+            return self._tool_error("LibreOffice did not run the comparison (dispatch state %r)." % (state,), code="COMPARE_FAILED", redlines_before=before, redlines_after=after)
+        return {"status": "ok", "source": source, "redlines_before": before, "redlines_after": after, "new_changes": after - before, "dispatch_result": result}
 
 
 def _main_text_without_insertions(doc: Any) -> str | None:
@@ -436,10 +378,7 @@ class DocumentMerge(ToolWriterDocumentManagementBase):
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "file_path": {"type": "string", "description": "Absolute path of the Writer file whose tracked changes to merge."},
-            "file_url": {"type": "string", "description": "file:// URL of the Writer file (alternative to file_path)."},
-        },
+        "properties": {"file_path": {"type": "string", "description": "Absolute path of the Writer file whose tracked changes to merge."}, "file_url": {"type": "string", "description": "file:// URL of the Writer file (alternative to file_path)."}},
         "required": [],
     }
     is_mutation: bool | None = True
@@ -470,22 +409,13 @@ class DocumentMerge(ToolWriterDocumentManagementBase):
             if not is_writer(source):
                 return self._tool_error("Source %s is not a Writer document, so its tracked changes cannot be merged." % path, code="UNSUPPORTED_DOC_TYPE")
             if _redline_count(source) == 0:
-                return self._tool_error(
-                    "Source %s has no tracked changes to merge. Use document_compare to diff the texts, or document_insert_file to insert its content." % path,
-                    code="NO_MERGEABLE_CHANGES",
-                )
+                return self._tool_error("Source %s has no tracked changes to merge. Use document_compare to diff the texts, or document_insert_file to insert its content." % path, code="NO_MERGEABLE_CHANGES")
             src_main = _main_text_without_insertions(source)
             dst_main = _main_text_without_insertions(doc)
             if src_main is None or dst_main is None:
-                return self._tool_error(
-                    "A tracked change sits outside the document body (table, frame, or header/footer), so the merge pre-check cannot verify a common main text. Merge in LibreOffice instead (Edit > Track Changes > Merge).",
-                    code="UNSUPPORTED_MERGE_LAYOUT",
-                )
+                return self._tool_error("A tracked change sits outside the document body (table, frame, or header/footer), so the merge pre-check cannot verify a common main text. Merge in LibreOffice instead (Edit > Track Changes > Merge).", code="UNSUPPORTED_MERGE_LAYOUT")
             if src_main != dst_main:
-                return self._tool_error(
-                    "The two documents do not share the same main text, so LibreOffice would merge nothing. Use document_compare to see the differences as tracked changes instead.",
-                    code="TEXT_DIFFERS",
-                )
+                return self._tool_error("The two documents do not share the same main text, so LibreOffice would merge nothing. Use document_compare to see the differences as tracked changes instead.", code="TEXT_DIFFERS")
         except Exception as exc:
             if is_disposal(exc):
                 raise
@@ -506,20 +436,8 @@ class DocumentMerge(ToolWriterDocumentManagementBase):
         state, result = outcome
         after = _redline_count(doc)
         if state != 1 or not result:
-            return self._tool_error(
-                "LibreOffice merged no tracked changes from the source (dispatch result %r)." % (result,),
-                code="MERGE_NO_CHANGES",
-                redlines_before=before,
-                redlines_after=after,
-            )
-        return {
-            "status": "ok",
-            "source": {"path": path, "url": url},
-            "redlines_before": before,
-            "redlines_after": after,
-            "new_changes": after - before,
-            "merged_entries": result,
-        }
+            return self._tool_error("LibreOffice merged no tracked changes from the source (dispatch result %r)." % (result,), code="MERGE_NO_CHANGES", redlines_before=before, redlines_after=after)
+        return {"status": "ok", "source": {"path": path, "url": url}, "redlines_before": before, "redlines_after": after, "new_changes": after - before, "merged_entries": result}
 
 
 class DocumentInsertFile(ToolWriterDocumentManagementBase):
@@ -527,9 +445,7 @@ class DocumentInsertFile(ToolWriterDocumentManagementBase):
 
     name: str | None = "document_insert_file"
     description: str = (
-        "Insert the content of another Writer file into the current document (LibreOffice Insert > Text from File): "
-        "at the end by default, at the beginning, or replacing the current selection. The inserted content becomes part "
-        "of this document (no link). One undo step removes the insertion."
+        "Insert the content of another Writer file into the current document (LibreOffice Insert > Text from File): at the end by default, at the beginning, or replacing the current selection. The inserted content becomes part of this document (no link). One undo step removes the insertion."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
@@ -604,44 +520,20 @@ class DocumentInsertFile(ToolWriterDocumentManagementBase):
         state, result = outcome
         after_len = uno_read(lambda: len(doc.getText().getString()), -1)
         if state != 1 or result is False or (before_len >= 0 and after_len == before_len):
-            return self._tool_error(
-                "LibreOffice inserted nothing from %s (dispatch state %r, result %r)." % (path, state, result),
-                code="INSERT_FAILED",
-                text_length_before=before_len,
-                text_length_after=after_len,
-            )
-        return {
-            "status": "ok",
-            "source": {"path": path, "url": url},
-            "position": position,
-            "text_length_before": before_len,
-            "text_length_after": after_len,
-        }
+            return self._tool_error("LibreOffice inserted nothing from %s (dispatch state %r, result %r)." % (path, state, result), code="INSERT_FAILED", text_length_before=before_len, text_length_after=after_len)
+        return {"status": "ok", "source": {"path": path, "url": url}, "position": position, "text_length_before": before_len, "text_length_after": after_len}
 
 
 # Import filter for a linked subdocument, by extension. An unknown extension
 # leaves the filter empty and LibreOffice guesses from the file on update.
-_SUB_FILTERS: dict[str, str] = {
-    ".odt": "writer8",
-    ".ott": "writer8_template",
-    ".docx": "MS Word 2007 XML",
-    ".doc": "MS Word 97",
-    ".rtf": "Rich Text Format",
-    ".txt": "Text",
-    ".html": HTML_WRITER_FILTER,
-    ".htm": HTML_WRITER_FILTER,
-}
+_SUB_FILTERS: dict[str, str] = {".odt": "writer8", ".ott": "writer8_template", ".docx": "MS Word 2007 XML", ".doc": "MS Word 97", ".rtf": "Rich Text Format", ".txt": "Text", ".html": HTML_WRITER_FILTER, ".htm": HTML_WRITER_FILTER}
 
 
 class DocumentCreateMaster(ToolWriterDocumentManagementBase):
     """Assemble a new master document (.odm) linking existing subdocuments."""
 
     name: str | None = "document_create_master"
-    description: str = (
-        "Create a new master document (.odm) at path that links the given subdocuments as protected sections, in order. "
-        "The subdocuments stay separate files; open the .odm in LibreOffice to edit the assembly in the Navigator. "
-        "An existing target file is refused unless overwrite=true."
-    )
+    description: str = "Create a new master document (.odm) at path that links the given subdocuments as protected sections, in order. The subdocuments stay separate files; open the .odm in LibreOffice to edit the assembly in the Navigator. An existing target file is refused unless overwrite=true."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -685,9 +577,7 @@ class DocumentCreateMaster(ToolWriterDocumentManagementBase):
             return self._tool_error("%s is open in LibreOffice; save the master to a different path." % path, code="PATH_IS_OPEN")
 
         desktop = get_desktop(ctx.ctx)
-        master = desktop.loadComponentFromURL(
-            "private:factory/swriter/GlobalDocument", "_blank", 0, (create_property_value("Hidden", True),)
-        )
+        master = desktop.loadComponentFromURL("private:factory/swriter/GlobalDocument", "_blank", 0, (create_property_value("Hidden", True),))
         if master is None:
             return self._tool_error("LibreOffice returned no master document.", code="MASTER_CREATE_FAILED")
         made: list[dict[str, Any]] = []
@@ -716,13 +606,7 @@ class DocumentCreateMaster(ToolWriterDocumentManagementBase):
                 section.setPropertyValue("FileLink", link)
                 section.setPropertyValue("IsProtected", True)
                 made.append({"path": sub_path, "url": sub_url, "section_name": name})
-            master.storeToURL(
-                url,
-                (
-                    create_property_value("FilterName", "writerglobal8"),
-                    create_property_value("InteractionHandler", AbortPrompts()),
-                ),
-            )
+            master.storeToURL(url, (create_property_value("FilterName", "writerglobal8"), create_property_value("InteractionHandler", AbortPrompts())))
         except Exception as exc:
             if is_disposal(exc):
                 raise

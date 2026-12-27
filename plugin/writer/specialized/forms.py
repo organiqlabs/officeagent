@@ -260,12 +260,7 @@ def _binding_readback(model: Any) -> dict[str, Any]:
     """Current form-level database binding plus control column (UNO DataField)."""
     form = _control_parent_form(model)
     raw_type = _read_prop_scalar(form, "CommandType", int)
-    return {
-        "data_source_name": _read_prop_scalar(form, "DataSourceName", str) or "",
-        "command": _read_prop_scalar(form, "Command", str) or "",
-        "command_type": _binding_command_label(raw_type),
-        "data_field": _read_prop_scalar(model, "DataField", str) or "",
-    }
+    return {"data_source_name": _read_prop_scalar(form, "DataSourceName", str) or "", "command": _read_prop_scalar(form, "Command", str) or "", "command_type": _binding_command_label(raw_type), "data_field": _read_prop_scalar(model, "DataField", str) or ""}
 
 
 def _has_binding(info: dict[str, Any]) -> bool:

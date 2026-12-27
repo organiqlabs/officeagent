@@ -9,12 +9,7 @@ from plugin.writer.specialized.document_management import DocumentCompare, Docum
 
 def _tag(identifier="Version1", author="Alice", comment="first", stamp=(2026, 12, 27, 20, 17, 45)):
     year, month, day, hour, minute, second = stamp
-    return SimpleNamespace(
-        Identifier=identifier,
-        Author=author,
-        Comment=comment,
-        TimeStamp=SimpleNamespace(Year=year, Month=month, Day=day, Hours=hour, Minutes=minute, Seconds=second),
-    )
+    return SimpleNamespace(Identifier=identifier, Author=author, Comment=comment, TimeStamp=SimpleNamespace(Year=year, Month=month, Day=day, Hours=hour, Minutes=minute, Seconds=second))
 
 
 def _ctx_with_versions(tags, *, has_location=True, readonly=False):
@@ -38,13 +33,7 @@ def test_version_list_rows():
     res = DocumentVersionList().execute(ctx)
     assert res["status"] == "ok"
     assert res["count"] == 2
-    assert res["versions"][0] == {
-        "index": 1,
-        "identifier": "Version1",
-        "author": "Alice",
-        "comment": "first",
-        "timestamp": "2026-12-27T20:17:45",
-    }
+    assert res["versions"][0] == {"index": 1, "identifier": "Version1", "author": "Alice", "comment": "first", "timestamp": "2026-12-27T20:17:45"}
     assert res["versions"][1]["index"] == 2
     assert res["has_location"] is True
 
@@ -198,7 +187,7 @@ class _FakeRange:
         return self._text
 
     def getString(self):
-        return self._text._full[self.start:self.end]
+        return self._text._full[self.start : self.end]
 
     def getStart(self):
         return _FakeRange(self._text, self.start, self.start)
@@ -278,9 +267,7 @@ def test_merge_refuses_source_without_tracked_changes(tmp_path):
     source = MagicMock()
     source.supportsService.return_value = True
     source.getRedlines.return_value.getCount.return_value = 0
-    with patch("plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(source, "writer")), patch(
-        "plugin.writer.specialized.document_management.execute_dispatch"
-    ) as disp:
+    with patch("plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(source, "writer")), patch("plugin.writer.specialized.document_management.execute_dispatch") as disp:
         res = DocumentMerge().execute(ctx, file_path=str(other))
     assert res["status"] == "error"
     assert res["code"] == "NO_MERGEABLE_CHANGES"
@@ -294,9 +281,11 @@ def test_merge_refuses_different_main_text(tmp_path):
     source = MagicMock()
     source.supportsService.return_value = True
     source.getRedlines.return_value.getCount.return_value = 2
-    with patch("plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(source, "writer")), patch(
-        "plugin.writer.specialized.document_management._main_text_without_insertions", side_effect=["source text", "dest text"]
-    ), patch("plugin.writer.specialized.document_management.execute_dispatch") as disp:
+    with (
+        patch("plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(source, "writer")),
+        patch("plugin.writer.specialized.document_management._main_text_without_insertions", side_effect=["source text", "dest text"]),
+        patch("plugin.writer.specialized.document_management.execute_dispatch") as disp,
+    ):
         res = DocumentMerge().execute(ctx, file_path=str(other))
     assert res["status"] == "error"
     assert res["code"] == "TEXT_DIFFERS"
@@ -313,9 +302,7 @@ def test_insert_file_moves_cursor_to_end_and_dispatches(tmp_path):
     source = MagicMock()
     source.supportsService.return_value = True
     fake_res = SimpleNamespace(State=1, Result=True)
-    with patch("plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(source, "writer")), patch(
-        "plugin.writer.specialized.document_management.execute_dispatch", return_value=fake_res
-    ) as disp:
+    with patch("plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(source, "writer")), patch("plugin.writer.specialized.document_management.execute_dispatch", return_value=fake_res) as disp:
         res = DocumentInsertFile().execute(ctx, file_path=str(sub))
     assert res["status"] == "ok"
     assert res["position"] == "end"
@@ -333,9 +320,7 @@ def test_insert_file_reports_inserting_nothing(tmp_path):
     source = MagicMock()
     source.supportsService.return_value = True
     fake_res = SimpleNamespace(State=1, Result=True)
-    with patch("plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(source, "writer")), patch(
-        "plugin.writer.specialized.document_management.execute_dispatch", return_value=fake_res
-    ):
+    with patch("plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(source, "writer")), patch("plugin.writer.specialized.document_management.execute_dispatch", return_value=fake_res):
         res = DocumentInsertFile().execute(ctx, file_path=str(sub))
     assert res["status"] == "error"
     assert res["code"] == "INSERT_FAILED"
@@ -383,9 +368,7 @@ def test_create_master_links_protected_sections(tmp_path):
     master.storeToURL.side_effect = store
     desktop = MagicMock()
     desktop.loadComponentFromURL.return_value = master
-    with patch("plugin.writer.specialized.document_management.get_desktop", return_value=desktop), patch(
-        "plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(None, None)
-    ), patch("plugin.writer.specialized.document_management.close_scratch_document"):
+    with patch("plugin.writer.specialized.document_management.get_desktop", return_value=desktop), patch("plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(None, None)), patch("plugin.writer.specialized.document_management.close_scratch_document"):
         res = DocumentCreateMaster().execute(ctx, path=str(target), subdocuments=[str(sub1), str(sub2)], title="My Book")
     assert res["status"] == "ok", res
     assert [s["section_name"] for s in res["subdocuments"]] == ["SubDoc1", "SubDoc2"]

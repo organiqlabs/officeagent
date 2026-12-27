@@ -1195,11 +1195,7 @@ def test_form_list_controls_reports_stored_date_not_view_text():
 
 def _bound_fake_control(DataField=""):
     form_props = {"DataSourceName": "", "Command": "", "CommandType": 0}
-    form = SimpleNamespace(
-        props=form_props,
-        getPropertyValue=lambda name: form_props.get(name),
-        setPropertyValue=lambda name, value: form_props.__setitem__(name, value),
-    )
+    form = SimpleNamespace(props=form_props, getPropertyValue=lambda name: form_props.get(name), setPropertyValue=lambda name, value: form_props.__setitem__(name, value))
     model = _FakeControl("TextField", DataField=DataField)
     model.getParent = lambda: form
     return model, form_props

@@ -304,15 +304,7 @@ def test_form_create_database_binding_uno(ctx, doc):
     registry = get_tools()
     mock_ctx = MockCtx(doc)
 
-    res = registry.get("form_create_control").execute(
-        mock_ctx,
-        control="text",
-        name="bound1",
-        data_source_name="Bibliography",
-        command="biblio",
-        command_type="query",
-        data_field="Identifier",
-    )
+    res = registry.get("form_create_control").execute(mock_ctx, control="text", name="bound1", data_source_name="Bibliography", command="biblio", command_type="query", data_field="Identifier")
     assert res["status"] == "ok", res
     assert res["binding"] == {"data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Identifier"}
 
@@ -325,17 +317,11 @@ def test_form_create_database_binding_uno(ctx, doc):
     assert form.getPropertyValue("CommandType") == 1
     assert model.getPropertyValue("DataField") == "Identifier"
 
-    batch = registry.get("form_create").execute(
-        mock_ctx,
-        fields=[{"control": "text", "name": "bound2", "data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Title"}],
-    )
+    batch = registry.get("form_create").execute(mock_ctx, fields=[{"control": "text", "name": "bound2", "data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Title"}])
     assert batch["status"] == "ok", batch
     assert batch["results"][0]["binding"]["data_field"] == "Title"
 
-    for bad, needle in (
-        ({"control": "text", "name": "bad", "data_source_name": "Bibliography", "command": "biblio", "command_type": "sql"}, "command_type"),
-        ({"control": "text", "name": "bad", "command": "biblio"}, "data_source_name"),
-    ):
+    for bad, needle in (({"control": "text", "name": "bad", "data_source_name": "Bibliography", "command": "biblio", "command_type": "sql"}, "command_type"), ({"control": "text", "name": "bad", "command": "biblio"}, "data_source_name")):
         err = registry.get("form_create_control").execute(mock_ctx, **bad)
         assert err["status"] == "error" and err["code"] == "INVALID_PARAM", err
         assert needle in err["message"], err
@@ -360,14 +346,7 @@ def test_form_edit_database_binding_and_reload_uno(ctx, doc):
     res = registry.get("form_create_control").execute(mock_ctx, control="text", name="edit_bound", label="Bound")
     assert res["status"] == "ok", res
 
-    edit = registry.get("form_edit_control").execute(
-        mock_ctx,
-        name="edit_bound",
-        data_source_name="Bibliography",
-        command="biblio",
-        command_type="query",
-        data_field="Identifier",
-    )
+    edit = registry.get("form_edit_control").execute(mock_ctx, name="edit_bound", data_source_name="Bibliography", command="biblio", command_type="query", data_field="Identifier")
     assert edit["status"] == "ok", edit
     assert edit["binding"] == {"data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Identifier"}
 

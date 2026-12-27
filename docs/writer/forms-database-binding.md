@@ -9,13 +9,13 @@ run a query, or drive a live form controller.
 
 Probes on LibreOffice 26.8.4.1 with the existing `form_create_control` path found:
 
-| Level | UNO property | Type | Writable | Notes |
-| --- | --- | --- | --- | --- |
-| Form (`com.sun.star.form.component.DataForm`, `model.getParent()`) | `DataSourceName` | `string` | yes | Any string is accepted; not checked against registered data sources. |
-| Form | `Command` | `string` | yes | Table/query/SQL name, interpreted by `CommandType`. |
-| Form | `CommandType` | `long` | yes | `0` table, `1` query, `2` command/SQL. String/boolean rejected by UNO; out-of-range ints (e.g. `9`) are accepted by UNO, so the tools validate `0..2`. |
-| Control model | `DataField` | `string` | yes | Database column bound to this control. Empty clears it. |
-| Control model | `BoundField` | `com.sun.star.beans.XPropertySet` | **no** | Read-only; returns `None` without a live result set and raises `PropertyVetoException` on assignment. Not used. |
+| Level                                                              | UNO property     | Type                              | Writable | Notes                                                                                                                                                  |
+| ------------------------------------------------------------------ | ---------------- | --------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Form (`com.sun.star.form.component.DataForm`, `model.getParent()`) | `DataSourceName` | `string`                          | yes      | Any string is accepted; not checked against registered data sources.                                                                                   |
+| Form                                                               | `Command`        | `string`                          | yes      | Table/query/SQL name, interpreted by `CommandType`.                                                                                                    |
+| Form                                                               | `CommandType`    | `long`                            | yes      | `0` table, `1` query, `2` command/SQL. String/boolean rejected by UNO; out-of-range ints (e.g. `9`) are accepted by UNO, so the tools validate `0..2`. |
+| Control model                                                      | `DataField`      | `string`                          | yes      | Database column bound to this control. Empty clears it.                                                                                                |
+| Control model                                                      | `BoundField`     | `com.sun.star.beans.XPropertySet` | **no**   | Read-only; returns `None` without a live result set and raises `PropertyVetoException` on assignment. Not used.                                        |
 
 Writer controls created by the form tools all join the draw page's default DataForm
 named `Form`; `model.getParent()` returns it. A Writer draw page can hold additional

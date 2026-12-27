@@ -252,6 +252,13 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                                 'custom_presentation_list',
                                 'custom_presentation_remove_slide'],
     'data_tables': ['data_table_create'],
+    'document_management': [   'document_compare',
+                               'document_create_master',
+                               'document_insert_file',
+                               'document_merge',
+                               'document_version_create',
+                               'document_version_list',
+                               'document_version_open'],
     'draw': [   'design_apply',
                 'design_list',
                 'get_deck_info',
@@ -499,18 +506,25 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'design_apply': ('design', 'apply'),
     'design_list': ('design', 'list'),
     'detect_errors': ('calc', 'detect_errors'),
+    'document_compare': ('document', 'compare'),
+    'document_create_master': ('document', 'create_master'),
     'document_export': ('document', 'export'),
     'document_get_font_embedding': ('document', 'get_font_embedding'),
     'document_get_properties': ('document', 'get_properties'),
+    'document_insert_file': ('document', 'insert_file'),
     'document_list_open': ('document', 'list_open'),
     'document_macro_list': ('document', 'macro_list'),
     'document_macro_run': ('document', 'macro_run'),
+    'document_merge': ('document', 'merge'),
     'document_open': ('document', 'open'),
     'document_redo': ('document', 'redo'),
     'document_save': ('document', 'save'),
     'document_set_font_embedding': ('document', 'set_font_embedding'),
     'document_set_properties': ('document', 'set_properties'),
     'document_undo': ('document', 'undo'),
+    'document_version_create': ('document', 'version_create'),
+    'document_version_list': ('document', 'version_list'),
+    'document_version_open': ('document', 'version_open'),
     'embedded_insert': ('embedded', 'insert'),
     'evaluate_formula': ('calc', 'evaluate_formula'),
     'field_delete': ('field', 'delete'),
@@ -1274,6 +1288,27 @@ design = _DesignProxy()
 class _DocumentProxy:
     """Proxy for document tools."""
 
+    def compare(self, *, file_path: str | None = None, file_url: str | None = None, version_index: int | None = None) -> _Item:
+        """Compare the current Writer document with another Writer file (file_path/file_url) or with one of its own stored versions (version_index from document_version_list), using LibreOffice's native compare: differences land in the current document as tracked changes you can review with tracking_list. Comparing with the document's own path compares against the open document itself; use version_index for a stored snapshot. One undo step removes the comparison changes. The current document is saved nowhere by this tool.
+
+        Args:
+            file_path (optional): Absolute path of the Writer file to compare against.
+            file_url (optional): file:// URL of the Writer file to compare against (alternative to file_path).
+            version_index (optional): 1-based stored version of the current document to compare against.
+        """
+        return _result(call_host_tool("document_compare", file_path=file_path, file_url=file_url, version_index=version_index))
+
+    def create_master(self, path: str, subdocuments: list[str], *, title: str | None = None, overwrite: bool = False) -> _Item:
+        """Create a new master document (.odm) at path that links the given subdocuments as protected sections, in order. The subdocuments stay separate files; open the .odm in LibreOffice to edit the assembly in the Navigator. An existing target file is refused unless overwrite=true.
+
+        Args:
+            path (required): Absolute .odm path (or file:// URL) for the new master document.
+            subdocuments (required): Existing Writer files to link, in assembly order.
+            title (optional): Optional title paragraph at the start of the master document.
+            overwrite (optional): Replace an existing file at path.
+        """
+        return _result(call_host_tool("document_create_master", path=path, subdocuments=subdocuments, title=title, overwrite=overwrite))
+
     def export(self, path: str, *, sheet: str | None = None, page: int | None = None) -> _Item:
         """Write a copy of the target document to path (absolute or file:// URL) in the format the extension picks: Writer .odt, .ott, .docx, .doc, .rtf, .txt, .html, .pdf; Calc .ods, .ots, .xlsx, .xls, .csv, .html, .pdf; Impress .odp, .otp, .pptx, .ppt, .pdf, .png, .jpg, .gif, .svg; Draw .odg, .otg, .pdf, .png, .svg. The open document keeps its current file and format. An existing file is overwritten. Impress image formats (.png/.jpg/.gif/.svg) export one slide: the slide named by page (0-based), or the editor's current slide when omitted (the view is restored afterwards).
 
@@ -1291,6 +1326,16 @@ class _DocumentProxy:
     def get_properties(self) -> _Item:
         """Read document metadata: title, subject, author, description, keywords, and custom user-defined properties. Internal OfficeAgent product properties are listed by name only."""
         return _result(call_host_tool("document_get_properties"))
+
+    def insert_file(self, *, file_path: str | None = None, file_url: str | None = None, position: str = 'end') -> _Item:
+        """Insert the content of another Writer file into the current document (LibreOffice Insert > Text from File): at the end by default, at the beginning, or replacing the current selection. The inserted content becomes part of this document (no link). One undo step removes the insertion.
+
+        Args:
+            file_path (optional): Absolute path of the Writer file to insert.
+            file_url (optional): file:// URL of the Writer file (alternative to file_path).
+            position (optional): Where to insert: document end (default), beginning, or at the current selection/caret. One of: end, beginning, selection.
+        """
+        return _result(call_host_tool("document_insert_file", file_path=file_path, file_url=file_url, position=position))
 
     def list_open(self) -> _Item:
         """List all currently open documents in LibreOffice. Returns the path, name, URL, a stable id (uid), document type (writer, calc, draw), whether it is the currently active document, and whether it has unsaved changes (modified). Pass a document's url OR uid as the document_url argument on any tool to target that document; the uid also works for unsaved/untitled documents that have no URL yet. Entries also report read_only. Use document_save to write a document to disk and document_open to open another file. Also returns current_local_datetime with the host's wall clock."""
@@ -1311,6 +1356,15 @@ class _DocumentProxy:
             confirm (optional): Must be true to run the macro; without it the run is refused and nothing executes.
         """
         return _result(call_host_tool("document_macro_run", library=library, module=module, macro=macro, args=args, confirm=confirm))
+
+    def merge(self, *, file_path: str | None = None, file_url: str | None = None) -> _Item:
+        """Merge the tracked changes from another Writer file (file_path/file_url) into the current document, using LibreOffice's Merge Documents: the source's pending insertions and deletions become tracked changes here. Both documents must share the same main text (ignoring tracked insertions); when they differ, nothing is merged and document_compare is the tool to use instead. One undo step removes the merged changes.
+
+        Args:
+            file_path (optional): Absolute path of the Writer file whose tracked changes to merge.
+            file_url (optional): file:// URL of the Writer file (alternative to file_path).
+        """
+        return _result(call_host_tool("document_merge", file_path=file_path, file_url=file_url))
 
     def open(self, path: str, *, as_template: bool = False) -> _Item:
         """Open a document file in LibreOffice from an absolute path or file:// URL. If that file is already open, returns that open document without reloading it. With as_template=true, creates a new untitled document from a copy of the file and leaves the file untouched (template files such as .ott/.ots/.otp always open this way). HTML opens as a Writer document; master documents, formulas and databases are not supported. Returns the document's url and uid; pass one of them as document_url on later tool calls to keep working on it.
@@ -1371,6 +1425,26 @@ class _DocumentProxy:
             steps (optional): Number of steps to undo (default: 1).
         """
         return _result(call_host_tool("document_undo", steps=steps))
+
+    def version_create(self, *, comment: str = '') -> _Item:
+        """Save the current Writer document in place and store a local version snapshot (File > Versions > Save) with the given comment. The document must already have a file location (save it first with document_save); versions only exist in LibreOffice's own storage formats. Returns the new version row.
+
+        Args:
+            comment (optional): Version comment stored with the snapshot.
+        """
+        return _result(call_host_tool("document_version_create", comment=comment))
+
+    def version_list(self) -> _Item:
+        """List the current Writer document's local versions (File > Versions snapshots stored in the file): 1-based index, timestamp, author, and comment. A document that was never saved, or saved in a format without versions, returns an empty list."""
+        return _result(call_host_tool("document_version_list"))
+
+    def version_open(self, version_index: int) -> _Item:
+        """Open one of the current document's local versions (1-based index from document_version_list) as a new read-only window. The current document is unchanged. Returns the opened document's url and uid for targeting it by document_url.
+
+        Args:
+            version_index (required): 1-based version index from document_version_list.
+        """
+        return _result(call_host_tool("document_version_open", version_index=version_index))
 
 document = _DocumentProxy()
 
