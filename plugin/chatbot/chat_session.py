@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 from plugin.chatbot.history_db import get_chat_history
 from plugin.framework.client.shim_helpers import snapshot_text
 from plugin.framework.html_stripper import strip_html_tags, text_has_real_html_tag
+from plugin.framework.stream_batch import TOOL_CALL_PREFIX, TOOL_RESULT_PREFIX
 
 if TYPE_CHECKING:
     from plugin.chatbot.compaction import CompactionState
@@ -22,6 +23,49 @@ OPEN_TRANSCRIPT = "_open_transcript"
 # Sidebar-only slash output (/help, /remember). Kept in session.messages for repaint,
 # omitted from messages_for_llm (see compaction.sanitize_tool_pairs).
 SLASH_LOCAL = "_slash_local"
+# VCL lays out one edit-control line in time quadratic in its length: a 50k-char
+# line takes seconds and a 200k-char line stalls LibreOffice for minutes. Agent
+# tool transcripts store whole JSON payloads on one line, so cap every displayed
+# line. Display only: session.messages keeps the full text for the model.
+CHAT_DISPLAY_LINE_MAX_CHARS = 2000
+_CHAT_DISPLAY_LINE_ELLIPSIS = "…"
+_AGENT_TOOL_LINE_PREFIXES = (TOOL_CALL_PREFIX + " ", TOOL_RESULT_PREFIX + " ")
+
+
+def clip_display_lines(text: str, max_chars: int = CHAT_DISPLAY_LINE_MAX_CHARS) -> str:
+    """Truncate any line longer than *max_chars* (the ellipsis counts toward the cap)."""
+    if len(text) <= max_chars:
+        return text
+    lines = text.split("\n")
+    if not any(len(line) > max_chars for line in lines):
+        return text
+    clipped = [line if len(line) <= max_chars else line[: max_chars - 1] + _CHAT_DISPLAY_LINE_ELLIPSIS for line in lines]
+    return "\n".join(clipped)
+
+
+def _strip_agent_tool_lines(text: str) -> str:
+    """Drop live agent tool-status lines embedded in restored assistant content."""
+    lines = text.split("\n")
+    if not any(line.startswith(_AGENT_TOOL_LINE_PREFIXES) for line in lines):
+        return text
+    kept: list[str] = []
+    for line in lines:
+        if line.startswith(_AGENT_TOOL_LINE_PREFIXES):
+            continue
+        # Tool lines were separated by blank lines; collapse the runs they leave.
+        if not line.strip() and (not kept or not kept[-1].strip()):
+            continue
+        kept.append(line)
+    while kept and not kept[-1].strip():
+        kept.pop()
+    return "\n".join(kept)
+
+
+def _bound_display_text(text: str) -> str:
+    """Clip plain rows here; HTML rows are laid out by Writer and clipped on copy."""
+    if text_has_real_html_tag(text):
+        return text
+    return clip_display_lines(text)
 
 
 def strip_legacy_document_suffix(content: str) -> str:
@@ -309,22 +353,33 @@ def session_history_items(session: ChatSession, greeting: str = "") -> list[tupl
     # Tool-call lines ("[Running tool: ...]", "[tool: result]") are not restored:
     # they are live status text only. ChatSession.add_assistant_message writes
     # only non-empty content to history_db and add_tool_result writes nothing
-    # (panel.py), so a reloaded session has no rows to draw them from.
+    # (panel.py), so a reloaded session has no rows to draw them from. Agent
+    # backends stream "[Tool call] …"/"[Tool result] …" lines into the assistant
+    # content, so those lines are stripped from restored rows here. The open
+    # transcript row keeps them while the turn is live. Every row is display-bound
+    # (see clip_display_lines) because VCL line layout is quadratic in line length.
     items: list[tuple[str, str]] = []
     if greeting:
-        items.append(("assistant", greeting))
+        items.append(("assistant", _bound_display_text(greeting)))
     notice = session.history_notice
     if notice:
-        items.append(("assistant", notice))
+        items.append(("assistant", _bound_display_text(notice)))
     for msg in session.messages:
         role = msg.get("role", "")
         content = msg.get("content", "")
         if role == "user":
             transcript = msg.get("_transcript_text")
-            items.append(("user", transcript if isinstance(transcript, str) and transcript else message_text(content)))
+            text = transcript if isinstance(transcript, str) and transcript else message_text(content)
+            items.append(("user", _bound_display_text(text)))
         elif role == "assistant":
             if content:
                 text = message_text(content)
+                if not msg.get(OPEN_TRANSCRIPT):
+                    stripped = _strip_agent_tool_lines(text)
+                    if not stripped.strip() and text.strip():
+                        continue
+                    text = stripped
+                text = _bound_display_text(text)
                 if text.strip() == STOP_BANNER:
                     _append_stop_banner(items, text)
                 else:

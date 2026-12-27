@@ -501,3 +501,78 @@ def test_user_message_already_present_returns_true_without_duplication():
     assert fold_transcript_chunk(session, "What is Python?", role="user") is True
     assert len(session.messages) == 1
     assert session.messages[0]["content"] == "What is Python?"
+
+
+def test_session_history_items_hides_restored_agent_tool_lines():
+    """Agent tool status lines are live-only: a restored row shows only its prose."""
+    from plugin.framework.stream_batch import TOOL_CALL_PREFIX, TOOL_RESULT_PREFIX
+
+    huge = "x" * 150_000
+    content = 'Intro\n\n%s {"id": "1"}\n\n%s %s\n\nFinal answer' % (TOOL_CALL_PREFIX, TOOL_RESULT_PREFIX, huge)
+    session = MagicMock(history_notice="")
+    session.messages = [{"role": "assistant", "content": content}]
+
+    items = session_history_items(session)
+
+    assert items == [("assistant", "Intro\n\nFinal answer")]
+    assert session.messages[0]["content"] == content
+
+
+def test_session_history_items_drops_tool_only_restored_row():
+    from plugin.framework.stream_batch import TOOL_CALL_PREFIX
+
+    session = MagicMock(history_notice="")
+    session.messages = [{"role": "assistant", "content": TOOL_CALL_PREFIX + " {}"}]
+
+    assert session_history_items(session) == []
+
+
+def test_session_history_items_clips_long_lines_without_touching_history():
+    from plugin.chatbot.chat_session import CHAT_DISPLAY_LINE_MAX_CHARS
+
+    long_line = "y" * (CHAT_DISPLAY_LINE_MAX_CHARS * 4)
+    content = "Head\n" + long_line + "\nTail"
+    session = MagicMock(history_notice="")
+    session.messages = [{"role": "user", "content": content}]
+
+    shown = session_history_items(session)[0][1]
+    lines = shown.split("\n")
+
+    assert lines[0] == "Head"
+    assert lines[2] == "Tail"
+    assert len(lines[1]) == CHAT_DISPLAY_LINE_MAX_CHARS
+    assert lines[1].endswith("…")
+    assert session.messages[0]["content"] == content
+
+
+def test_session_history_items_keeps_live_agent_tool_lines_but_clips_them():
+    """The open transcript row still shows tool progress while the turn streams."""
+    from plugin.chatbot.chat_session import CHAT_DISPLAY_LINE_MAX_CHARS
+    from plugin.framework.stream_batch import TOOL_RESULT_PREFIX
+
+    line = TOOL_RESULT_PREFIX + " " + ("z" * (CHAT_DISPLAY_LINE_MAX_CHARS * 3))
+    session = MagicMock(history_notice="")
+    session.messages = [{"role": "assistant", "content": "Working\n" + line, "_open_transcript": True}]
+
+    shown = session_history_items(session)[0][1]
+    lines = shown.split("\n")
+
+    assert lines[0] == "Working"
+    assert lines[1].startswith(TOOL_RESULT_PREFIX + " ")
+    assert len(lines[1]) == CHAT_DISPLAY_LINE_MAX_CHARS
+
+
+def test_plain_transcript_text_clips_visible_long_lines():
+    from plugin.chatbot.chat_session import CHAT_DISPLAY_LINE_MAX_CHARS
+    from plugin.chatbot.rich_text_paste import plain_transcript_text
+    from plugin.framework.stream_batch import TOOL_RESULT_PREFIX
+
+    line = TOOL_RESULT_PREFIX + " " + ("q" * (CHAT_DISPLAY_LINE_MAX_CHARS * 3))
+    session = MagicMock(history_notice="")
+    session.messages = [{"role": "user", "content": "<p>" + "w" * (CHAT_DISPLAY_LINE_MAX_CHARS * 3) + "</p>"}, {"role": "assistant", "content": "Answer\n" + line, "_open_transcript": True}]
+
+    text = plain_transcript_text(session)
+    lines = text.split("\n")
+
+    assert "Answer" in text
+    assert all(len(row) <= CHAT_DISPLAY_LINE_MAX_CHARS + len("Assistant: ") for row in lines)

@@ -216,3 +216,27 @@ def test_table_layout_does_not_leak_into_later_rows(ctx):
             assert stops == (), "table tab stops leaked into %r: %r" % (line, stops)
     finally:
         dispose_uno_dialog(dlg)
+
+
+@native_test
+def test_rich_text_control_paint_bounds_long_display_lines(ctx):
+    """Long plain and HTML lines are capped so VCL line layout cannot stall the UI."""
+    from plugin.chatbot.chat_session import CHAT_DISPLAY_LINE_MAX_CHARS
+    from plugin.chatbot.rich_text import role_prefix
+    from plugin.chatbot.rich_text_control import cell_link_registry
+    from plugin.chatbot.rich_text_paste import paint_message_items
+
+    cap = CHAT_DISPLAY_LINE_MAX_CHARS + max(len(role_prefix("assistant")), len(role_prefix("user")))
+    long_plain = "p" * (CHAT_DISPLAY_LINE_MAX_CHARS * 5)
+    long_html = "<p>" + "h" * (CHAT_DISPLAY_LINE_MAX_CHARS * 5) + "</p>"
+    dlg, control = _create_test_dialog_with_rich_control(ctx)
+    try:
+        for items in ([("user", long_html), ("assistant", long_plain)], [("assistant", long_plain)]):
+            assert paint_message_items(ctx, control, items, style_window=dlg) is True
+            lines = (control.getModel().Text or "").split("\n")
+            assert lines
+            assert all(len(line) <= cap for line in lines), max(len(line) for line in lines)
+            assert any(line.endswith("…") for line in lines)
+    finally:
+        cell_link_registry.clear(control)
+        dispose_uno_dialog(dlg)

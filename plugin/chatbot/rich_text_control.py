@@ -313,6 +313,7 @@ class RichTextChatWidget:
         appended text and rows.
         """
         # Lazy: cycle (rich_text_paste imports rich_text_control).
+        from plugin.chatbot.chat_session import clip_display_lines
         from plugin.chatbot.rich_text_paste import plain_fallback_text
 
         m = len(old_tail)
@@ -324,8 +325,8 @@ class RichTextChatWidget:
             if old_role != new_role:
                 return False
             is_open = open_content is not None and new_content == open_content
-            old_s = old_content if is_open else plain_fallback_text(old_content)
-            new_s = new_content if is_open else plain_fallback_text(new_content)
+            old_s = clip_display_lines(old_content if is_open else plain_fallback_text(old_content))
+            new_s = clip_display_lines(new_content if is_open else plain_fallback_text(new_content))
             if not new_s.startswith(old_s):
                 return False
             if not old_s.strip():

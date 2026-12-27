@@ -44,7 +44,7 @@ import uno
 from html import unescape
 from typing import Any, Sequence, cast
 
-from plugin.chatbot.chat_session import ChatSession, session_history_items
+from plugin.chatbot.chat_session import CHAT_DISPLAY_LINE_MAX_CHARS, ChatSession, clip_display_lines, session_history_items
 
 from plugin.chatbot.rich_text import CHAT_FONT_HEIGHT, ChatTheme, normalize_portion_font, append_rich_text_with_span, body_end_anchor, role_prefix, apply_chat_char_props, apply_rich_control_para_margins, render_calc_cell_refs, span_after, span_matches_message, strip_legacy_ai_label
 from plugin.chatbot.rich_text_control import apply_rich_control_style_defaults, force_rich_full_reformat, insert_string_at_rich_cursor, is_automatic_char_color, rollback_rich_insert, scroll_rich_to_tail, clear_control, get_control_text_length, log_rich_scroll
@@ -446,9 +446,9 @@ def plain_transcript_text(session: ChatSession, greeting: str = "") -> str:
     # rich control is ready, and writing stored HTML answers verbatim shows
     # "Assistant <p>done</p>" after File > Reload until the rich control
     # takes over. Give it the same stripped text the stream stripper shows.
-    text = (plain_fallback_text(greeting) + "\n") if greeting else ""
+    text = (clip_display_lines(plain_fallback_text(greeting)) + "\n") if greeting else ""
     for role, content in session_history_items(session):
-        text += "\n%s%s\n" % (role_prefix(role), plain_fallback_text(content))
+        text += "\n%s%s\n" % (role_prefix(role), clip_display_lines(plain_fallback_text(content)))
     return text
 
 
@@ -616,6 +616,22 @@ def _copy_formatted_from_hidden_doc_to_control(src_doc: Any, control: Any, ctx: 
                 if control_len is not None:
                     control_len += utf16_units(text)
 
+            # HTML import turns paragraphs into control lines; cap each so a long
+            # paragraph cannot hit VCL's quadratic line layout (see clip_display_lines).
+            line_chars = 0
+
+            def _fit_line(text: str) -> str:
+                nonlocal line_chars
+                if not text or line_chars >= CHAT_DISPLAY_LINE_MAX_CHARS:
+                    return ""
+                remaining = CHAT_DISPLAY_LINE_MAX_CHARS - line_chars
+                if len(text) <= remaining:
+                    line_chars += len(text)
+                    return text
+                keep = max(0, remaining - 1)
+                line_chars = CHAT_DISPLAY_LINE_MAX_CHARS
+                return text[:keep] + "…"
+
             src_text = src_doc.getText()
             para_enum = src_text.createEnumeration()
             first_para = True
@@ -626,6 +642,7 @@ def _copy_formatted_from_hidden_doc_to_control(src_doc: Any, control: Any, ctx: 
             while enum_has_more(para_enum):
                 para = para_enum.nextElement()
                 element_inserted = False
+                line_chars = 0
                 try:
                     if not first_para:
                         _put("\n")
@@ -641,6 +658,7 @@ def _copy_formatted_from_hidden_doc_to_control(src_doc: Any, control: Any, ctx: 
                         for i, cells in enumerate(cell_rows):
                             if i:
                                 _put("\n", bold=False, underline=False)
+                                line_chars = 0
                                 dest_cursor.gotoEnd(False)
                                 apply_rich_control_para_margins(dest_cursor)
                             _apply_table_tab_stops(dest_cursor, tab_stops)
@@ -650,8 +668,9 @@ def _copy_formatted_from_hidden_doc_to_control(src_doc: Any, control: Any, ctx: 
                             # Body rows pass False so the inserted range is forced normal
                             # (EditEngine otherwise keeps the header run's attributes).
                             is_header = i == 0
-                            table_text = "\t".join(cells)
-                            _put(table_text, default_color, bold=is_header, underline=is_header)
+                            table_text = _fit_line("\t".join(cells))
+                            if table_text:
+                                _put(table_text, default_color, bold=is_header, underline=is_header)
                             dest_cursor.gotoEnd(False)
                             inserted = True
                             element_inserted = True
@@ -662,20 +681,25 @@ def _copy_formatted_from_hidden_doc_to_control(src_doc: Any, control: Any, ctx: 
                     portion_enum = para.createEnumeration()
                     while enum_has_more(portion_enum):
                         portion = portion_enum.nextElement()
-                        txt = portion.getString()
-                        if not txt:
+                        raw_txt = portion.getString()
+                        if not raw_txt:
                             continue
-                        detected = _role_from_portion_text(txt)
+                        detected = _role_from_portion_text(raw_txt)
                         if detected is not None:
                             current_role = detected
                             default_color = theme.role_color(current_role)
                         if line_prefix and not prefix_inserted:
                             # Force normal: right after "Assistant: " the number
                             # otherwise takes the label's bold (EditEngine sticky attrs).
-                            _put(line_prefix, default_color, bold=False, underline=False)
-                            dest_cursor.gotoEnd(False)
+                            prefix_text = _fit_line(line_prefix)
+                            if prefix_text:
+                                _put(prefix_text, default_color, bold=False, underline=False)
+                                dest_cursor.gotoEnd(False)
                             prefix_inserted = True
                             element_inserted = True
+                        txt = _fit_line(raw_txt)
+                        if not txt:
+                            continue
                         portion_color = _resolve_portion_char_color(portion, txt, theme, current_role)
                         normalize_portion_font(portion)
                         _apply_cursor_char_props(dest_cursor, portion, char_color=portion_color, bg_color=fill_color)
@@ -707,7 +731,9 @@ def _copy_formatted_from_hidden_doc_to_control(src_doc: Any, control: Any, ctx: 
                         dest_cursor.gotoEnd(False)
                         inserted = True
                     if line_prefix and not prefix_inserted:
-                        _put(line_prefix, default_color, bold=False, underline=False)
+                        prefix_text = _fit_line(line_prefix)
+                        if prefix_text:
+                            _put(prefix_text, default_color, bold=False, underline=False)
                         inserted = True
                         element_inserted = True
                 except Exception as exc:
@@ -726,7 +752,9 @@ def _copy_formatted_from_hidden_doc_to_control(src_doc: Any, control: Any, ctx: 
                             else:
                                 fallback_text = para.getString()
                             if fallback_text:
-                                _put(fallback_text, default_color)
+                                fallback_text = _fit_line(fallback_text)
+                                if fallback_text:
+                                    _put(fallback_text, default_color)
                                 dest_cursor.gotoEnd(False)
                                 inserted = True
                         except Exception:
@@ -786,7 +814,7 @@ def plain_append_messages(control: Any, batch: Sequence[tuple[str, str]], ctx: A
     cursor.gotoEnd(False)
 
     for role, content in batch:
-        plain = plain_fallback_text(content)
+        plain = clip_display_lines(plain_fallback_text(content))
         if not plain.strip():
             continue
         sep = _row_separator_suffix(last_text)

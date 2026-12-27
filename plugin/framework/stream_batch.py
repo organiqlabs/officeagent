@@ -59,6 +59,12 @@ class StreamQueueKind(str, Enum):
     TOOL_RESULT = "tool_result"
 
 
+# Agent-backend status lines streamed into the assistant content (formatted by
+# async_stream). Restored history hides them: they are live status, not answer.
+TOOL_CALL_PREFIX = "[Tool call]"
+TOOL_RESULT_PREFIX = "[Tool result]"
+
+
 def split_stream_item(item: Any) -> tuple[Any, Any]:
     """Kind and payload. A bare kind or a length-1 tuple has no payload."""
     if isinstance(item, (list, tuple)):

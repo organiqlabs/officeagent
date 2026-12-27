@@ -15,6 +15,7 @@ from typing import Any
 from unittest.mock import ANY, MagicMock, patch
 import pytest
 
+from plugin.chatbot.chat_session import CHAT_DISPLAY_LINE_MAX_CHARS
 from plugin.chatbot.panel import ClearButtonListener, QueryKeyListener, QueryTextListener, SendButtonListener, StopButtonListener, notify_record_mouse_pressed, notify_record_mouse_released, notify_stop_mouse_entered, notify_stop_mouse_pressed, query_enter_triggers_primary_send
 from plugin.chatbot.tool_loop_actions import assign_send_outcome, send_outcome_terminal_display
 from plugin.chatbot.record_gesture import RecordGesture, hands_free_status_text
@@ -2661,7 +2662,7 @@ from plugin.framework.deal_shim import DEAL_MAX_HTML_CHUNK
     [
         pytest.param(["Hello <st", "rong>World</str", "ong>!"], "assistant", "Current: Hello World!", id="streaming_split_tags"),
         pytest.param(["<p>Hello</p>"], "user", "Current: Hello", id="direct_non_assistant_html"),
-        pytest.param(["<p>" + ("y" * (DEAL_MAX_HTML_CHUNK + 1)) + "</p>"], "assistant", "Current: " + ("y" * (DEAL_MAX_HTML_CHUNK + 1)), id="long_assistant_chunk_over_deal_limit"),
+        pytest.param(["<p>" + ("y" * (DEAL_MAX_HTML_CHUNK + 1)) + "</p>"], "assistant", "Current: " + ("y" * (CHAT_DISPLAY_LINE_MAX_CHARS - len("Current: ") - 1)) + "…", id="long_assistant_chunk_over_deal_limit"),
     ],
 )
 def test_append_response_plain_text_strips_tags(chunks, role, expected):

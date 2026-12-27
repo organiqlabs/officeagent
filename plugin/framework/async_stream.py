@@ -51,7 +51,7 @@ from typing import TYPE_CHECKING, Any, Callable, Literal, Protocol, cast
 
 from plugin.framework.blocking_wait import automatic_gc_suspended
 from plugin.framework.worker_pool import run_in_background
-from plugin.framework.stream_batch import BatchingStreamQueue, DeadlineThread, StreamQueueKind, split_stream_item
+from plugin.framework.stream_batch import BatchingStreamQueue, DeadlineThread, StreamQueueKind, TOOL_CALL_PREFIX, TOOL_RESULT_PREFIX, split_stream_item
 from plugin.framework.deal_shim import DEAL_MAX_TOKEN, ascii_bounded, deal
 from plugin.framework.errors import format_error_payload
 from plugin.framework.async_drain_guard import NestedDrainOwnerError, acquire_drain_owner, drain_owner_scope, get_drain_owner, release_drain_owner
@@ -295,8 +295,8 @@ _DISPATCH: dict[StreamQueueKind, Callable[[_DrainState, Any, Any], None]] = {
     StreamQueueKind.FINAL_DONE: _handle_stream_done_like,
     StreamQueueKind.NEXT_TOOL: _handle_next_tool,
     StreamQueueKind.TOOL_THINKING: functools.partial(_append_stream_text, "current_thinking", "current_content", is_tool=True),
-    StreamQueueKind.TOOL_CALL: functools.partial(_append_tool_line, "[Tool call]"),
-    StreamQueueKind.TOOL_RESULT: functools.partial(_append_tool_line, "[Tool result]"),
+    StreamQueueKind.TOOL_CALL: functools.partial(_append_tool_line, TOOL_CALL_PREFIX),
+    StreamQueueKind.TOOL_RESULT: functools.partial(_append_tool_line, TOOL_RESULT_PREFIX),
     StreamQueueKind.APPROVAL_REQUIRED: _handle_approval_required,
     StreamQueueKind.STOPPED: _handle_stopped,
     StreamQueueKind.ERROR: _handle_error,

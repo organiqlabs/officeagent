@@ -28,7 +28,7 @@ import base64
 import logging
 import threading
 import uno
-from plugin.chatbot.chat_session import ChatSession, append_slash_local_message
+from plugin.chatbot.chat_session import ChatSession, append_slash_local_message, clip_display_lines
 from plugin.chatbot.dialogs import query_text as read_query_text, set_model_enabled
 from plugin.chatbot.send_handlers import SendHandlersMixin, dispatch_sidebar_send
 from plugin.chatbot.tool_loop import IMAGE_PASTE_MARKER, ToolCallingMixin
@@ -859,7 +859,7 @@ class SendButtonListener(BaseActionListener):
                     return
                 turn.fold_chunk(self, clean_text, role)
                 current = get_control_text(self.response_control)
-                set_control_text(self.response_control, current + clean_text)
+                set_control_text(self.response_control, clip_display_lines(current + clean_text))
                 self._scroll_response_to_bottom()
 
     def get_document_model(self, *, log_failure: bool = False) -> Any | None:
