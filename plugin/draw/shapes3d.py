@@ -43,14 +43,7 @@ from plugin.framework.uno_context import supports_service
 
 log = logging.getLogger(__name__)
 
-_KINDS: dict[str, str] = {
-    "cube": "Shape3DCubeObject",
-    "sphere": "Shape3DSphereObject",
-    "extrude": "Shape3DExtrudeObject",
-    "lathe": "Shape3DLatheObject",
-    "polygon": "Shape3DPolygonObject",
-    "scene": "Shape3DSceneObject",
-}
+_KINDS: dict[str, str] = {"cube": "Shape3DCubeObject", "sphere": "Shape3DSphereObject", "extrude": "Shape3DExtrudeObject", "lathe": "Shape3DLatheObject", "polygon": "Shape3DPolygonObject", "scene": "Shape3DSceneObject"}
 
 # Creation uses the Shape3DSceneObject service, but a live scene reports
 # the Shape3DScene service (verified against getSupportedServiceNames).

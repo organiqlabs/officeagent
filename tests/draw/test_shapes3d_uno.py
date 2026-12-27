@@ -23,9 +23,7 @@ def _by_name(page, name):
 @with_native_doc("draw", reuse=False)
 def test_shape3d_cube_size_position(ctx, doc):
     page = doc.getDrawPages().getByIndex(0)
-    res = Shape3DCreate().execute(
-        _tool(doc, ctx), kind="cube", name="WaCube", size=[3000, 2000, 1500], position=[100, 200, 0], page=0
-    )
+    res = Shape3DCreate().execute(_tool(doc, ctx), kind="cube", name="WaCube", size=[3000, 2000, 1500], position=[100, 200, 0], page=0)
     assert res["status"] == "ok", res
     cube = _by_name(page, "WaCube")
     assert cube is not None
@@ -39,14 +37,7 @@ def test_shape3d_cube_size_position(ctx, doc):
 @with_native_doc("draw", reuse=False)
 def test_shape3d_extrude_polygon_and_depth(ctx, doc):
     page = doc.getDrawPages().getByIndex(0)
-    res = Shape3DCreate().execute(
-        _tool(doc, ctx),
-        kind="extrude",
-        name="WaExtrude",
-        polygon=[[0, 0], [2000, 0], [2000, 1000], [0, 1000]],
-        depth=500,
-        page=0,
-    )
+    res = Shape3DCreate().execute(_tool(doc, ctx), kind="extrude", name="WaExtrude", polygon=[[0, 0], [2000, 0], [2000, 1000], [0, 1000]], depth=500, page=0)
     assert res["status"] == "ok", res
     shape = _by_name(page, "WaExtrude")
     assert shape is not None

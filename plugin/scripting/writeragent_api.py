@@ -357,6 +357,10 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                   'shape_distribute',
                   'shape_fill_fields',
                   'shape_get_summary',
+                  'shape_gluepoint_add',
+                  'shape_gluepoint_remove',
+                  'shape_gluepoint_update',
+                  'shape_gluepoints_list',
                   'shape_group',
                   'shape_ungroup',
                   'shape_upsert',
@@ -586,6 +590,10 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'shape_fill_fields': ('shape', 'fill_fields'),
     'shape_get_summary': ('shape', 'get_summary'),
     'shape_get_tree': ('shape', 'get_tree'),
+    'shape_gluepoint_add': ('shape', 'gluepoint_add'),
+    'shape_gluepoint_remove': ('shape', 'gluepoint_remove'),
+    'shape_gluepoint_update': ('shape', 'gluepoint_update'),
+    'shape_gluepoints_list': ('shape', 'gluepoints_list'),
     'shape_group': ('shape', 'group'),
     'shape_ungroup': ('shape', 'ungroup'),
     'shape_upsert': ('shape', 'upsert'),
@@ -2626,6 +2634,53 @@ class _ShapeProxy:
             page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
         """
         return _result(call_host_tool("shape_get_tree", page=page))
+
+    def gluepoint_add(self, shape: int | str, position: list[int], *, page: int | None = None, index: int | None = None, alignment: str | None = None, escape: str | None = None, is_relative: bool | None = None) -> _Item:
+        """Add a custom glue point to a shape at `position` [x, y] in 1/100 mm relative to the shape center (the stored UNO coordinates; a point on the right edge middle of a 4000x3000 shape is near [2000, 0]). Optional `index` inserts at that position in the glue point list (default: append). Connectors attach to glue points by position in this list (and by persistent identifier, which this tool does not expose).
+
+        Args:
+            shape (required): Index or Name of the shape.
+            position (required): [x, y] in 1/100 mm relative to the shape center.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+            index (optional): Insertion position in the glue point list; omitted appends at the end.
+            alignment (optional): Position alignment (default top_left). One of: top_left, top_right, center, bottom_left, bottom_right.
+            escape (optional): Escape direction for routing connectors away from the point (default smart). One of: smart, horizontal, vertical, left, right.
+            is_relative (optional): Treat position as relative (percent of shape size) instead of absolute 1/100 mm.
+        """
+        return _result(call_host_tool("shape_gluepoint_add", shape=shape, page=page, position=position, index=index, alignment=alignment, escape=escape, is_relative=is_relative))
+
+    def gluepoint_remove(self, shape: int | str, glue_index: int, *, page: int | None = None) -> _Item:
+        """Remove the glue point at `glue_index` (0-based) from a shape. LibreOffice may refuse removing built-in points.
+
+        Args:
+            shape (required): Index or Name of the shape.
+            glue_index (required): 0-based index of the glue point to remove.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+        """
+        return _result(call_host_tool("shape_gluepoint_remove", shape=shape, page=page, glue_index=glue_index))
+
+    def gluepoint_update(self, shape: int | str, glue_index: int, *, page: int | None = None, position: list[int] | None = None, alignment: str | None = None, escape: str | None = None, is_relative: bool | None = None) -> _Item:
+        """Change the glue point at `glue_index`: position [x, y] (1/100 mm relative to the shape center), alignment, escape, and/or is_relative. Unspecified fields keep their current values. Implemented as remove + insert at the same index because the container rejects replaceByIndex; LibreOffice may refuse this for built-in points.
+
+        Args:
+            shape (required): Index or Name of the shape.
+            glue_index (required): 0-based index of the glue point in the shape's list.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+            position (optional): New [x, y] in 1/100 mm relative to the shape center.
+            alignment (optional): One of: top_left, top_right, center, bottom_left, bottom_right.
+            escape (optional): One of: smart, horizontal, vertical, left, right.
+            is_relative (optional):
+        """
+        return _result(call_host_tool("shape_gluepoint_update", shape=shape, page=page, glue_index=glue_index, position=position, alignment=alignment, escape=escape, is_relative=is_relative))
+
+    def gluepoints_list(self, shape: int | str, *, page: int | None = None) -> _Item:
+        """List a shape's glue points: stored position (1/100 mm relative to the shape center, as [x, y]), alignment, escape direction, relative flag, and whether the point is user-defined.
+
+        Args:
+            shape (required): Index or Name of the shape.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+        """
+        return _result(call_host_tool("shape_gluepoints_list", shape=shape, page=page))
 
     def group(self, *, indices: list[int | str] | None = None, match: str | None = None, name: str | None = None, page: int | None = None) -> _Item:
         """Group related shapes into one composite object so the user can select and move them together. Group shapes that form one object (a flag, logo, diagram, icon), and leave unrelated shapes separate. Pass every related shape index. The result is one group shape you can move with shape_upsert (action edit). Digit-only strings are page indices, not Names (shape_delete alone accepts name= for them).

@@ -68,11 +68,7 @@ class FakeDoc:
 def _run(page: FakePage, doc: FakeDoc, **kwargs: Any) -> dict[str, Any]:
     bridge = SimpleNamespace(resolve_page=lambda _page, active_page_index=None: (page, 0))
     ctx = SimpleNamespace(doc=doc, active_page_index=0)
-    with (
-        patch("plugin.draw.shapes3d.DrawBridge", return_value=bridge),
-        patch("plugin.draw.shapes3d.WriterCompoundUndo", lambda _doc, _title: nullcontext()),
-        patch("plugin.draw.shapes3d.page_shape_names", return_value=[s.props.get("Name", "") for s in page.shapes if isinstance(s, FakeShape)]),
-    ):
+    with patch("plugin.draw.shapes3d.DrawBridge", return_value=bridge), patch("plugin.draw.shapes3d.WriterCompoundUndo", lambda _doc, _title: nullcontext()), patch("plugin.draw.shapes3d.page_shape_names", return_value=[s.props.get("Name", "") for s in page.shapes if isinstance(s, FakeShape)]):
         return Shape3DCreate().execute(ctx, **kwargs)
 
 
