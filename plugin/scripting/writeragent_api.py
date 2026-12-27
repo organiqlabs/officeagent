@@ -260,6 +260,7 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                 'slide_add',
                 'slide_delete',
                 'slide_duplicate',
+                'slide_get_background',
                 'slide_get_page_setup',
                 'slide_list',
                 'slide_move',
@@ -267,6 +268,7 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                 'slide_rename',
                 'slide_search',
                 'slide_set_active',
+                'slide_set_background',
                 'slide_set_page_setup',
                 'slideshow_configure',
                 'slideshow_start',
@@ -625,6 +627,7 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'slide_animation_get': ('slide', 'animation_get'),
     'slide_delete': ('slide', 'delete'),
     'slide_duplicate': ('slide', 'duplicate'),
+    'slide_get_background': ('slide', 'get_background'),
     'slide_get_header_footer': ('slide', 'get_header_footer'),
     'slide_get_layout': ('slide', 'get_layout'),
     'slide_get_master': ('slide', 'get_master'),
@@ -638,6 +641,7 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'slide_rename': ('slide', 'rename'),
     'slide_search': ('slide', 'search'),
     'slide_set_active': ('slide', 'set_active'),
+    'slide_set_background': ('slide', 'set_background'),
     'slide_set_header_footer': ('slide', 'set_header_footer'),
     'slide_set_layout': ('slide', 'set_layout'),
     'slide_set_master': ('slide', 'set_master'),
@@ -3011,6 +3015,14 @@ class _SlideProxy:
         """
         return _result(call_host_tool("slide_duplicate", page=page, activate=activate))
 
+    def get_background(self, *, page: int | None = None) -> _Item:
+        """Get a slide's background: style (none/solid/gradient/hatch/bitmap) plus its color, gradient stops, hatch, or bitmap name. Defaults to the active slide.
+
+        Args:
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+        """
+        return _result(call_host_tool("slide_get_background", page=page))
+
     def get_header_footer(self, page: int, *, is_master_page: bool = False) -> _Item:
         """Retrieves header, footer, date/time, and slide number configuration for a specific slide or master page in a presentation.
 
@@ -3112,6 +3124,28 @@ class _SlideProxy:
             page (required): 0-based page/slide index (the user's page 2 is page=1).
         """
         return _result(call_host_tool("slide_set_active", page=page))
+
+    def set_background(self, style: str, *, page: int | None = None, color: str | int | None = None, gradient_start_color: str | int | None = None, gradient_end_color: str | int | None = None, gradient_angle: int | None = None, gradient_border_pct: int | None = None, gradient_steps: int | None = None, hatch_color: str | int | None = None, hatch_distance: int | None = None, hatch_angle: int | None = None, hatch_style: str | None = None, bitmap_path: str | None = None, bitmap_url: str | None = None, apply_to_all: bool = False) -> _Item:
+        """Set a slide's background. style=solid needs `color`; style=gradient needs gradient_start_color and gradient_end_color (optional gradient_angle in degrees, gradient_border_pct, gradient_steps); style=hatch takes hatch_color, hatch_distance (1/100 mm), hatch_angle (degrees), hatch_style (single/double/triple); style=bitmap needs bitmap_path (local image file) or bitmap_url; style=none clears the custom background. Backgrounds are per-slide in Draw and Impress; apply_to_all=true sets every slide.
+
+        Args:
+            style (required): Background fill style. One of: none, solid, gradient, hatch, bitmap.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+            color (optional): Solid fill color (hex, name, or RGB integer).
+            gradient_start_color (optional): Gradient start color.
+            gradient_end_color (optional): Gradient end color.
+            gradient_angle (optional): Gradient angle in degrees (default 0).
+            gradient_border_pct (optional): Gradient border, percent (default 0).
+            gradient_steps (optional): Gradient step count (default: LibreOffice default).
+            hatch_color (optional): Hatch line color.
+            hatch_distance (optional): Hatch line distance in 1/100 mm (default 100).
+            hatch_angle (optional): Hatch angle in degrees (default 0).
+            hatch_style (optional): Hatch line style (default single). One of: single, double, triple.
+            bitmap_path (optional): Local image file path for a bitmap background.
+            bitmap_url (optional): file:// URL for a bitmap background (alternative to bitmap_path).
+            apply_to_all (optional): Apply the same background to every slide.
+        """
+        return _result(call_host_tool("slide_set_background", page=page, style=style, color=color, gradient_start_color=gradient_start_color, gradient_end_color=gradient_end_color, gradient_angle=gradient_angle, gradient_border_pct=gradient_border_pct, gradient_steps=gradient_steps, hatch_color=hatch_color, hatch_distance=hatch_distance, hatch_angle=hatch_angle, hatch_style=hatch_style, bitmap_path=bitmap_path, bitmap_url=bitmap_url, apply_to_all=apply_to_all))
 
     def set_header_footer(self, page: int, *, is_master_page: bool = False, header: str | None = None, footer: str | None = None, date_time: str | None = None, header_visible: bool | None = None, footer_visible: bool | None = None, page_number_visible: bool | None = None, date_time_visible: bool | None = None, date_time_fixed: bool | None = None) -> _Item:
         """Updates header, footer, date/time, and slide number configuration for a specific slide or master page in a presentation.

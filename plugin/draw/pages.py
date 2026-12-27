@@ -18,6 +18,9 @@
 
 import logging
 from typing import Any, Literal
+from urllib.request import pathname2url
+
+import uno
 
 from plugin.framework.doc_type import IMPRESS_DOCUMENT_SERVICE, is_impress
 from plugin.doc.compound_undo import WriterCompoundUndo
@@ -28,6 +31,9 @@ from plugin.draw.masters import iter_masters
 from plugin.draw.placeholders import slide_title
 from plugin.draw.tables import table_cells_for_shape, table_matrix_to_tsv
 from plugin.draw.tree import is_group, iter_shape_addresses
+from plugin.doc.visual_helpers import color_param
+from plugin.draw.shape_clone import fill_style_kind
+from plugin.framework.color import parse_color_to_uno_int
 from plugin.framework.errors import is_disposal, reraise_if_disposed, uno_read
 from plugin.framework.tool import ToolBase, ToolContext
 from plugin.framework.tool_schema import page_index_param
@@ -744,3 +750,192 @@ class SlideshowStop(ToolBase):
             reraise_if_disposed(exc)
             return self._tool_error("Could not stop the slide show: %s" % exc)
         return {"status": "ok", "was_running": was_running, "running": bool(uno_read(lambda: pres.isRunning(), False))}
+
+
+# --- Page background (com.sun.star.drawing.Background) ------------------------
+# A page's Background is a FillProperties object created via
+# doc.createInstance("com.sun.star.drawing.Background") and assigned with
+# setPropertyValue("Background", bg). Backgrounds are per-page in both Draw
+# and Impress (unlike page setup, which is master-wide in Impress); clearing
+# assigns a FillStyle NONE background (assigning None is rejected).
+# Gradient/hatch *names* only stick when the name exists in the document
+# tables, which are not reachable from here, so gradients are authored as
+# FillGradient structs (colors live in ColorStops) and hatches as FillHatch
+# structs.
+
+_BG_STYLES = ("none", "solid", "gradient", "hatch", "bitmap")
+
+
+def _describe_background(page: Any) -> dict[str, Any]:
+    bg = uno_read(lambda: page.getPropertyValue("Background"), None)
+    if bg is None:
+        return {"style": "none", "has_background": False}
+    style = fill_style_kind(uno_read(lambda: bg.getPropertyValue("FillStyle"), None))
+    described: dict[str, Any] = {"style": style, "has_background": style != "none"}
+    if style == "solid":
+        described["color"] = uno_read(lambda: int(bg.getPropertyValue("FillColor")), 0)
+    elif style == "gradient":
+        grad = uno_read(lambda: bg.getPropertyValue("FillGradient"), None)
+        if grad is not None:
+            described["gradient"] = {
+                "angle_deg": uno_read(lambda: int(grad.Angle) / 100, 0),
+                "border_pct": uno_read(lambda: int(grad.Border), 0),
+                "steps": uno_read(lambda: int(grad.StepCount), 0),
+                "stops": [
+                    {
+                        "offset": uno_read(lambda s=stop: float(s.StopOffset), 0.0),
+                        "color": uno_read(lambda s=stop: (int(s.StopColor.Red * 255) << 16) | (int(s.StopColor.Green * 255) << 8) | int(s.StopColor.Blue * 255), 0),
+                    }
+                    for stop in uno_read(lambda: list(grad.ColorStops), [])
+                ],
+            }
+    elif style == "hatch":
+        hatch = uno_read(lambda: bg.getPropertyValue("FillHatch"), None)
+        if hatch is not None:
+            described["hatch"] = {
+                "style": str(getattr(hatch.Style, "value", hatch.Style)),
+                "color": uno_read(lambda: int(hatch.Color), 0),
+                "distance": uno_read(lambda: int(hatch.Distance), 0),
+                "angle_deg": uno_read(lambda: int(hatch.Angle) / 100, 0),
+            }
+    elif style == "bitmap":
+        described["bitmap_name"] = uno_read(lambda: str(bg.getPropertyValue("FillBitmapName") or ""), "")
+        described["has_bitmap"] = uno_read(lambda: bg.getPropertyValue("FillBitmapURL") is not None, False)
+    return described
+
+
+def _rgb_stop(offset: float, color_int: int) -> Any:
+    rgb = uno.createUnoStruct("com.sun.star.rendering.RGBColor")
+    setattr(rgb, "Red", ((color_int >> 16) & 0xFF) / 255.0)
+    setattr(rgb, "Green", ((color_int >> 8) & 0xFF) / 255.0)
+    setattr(rgb, "Blue", (color_int & 0xFF) / 255.0)
+    stop = uno.createUnoStruct("com.sun.star.awt.ColorStop")
+    setattr(stop, "StopOffset", offset)
+    setattr(stop, "StopColor", rgb)
+    return stop
+
+
+class GetSlideBackground(ToolBase):
+    """Get a slide's background fill."""
+
+    name: str | None = "slide_get_background"
+    description: str = "Get a slide's background: style (none/solid/gradient/hatch/bitmap) plus its color, gradient stops, hatch, or bitmap name. Defaults to the active slide."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"page": DRAW_PAGE_PROPERTY}, "required": []}
+    uno_services: list[str] | None = DRAW_AND_IMPRESS
+    tier: str = "core"
+    is_mutation: bool | None = False
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        bridge = DrawBridge(ctx.doc)
+        page, actual_idx = bridge.resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
+        return {"status": "ok", "page": actual_idx, "background": _describe_background(page)}
+
+
+class SetSlideBackground(_SlideMutationTool):
+    """Set a slide's background fill (solid, gradient, hatch, bitmap, or none)."""
+
+    name: str | None = "slide_set_background"
+    description: str = (
+        "Set a slide's background. style=solid needs `color`; style=gradient needs gradient_start_color and "
+        "gradient_end_color (optional gradient_angle in degrees, gradient_border_pct, gradient_steps); "
+        "style=hatch takes hatch_color, hatch_distance (1/100 mm), hatch_angle (degrees), hatch_style "
+        "(single/double/triple); style=bitmap needs bitmap_path (local image file) or bitmap_url; style=none "
+        "clears the custom background. Backgrounds are per-slide in Draw and Impress; apply_to_all=true sets every slide."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "page": DRAW_PAGE_PROPERTY,
+            "style": {"type": "string", "enum": list(_BG_STYLES), "description": "Background fill style."},
+            "color": color_param("Solid fill color (hex, name, or RGB integer)."),
+            "gradient_start_color": color_param("Gradient start color."),
+            "gradient_end_color": color_param("Gradient end color."),
+            "gradient_angle": {"type": "integer", "description": "Gradient angle in degrees (default 0)."},
+            "gradient_border_pct": {"type": "integer", "description": "Gradient border, percent (default 0)."},
+            "gradient_steps": {"type": "integer", "description": "Gradient step count (default: LibreOffice default)."},
+            "hatch_color": color_param("Hatch line color."),
+            "hatch_distance": {"type": "integer", "description": "Hatch line distance in 1/100 mm (default 100)."},
+            "hatch_angle": {"type": "integer", "description": "Hatch angle in degrees (default 0)."},
+            "hatch_style": {"type": "string", "enum": ["single", "double", "triple"], "description": "Hatch line style (default single)."},
+            "bitmap_path": {"type": "string", "description": "Local image file path for a bitmap background."},
+            "bitmap_url": {"type": "string", "description": "file:// URL for a bitmap background (alternative to bitmap_path)."},
+            "apply_to_all": {"type": "boolean", "default": False, "description": "Apply the same background to every slide."},
+        },
+        "required": ["style"],
+    }
+    tier: str = "core"
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        style = str(kwargs.get("style") or "").strip().lower()
+        if style not in _BG_STYLES:
+            return self._tool_error("style must be one of: %s." % ", ".join(_BG_STYLES), code="INVALID_PARAM")
+
+        def _color(param: str) -> int | None:
+            if kwargs.get(param) is None:
+                return None
+            parsed = parse_color_to_uno_int(kwargs[param])
+            if parsed is None:
+                raise ValueError(param)
+            return parsed
+
+        try:
+            solid_color = _color("color")
+            grad_start = _color("gradient_start_color")
+            grad_end = _color("gradient_end_color")
+            hatch_color = _color("hatch_color")
+        except ValueError as exc:
+            bad_param = str(exc)
+            return self._tool_error("%s is not a recognizable color (hex like #FF0000, a color name, or an RGB integer)." % bad_param, code="INVALID_PARAM")
+        if style == "solid" and solid_color is None:
+            return self._tool_error("style=solid requires color.", code="INVALID_PARAM")
+        if style == "gradient" and (grad_start is None or grad_end is None):
+            return self._tool_error("style=gradient requires gradient_start_color and gradient_end_color.", code="INVALID_PARAM")
+        if style == "hatch" and hatch_color is None:
+            return self._tool_error("style=hatch requires hatch_color.", code="INVALID_PARAM")
+        bitmap_url = str(kwargs.get("bitmap_url") or "")
+        if kwargs.get("bitmap_path"):
+            bitmap_url = "file://" + pathname2url(str(kwargs["bitmap_path"]))
+        if style == "bitmap" and not bitmap_url:
+            return self._tool_error("style=bitmap requires bitmap_path or bitmap_url.", code="INVALID_PARAM")
+        if kwargs.get("hatch_style") is not None and str(kwargs["hatch_style"]).strip().lower() not in ("single", "double", "triple"):
+            return self._tool_error("hatch_style must be one of: single, double, triple.", code="INVALID_PARAM")
+
+        bridge = DrawBridge(ctx.doc)
+        page, actual_idx = bridge.resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
+        pages = bridge.get_pages()
+        targets = [pages.getByIndex(i) for i in range(pages.getCount())] if kwargs.get("apply_to_all") else [page]
+        try:
+            with WriterCompoundUndo(ctx.doc, "OfficeAgent: Set page background"):
+                for target in targets:
+                    bg = ctx.doc.createInstance("com.sun.star.drawing.Background")
+                    if bg is None:
+                        return self._tool_error("Could not create a Background object.", code="BACKGROUND_CREATE_FAILED")
+                    bg.setPropertyValue("FillStyle", uno.Enum("com.sun.star.drawing.FillStyle", style.upper()))
+                    if style == "solid":
+                        bg.setPropertyValue("FillColor", solid_color)
+                    elif style == "gradient":
+                        assert grad_start is not None and grad_end is not None
+                        grad = bg.getPropertyValue("FillGradient")
+                        setattr(grad, "ColorStops", (_rgb_stop(0.0, grad_start), _rgb_stop(1.0, grad_end)))
+                        if kwargs.get("gradient_angle") is not None:
+                            grad.Angle = int(kwargs["gradient_angle"]) * 100
+                        if kwargs.get("gradient_border_pct") is not None:
+                            grad.Border = int(kwargs["gradient_border_pct"])
+                        if kwargs.get("gradient_steps") is not None:
+                            grad.StepCount = int(kwargs["gradient_steps"])
+                        bg.setPropertyValue("FillGradient", grad)
+                    elif style == "hatch":
+                        hatch = bg.getPropertyValue("FillHatch")
+                        hatch.Color = hatch_color
+                        hatch.Distance = int(kwargs.get("hatch_distance", 100))
+                        hatch.Angle = int(kwargs.get("hatch_angle", 0)) * 100
+                        hatch_style = str(kwargs.get("hatch_style") or "single").strip().upper()
+                        hatch.Style = uno.Enum("com.sun.star.drawing.HatchStyle", hatch_style)
+                        bg.setPropertyValue("FillHatch", hatch)
+                    elif style == "bitmap":
+                        bg.setPropertyValue("FillBitmapURL", bitmap_url)
+                    target.setPropertyValue("Background", bg)
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error("Could not set the page background: %s" % exc, code="BACKGROUND_SET_FAILED")
+        return {"status": "ok", "message": "Background updated", "page": actual_idx, "pages_changed": len(targets), "background": _describe_background(page)}

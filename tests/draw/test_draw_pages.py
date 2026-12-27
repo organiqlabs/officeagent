@@ -956,3 +956,94 @@ def test_slideshow_start_refuses_without_window_and_when_running():
     stopped = SlideshowStop().execute(ctx)
     assert stopped["was_running"] is True and stopped["running"] is False
     assert SlideshowStop().execute(ctx)["was_running"] is False
+
+
+class _FakeBackground:
+    def __init__(self) -> None:
+        self.props: dict[str, Any] = {}
+        self.gradient = SimpleNamespace(ColorStops=(), Angle=0, Border=0, StepCount=0)
+        self.hatch = SimpleNamespace(Color=0, Distance=0, Angle=0, Style="SINGLE")
+
+    def setPropertyValue(self, prop: str, value: Any) -> None:
+        self.props[prop] = value
+
+    def getPropertyValue(self, prop: str) -> Any:
+        if prop == "FillGradient":
+            return self.gradient
+        if prop == "FillHatch":
+            return self.hatch
+        return self.props.get(prop)
+
+
+class _FakeBgPage:
+    def __init__(self) -> None:
+        self.background: Any = None
+
+    def getPropertyValue(self, prop: str) -> Any:
+        return self.background if prop == "Background" else None
+
+    def setPropertyValue(self, prop: str, value: Any) -> None:
+        assert prop == "Background"
+        self.background = value
+
+
+def _bg_run(page: _FakeBgPage, created: list[_FakeBackground], **kwargs: Any) -> dict[str, Any]:
+    from plugin.draw.pages import SetSlideBackground
+
+    doc = MagicMock()
+    doc.createInstance.side_effect = lambda _svc: created.append(_FakeBackground()) or created[-1]
+    ctx = MagicMock()
+    ctx.doc = doc
+    ctx.active_page_index = 0
+    bridge = MagicMock()
+    bridge.resolve_page.return_value = (page, 0)
+    bridge.get_pages.return_value.getCount.return_value = 1
+    bridge.get_pages.return_value.getByIndex.return_value = page
+    with (
+        patch("plugin.draw.pages.DrawBridge", return_value=bridge),
+        patch("plugin.draw.pages.WriterCompoundUndo", lambda _doc, _title: __import__("contextlib").nullcontext()),
+        patch("plugin.draw.pages.uno.createUnoStruct", side_effect=lambda _name: SimpleNamespace(StopOffset=0.0, StopColor=SimpleNamespace(Red=0.0, Green=0.0, Blue=0.0), Red=0.0, Green=0.0, Blue=0.0)),
+    ):
+        return SetSlideBackground().execute(ctx, page=0, **kwargs)
+
+
+def test_slide_background_solid_and_gradient():
+    page = _FakeBgPage()
+    created: list[_FakeBackground] = []
+    out = _bg_run(page, created, style="solid", color="#336699")
+    assert out["status"] == "ok", out
+    bg = created[0]
+    assert page.background is bg
+    assert bg.props["FillColor"] == 0x336699
+
+    created.clear()
+    out = _bg_run(page, created, style="gradient", gradient_start_color="#FF0000", gradient_end_color="#0000FF", gradient_angle=45)
+    assert out["status"] == "ok", out
+    grad = created[0].gradient
+    assert grad.Angle == 4500
+    assert len(grad.ColorStops) == 2
+    assert grad.ColorStops[0].StopColor.Red == 1.0
+    assert grad.ColorStops[1].StopColor.Blue == 1.0
+
+
+def test_slide_background_validation():
+    page = _FakeBgPage()
+    created: list[_FakeBackground] = []
+    assert _bg_run(page, created, style="solid")["code"] == "INVALID_PARAM"
+    assert _bg_run(page, created, style="gradient", gradient_start_color="#FF0000")["code"] == "INVALID_PARAM"
+    assert _bg_run(page, created, style="bitmap")["code"] == "INVALID_PARAM"
+    assert _bg_run(page, created, style="hatch", hatch_color="#00FF00", hatch_style="quad")["code"] == "INVALID_PARAM"
+    assert _bg_run(page, created, style="sparkly")["code"] == "INVALID_PARAM"
+    assert created == []
+
+
+def test_slide_background_hatch_and_none():
+    page = _FakeBgPage()
+    created: list[_FakeBackground] = []
+    out = _bg_run(page, created, style="hatch", hatch_color="#00FF00", hatch_distance=200, hatch_angle=90)
+    assert out["status"] == "ok", out
+    hatch = created[0].hatch
+    assert hatch.Color == 0x00FF00 and hatch.Distance == 200 and hatch.Angle == 9000
+    out = _bg_run(page, created, style="none")
+    assert out["status"] == "ok", out
+    assert page.background is created[-1]
