@@ -1175,3 +1175,47 @@ def test_refresh_toc_entry_capture_failure_and_disposal():
     with patch("plugin.writer.specialized.indexes._locate_toc_entry", return_value=(idx, MagicMock(), found, None)), patch("plugin.writer.specialized.indexes.replace_refusal", return_value=(None, False)):
         with pytest.raises(DocumentDisposedError):
             tool.execute(ctx, old_content="Old", content="New")
+
+
+def _toc_settings_doc():
+    doc = MagicMock()
+    styles = doc.getStyleFamilies.return_value.getByName.return_value
+    styles.hasByName.side_effect = lambda n: n in {"Heading 1", "Contents 1", "Contents 2", "Contents Heading"}
+    return doc
+
+
+def test_toc_settings_validation():
+    from plugin.writer.specialized.indexes import _toc_settings_error
+
+    doc = _toc_settings_doc()
+    assert _toc_settings_error(doc, {}, kind="toc") is None
+    assert _toc_settings_error(doc, {"level": 3, "level_styles": ["Contents 1"], "back_color": "#FF0000"}, kind="toc") is None
+    assert _toc_settings_error(doc, {"level": 0}, kind="toc")["code"] == "INVALID_PARAM"
+    assert _toc_settings_error(doc, {"level": 11}, kind="toc")["code"] == "INVALID_PARAM"
+    assert _toc_settings_error(doc, {"level": True}, kind="toc")["code"] == "INVALID_PARAM"
+    assert _toc_settings_error(doc, {"level_styles": ["No Such Style"]}, kind="toc")["code"] == "INVALID_PARAM"
+    assert _toc_settings_error(doc, {"level_styles": []}, kind="toc")["code"] == "INVALID_PARAM"
+    assert _toc_settings_error(doc, {"heading_paragraph_style": "Nope"}, kind="toc")["code"] == "INVALID_PARAM"
+    assert _toc_settings_error(doc, {"back_color": "not-a-color"}, kind="toc")["code"] == "INVALID_PARAM"
+    assert _toc_settings_error(doc, {"create_from_marks": "yes"}, kind="toc")["code"] == "INVALID_PARAM"
+    # TOC-only settings on other kinds are refused, title/background stay allowed.
+    assert _toc_settings_error(doc, {"level": 2}, kind="alphabetical")["code"] == "INVALID_PARAM"
+    assert _toc_settings_error(doc, {"title": "X", "back_color": "#00FF00"}, kind="alphabetical") is None
+
+
+def test_apply_toc_scalars_and_background():
+    from plugin.writer.specialized.indexes import _apply_toc_background, _apply_toc_scalars
+
+    index = MagicMock()
+    updated = _apply_toc_scalars(index, {"title": "Contents", "level": 3, "create_from_marks": True, "level_styles": ["Contents 1", "Contents 2"], "heading_paragraph_style": "Contents Heading", "is_protected": False}, toc=True)
+    assert "level" in updated and "level_styles" in updated
+    index.setPropertyValue.assert_any_call("Level", 3)
+    index.setPropertyValue.assert_any_call("ParaStyleLevel1", "Contents 1")
+    index.setPropertyValue.assert_any_call("ParaStyleLevel2", "Contents 2")
+    index.setPropertyValue.assert_any_call("ParaStyleHeading", "Contents Heading")
+
+    index.reset_mock()
+    bg = _apply_toc_background(index, {"back_color": "#FF0000", "back_transparent": False})
+    assert bg == ["back_color", "back_transparent"]
+    index.setPropertyValue.assert_any_call("BackColor", 0xFF0000)
+    index.setPropertyValue.assert_any_call("BackTransparent", False)

@@ -34,7 +34,7 @@ from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK  # type: ignore
 
 from plugin.doc.compound_undo import WriterCompoundUndo, next_agent_edit_undo_title
 from plugin.doc.text_helpers import TrackedDeletions, iter_elements, iter_portions
-from plugin.framework.errors import ToolExecutionError, make_tool_error, reraise_if_disposed, uno_read
+from plugin.framework.errors import ToolExecutionError, is_disposal, make_tool_error, reraise_if_disposed, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import create_property_value, uno_any
 
@@ -46,6 +46,7 @@ from plugin.writer.hyperlink_fixup import LINK_STYLE_PROPS, capture_outline_hype
 from plugin.writer.record_changes import INSERT_DELETE_REDLINES, is_recording_changes, range_has_redline, tracked_change_before_point
 from plugin.writer.review_scan import document_has_tracked_insert_or_delete
 from plugin.writer.specialized_base import ToolWriterIndexBase, enum_param, index_error, target_params
+from plugin.writer.style_values import style_color_to_uno
 from ..match_location import LocationLabeler
 from ..replace_refusals import CROSSES_DELETION_MESSAGE, replace_refusal
 from ..search_find import find_literal_ranges
@@ -235,6 +236,121 @@ def index_kind_from_uno(idx: Any) -> str:
 
 def _index_name(idx: Any, i: int) -> str:
     return uno_read(idx.getName, f"index_{i}")
+
+
+# --- TOC (ContentIndex) settings shared by index_create and index_update ---
+
+_TOC_SOURCE_PARAMS = ("create_from_outline", "create_from_marks", "create_from_level_paragraph_styles", "create_from_chapter")
+_TOC_ONLY_PARAMS = ("level", *_TOC_SOURCE_PARAMS, "level_styles", "heading_paragraph_style", "is_protected")
+
+
+def _toc_settings_error(doc: Any, kwargs: dict[str, Any], *, kind: str) -> dict[str, Any] | None:
+    """Validation error for TOC settings in index_create/index_update kwargs, else None."""
+    if kind != "toc":
+        for param in _TOC_ONLY_PARAMS:
+            if kwargs.get(param) is not None:
+                return make_tool_error("%s only applies to a table of contents (kind='toc')." % param, code="INVALID_PARAM", parameter=param)
+    if kwargs.get("title") is not None and not isinstance(kwargs["title"], str):
+        return make_tool_error("title must be a string.", code="INVALID_PARAM", parameter="title")
+    level = kwargs.get("level")
+    if level is not None and (isinstance(level, bool) or not isinstance(level, int) or not 1 <= level <= 10):
+        return make_tool_error("level must be an integer from 1 to 10.", code="INVALID_PARAM", parameter="level")
+    for param in (*_TOC_SOURCE_PARAMS, "is_protected", "back_transparent"):
+        if kwargs.get(param) is not None and not isinstance(kwargs[param], bool):
+            return make_tool_error("%s must be true or false." % param, code="INVALID_PARAM", parameter=param)
+    level_styles = kwargs.get("level_styles")
+    if level_styles is not None:
+        if not isinstance(level_styles, list) or not 1 <= len(level_styles) <= 10 or any(not isinstance(s, str) or not s.strip() for s in level_styles):
+            return make_tool_error("level_styles must be a list of 1 to 10 paragraph style names (level 1 first).", code="INVALID_PARAM", parameter="level_styles")
+        for style_name in level_styles:
+            if not _paragraph_style_exists(doc, style_name):
+                return make_tool_error("level_styles entry %r is not an existing paragraph style; LibreOffice would store it silently and build no entries from it." % style_name, code="INVALID_PARAM", parameter="level_styles")
+    heading_style = kwargs.get("heading_paragraph_style")
+    if heading_style is not None:
+        if not isinstance(heading_style, str) or not heading_style.strip():
+            return make_tool_error("heading_paragraph_style must be a paragraph style name.", code="INVALID_PARAM", parameter="heading_paragraph_style")
+        if not _paragraph_style_exists(doc, heading_style):
+            return make_tool_error("heading_paragraph_style %r is not an existing paragraph style." % heading_style, code="INVALID_PARAM", parameter="heading_paragraph_style")
+    if kwargs.get("back_color") is not None and style_color_to_uno(kwargs["back_color"]) is None:
+        return make_tool_error("back_color is not a color: %r. Use '#RRGGBB', a color name, -1, or 'transparent'." % (kwargs["back_color"],), code="INVALID_PARAM", parameter="back_color")
+    return None
+
+
+def _apply_toc_scalars(index: Any, kwargs: dict[str, Any], *, toc: bool) -> list[str]:
+    """Apply title + (TOC only) level/source/level-style settings. Background is separate: it must be applied after insert."""
+    updated: list[str] = []
+    if kwargs.get("title") is not None:
+        index.setPropertyValue("Title", kwargs["title"])
+        updated.append("title")
+    if not toc:
+        return updated
+    if kwargs.get("level") is not None:
+        index.setPropertyValue("Level", int(kwargs["level"]))
+        updated.append("level")
+    for param, prop in (("create_from_outline", "CreateFromOutline"), ("create_from_marks", "CreateFromMarks"), ("create_from_level_paragraph_styles", "CreateFromLevelParagraphStyles"), ("create_from_chapter", "CreateFromChapter")):
+        if kwargs.get(param) is not None:
+            index.setPropertyValue(prop, bool(kwargs[param]))
+            updated.append(param)
+    level_styles = kwargs.get("level_styles") or []
+    for i, style_name in enumerate(level_styles):
+        index.setPropertyValue("ParaStyleLevel%d" % (i + 1), style_name)
+    if level_styles:
+        updated.append("level_styles")
+    if kwargs.get("heading_paragraph_style") is not None:
+        index.setPropertyValue("ParaStyleHeading", kwargs["heading_paragraph_style"])
+        updated.append("heading_paragraph_style")
+    if kwargs.get("is_protected") is not None:
+        index.setPropertyValue("IsProtected", bool(kwargs["is_protected"]))
+        updated.append("is_protected")
+    return updated
+
+
+def _apply_toc_background(index: Any, kwargs: dict[str, Any]) -> list[str]:
+    """Apply BackColor/BackTransparent. Only on an inserted index: on a detached ContentIndex LibreOffice faults setting BackColor."""
+    updated: list[str] = []
+    if kwargs.get("back_color") is not None:
+        index.setPropertyValue("BackColor", style_color_to_uno(kwargs["back_color"]))
+        updated.append("back_color")
+    if kwargs.get("back_transparent") is not None:
+        index.setPropertyValue("BackTransparent", bool(kwargs["back_transparent"]))
+        updated.append("back_transparent")
+    return updated
+
+
+def _read_toc_metadata(doc: Any, idx: Any, position: int | None) -> dict[str, Any]:
+    """Readable TOC settings for index_get/index_update/index_create results."""
+    meta: dict[str, Any] = {"name": _index_name(idx, position or 0), "type": "toc", "title": uno_read(lambda: idx.getPropertyValue("Title"), "")}
+    if position is not None:
+        meta["index"] = position
+    level = uno_read(lambda: idx.getPropertyValue("Level"), None)
+    if type(level) is int:
+        meta["level"] = level
+    for param, prop in (("create_from_outline", "CreateFromOutline"), ("create_from_marks", "CreateFromMarks"), ("create_from_level_paragraph_styles", "CreateFromLevelParagraphStyles"), ("create_from_chapter", "CreateFromChapter"), ("is_protected", "IsProtected"), ("back_transparent", "BackTransparent")):
+        val = uno_read(lambda p=prop: idx.getPropertyValue(p), None)
+        if type(val) is bool:
+            meta[param] = val
+    heading = uno_read(lambda: idx.getPropertyValue("ParaStyleHeading"), None)
+    if isinstance(heading, str) and heading:
+        meta["heading_paragraph_style"] = heading
+    level_styles: list[str] = []
+    for i in range(1, 11):
+        val = uno_read(lambda p="ParaStyleLevel%d" % i: idx.getPropertyValue(p), None)
+        level_styles.append(val if isinstance(val, str) else "")
+    while level_styles and not level_styles[-1]:
+        level_styles.pop()
+    if level_styles:
+        meta["level_styles"] = level_styles
+    back_color = uno_read(lambda: idx.getPropertyValue("BackColor"), None)
+    if type(back_color) is int:
+        meta["back_color"] = back_color
+    section = uno_read(lambda: idx.getPropertyValue("ContentSection"), None)
+    section_name = uno_read(lambda: section.getName() if section is not None else None, None)
+    if isinstance(section_name, str) and section_name:
+        meta["content_section"] = section_name
+    entries = uno_read(lambda: toc_entry_rows(doc, idx.getAnchor()), None)
+    if isinstance(entries, list):
+        meta["entry_count"] = len(entries)
+    return meta
 
 
 def is_bibliography_text_field(field: Any) -> bool:
@@ -1117,6 +1233,8 @@ class IndexesCreate(ToolWriterIndexBase):
         "Create a document index (toc, alphabetical, user, illustration, table, object, bibliography). "
         "kind=bibliography inserts the reference table (com.sun.star.text.Bibliography); "
         "cites must already exist or be added with index_add_mark kind=bibliography, then index_update_all. "
+        "For kind='toc', level/create_from_*/level_styles/heading_paragraph_style/is_protected shape the table; "
+        "back_color/back_transparent set its background (background graphics are not settable on indexes in this build). "
         "Use target='beginning', 'end', or 'selection'. "
         "Use target='search' with old_content to find and replace text."
     )
@@ -1125,7 +1243,16 @@ class IndexesCreate(ToolWriterIndexBase):
         "properties": {
             "kind": enum_param(["toc", "alphabetical", "user", "illustration", "table", "object", "bibliography"], "The type of index to create."),
             "title": {"type": "string", "description": "The title for the index (e.g., 'Table of Contents')."},
-            "create_from_outline": {"type": "boolean", "default": True, "description": "Whether to create the index from the document outline (mainly for toc)."},
+            "level": {"type": "integer", "description": "TOC outline levels to include (1-10; toc only)."},
+            "create_from_outline": {"type": "boolean", "default": True, "description": "Build the TOC from the outline (heading paragraph styles); toc only."},
+            "create_from_marks": {"type": "boolean", "description": "Also include TOC marks (index_add_mark kind='toc'); toc only."},
+            "create_from_level_paragraph_styles": {"type": "boolean", "description": "Also build entries from level_styles paragraph styles; toc only."},
+            "create_from_chapter": {"type": "boolean", "description": "Number entries by chapter (uses chapter numbering); toc only."},
+            "level_styles": {"type": "array", "items": {"type": "string"}, "description": "Paragraph style names for outline levels 1..N (each must already exist); toc only."},
+            "heading_paragraph_style": {"type": "string", "description": "Paragraph style for the TOC heading (must already exist); toc only."},
+            "is_protected": {"type": "boolean", "description": "Protect the index against manual changes; toc only."},
+            "back_color": {"type": "string", "description": "Index background color (hex, name, -1 or 'transparent' for none)."},
+            "back_transparent": {"type": "boolean", "description": "Make the index background transparent."},
             **target_params("the index"),
         },
         "required": ["kind"],
@@ -1136,17 +1263,16 @@ class IndexesCreate(ToolWriterIndexBase):
         doc = ctx.doc
         index_kind = kwargs["kind"]
         title = kwargs.get("title")
-        create_from_outline = kwargs["create_from_outline"]
 
         # schema enum rejects an unknown kind before execute.
         service_name = _INDEX_KIND_TO_SERVICE[index_kind]
 
-        index = doc.createInstance(service_name)
-        if title is not None:
-            index.Title = title
+        settings_err = _toc_settings_error(doc, kwargs, kind=index_kind)
+        if settings_err is not None:
+            return settings_err
 
-        if index_kind == "toc":
-            index.CreateFromOutline = create_from_outline
+        index = doc.createInstance(service_name)
+        _apply_toc_scalars(index, kwargs, toc=index_kind == "toc")
 
         replaced_pending = False
         # Read before the insert, so only changes in the text the index is built from count.
@@ -1176,6 +1302,13 @@ class IndexesCreate(ToolWriterIndexBase):
                 if strike:
                     cursor.setString("")
                 cursor.getText().insertTextContent(cursor, index, False)
+            # Background only on the inserted index (a detached ContentIndex faults on BackColor).
+            try:
+                _apply_toc_background(index, kwargs)
+            except Exception as e:
+                if is_disposal(e):
+                    raise
+                return self._tool_error("Could not set the index background: %s" % e, code="SET_PROPERTY_FAILED")
             index.update()
             return None
 
@@ -1184,6 +1317,8 @@ class IndexesCreate(ToolWriterIndexBase):
             return error
 
         res: dict[str, Any] = {"status": "ok", "message": f"Created '{index_kind}' index successfully", "title": title}
+        if index_kind == "toc":
+            res["index"] = _read_toc_metadata(doc, index, None)
         if replaced_pending:
             warning = _("The index itself is not a tracked change: rejecting changes does not remove it. The text it replaced is a tracked deletion pending the user's review, so that text is still in the document until the user accepts it.")
         else:
