@@ -128,12 +128,12 @@ OfficeAgent also provides tools for the LLM to inspect and modify existing docum
 
 ### The `style_create` Tool
 
-The LLM can create new styles from scratch, allowing for document-wide consistent formatting updates. This tool supports standard Paragraph and Character styles, as well as **Conditional Paragraph Styles**. `style_create` validates rules and properties before insertion; if any property or conditional rule is invalid, it returns `failed_properties` and does not insert the style into the document. Providing `conditional_rules` for a character style is an error.
+The LLM can create new styles from scratch, allowing for document-wide consistent formatting updates. This tool supports standard Paragraph and Character styles, as well as **Conditional Paragraph Styles**. `style_create` validates rules and properties before insertion; if any property or conditional rule is invalid, it returns `failed_properties` and does not insert the style into the document. Providing `conditional_rules` for a character style is an error. With `family=PageStyles` it creates an **empty** page style (`com.sun.star.style.PageStyle`, no `property_updates` — configure it afterwards with `page_set_style_properties`; clone an existing page style's properties and header/footer content with `style_clone` instead).
 
 **Tool Parameters:**
 
 - `style_name`: The name of the new style.
-- `family`: `ParagraphStyles` or `CharacterStyles`.
+- `family`: `ParagraphStyles`, `CharacterStyles`, or `PageStyles`.
 - `parent_style`: (Optional) The style to inherit from.
 - `property_updates`: Initial font, margin, and color settings.
 - `conditional_rules`: (Optional, ParagraphStyles only) Map contexts like `Table` or `Header` to other styles.

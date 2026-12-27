@@ -27,7 +27,8 @@ from com.sun.star.text.TextContentAnchorType import AS_CHARACTER, AT_CHARACTER, 
 from tests.writer.doc_builders import accept_all_changes, list_redlines, reject_all_changes
 
 from plugin.writer.images.image_tools import _file_url_for_path, _graphic_from_provider, insert_image_into_header_footer
-from plugin.writer.page import PageGetHeaderFooterText, PageReplaceHeaderFooterText, PageSetHeaderFooterText, PageSetStyleProperties, _scan_region_content, copy_page_style, resolve_page_style
+from plugin.writer.page import PageGetHeaderFooterText, PageGetStyleProperties, PageReplaceHeaderFooterText, PageSetHeaderFooterText, PageSetStyleProperties, _scan_region_content, copy_page_style, resolve_page_style
+from plugin.writer.styles import StyleCreate
 from com.sun.star.drawing.FillStyle import NONE as FILL_NONE, SOLID
 from com.sun.star.style.BreakType import NONE, PAGE_BEFORE
 from com.sun.star.text import GraphicCrop
@@ -1664,3 +1665,70 @@ def test_set_footer_refused_field_span_keeps_region_off_and_undo_uno(ctx, doc):
     assert res.get("code") == "FIELD_NOT_RESTORED", res
     assert undo_titles(doc) == before
     assert style.getPropertyValue("FooterIsOn") is False
+
+
+@native_test
+@with_native_doc("writer")
+def test_page_style_background_graphics_uno(ctx, doc):
+    import base64
+    import tempfile
+    from pathlib import Path
+
+    tctx = writer_services_tool_context(doc, ctx)
+    style_name = _style_name(doc)
+    png_path = Path(tempfile.mkdtemp()) / "pagebg.png"
+    png_path.write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
+
+    res = PageSetStyleProperties().execute(
+        tctx, style=style_name, back_graphic_path=str(png_path), back_graphic_location="left_top", header_is_on=True, header_back_graphic_path=str(png_path)
+    )
+    assert res.get("status") == "ok", res
+    assert "back_graphic_url" in res["updated"]
+    assert "header_back_graphic_url" in res["updated"]
+
+    got = PageGetStyleProperties().execute(tctx, style=style_name)
+    props = got["properties"]
+    assert props["back_graphic"] is True
+    assert props["back_graphic_location"] == "left_top"
+    assert props["header_back_graphic"] is True
+
+    cleared = PageSetStyleProperties().execute(tctx, style=style_name, clear_back_graphic=True)
+    assert cleared["status"] == "ok", cleared
+    got = PageGetStyleProperties().execute(tctx, style=style_name)
+    assert got["properties"]["back_graphic"] is False
+
+
+@native_test
+@with_native_doc("writer")
+def test_page_style_follow_and_empty_create_uno(ctx, doc):
+    tctx = writer_services_tool_context(doc, ctx)
+    style_name = _style_name(doc)
+    families = doc.getStyleFamilies().getByName("PageStyles")
+    assert families.hasByName("Landscape")
+
+    res = PageSetStyleProperties().execute(tctx, style=style_name, follow_style="Landscape")
+    assert res.get("status") == "ok", res
+    got = PageGetStyleProperties().execute(tctx, style=style_name)
+    assert got["properties"]["follow_style"] == "Landscape"
+
+    created = StyleCreate().execute(tctx, style="WaEmptyPage", family="PageStyles")
+    assert created["status"] == "ok", created
+    assert families.hasByName("WaEmptyPage")
+    try:
+        configured = PageSetStyleProperties().execute(tctx, style="WaEmptyPage", right_margin_mm=25.0, follow_style="Landscape")
+        assert configured["status"] == "ok", configured
+        got = PageGetStyleProperties().execute(tctx, style="WaEmptyPage")
+        # 25.0 mm stores as 2499 (1/100 mm) in LibreOffice, so compare with tolerance.
+        assert abs(got["properties"]["right_margin_mm"] - 25.0) < 0.1
+        assert got["properties"]["follow_style"] == "Landscape"
+
+        copy_page_style(doc, "WaEmptyPage", "WaClonedPage")
+        assert families.hasByName("WaClonedPage")
+        cloned = resolve_page_style(doc, "WaClonedPage")
+        # copy_page_style deliberately does not copy FollowStyle (the clone follows itself).
+        assert cloned.getPropertyValue("FollowStyle") == "WaClonedPage"
+        assert abs(cloned.getPropertyValue("RightMargin") - 2500) <= 2
+    finally:
+        for name in ("WaClonedPage", "WaEmptyPage"):
+            if families.hasByName(name):
+                families.removeByName(name)
