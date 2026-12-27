@@ -576,3 +576,15 @@ def test_document_export_sheet_refuses_locked_target(tmp_path, via_symlink):
     assert res["code"] == "FILE_LOCKED"
     assert real_csv.read_text(encoding="utf-8") == "keep\n"
     doc.storeToURL.assert_not_called()
+
+
+def test_impress_image_export_filters():
+    assert export_filter("impress", "/x/a.png", save=False) == "impress_png_Export"
+    assert export_filter("impress", "/x/a.jpg", save=False) == "impress_jpg_Export"
+    assert export_filter("impress", "/x/a.gif", save=False) == "impress_gif_Export"
+    assert export_filter("impress", "/x/a.svg", save=False) == "impress_svg_Export"
+    for ext in ("png", "jpg", "gif", "svg"):
+        err = export_filter("impress", f"/x/a.{ext}", save=True)
+        assert getattr(err, "code", None) == "EXPORT_ONLY_FORMAT", ext
+    # Draw keeps its own png/svg filters.
+    assert export_filter("draw", "/x/a.png", save=False) == "draw_png_Export"

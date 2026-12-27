@@ -21,10 +21,11 @@ from com.sun.star.document import ChangedByOthersRequest, LockedOnSavingRequest,
 from com.sun.star.task import XInteractionHandler
 
 from plugin.calc.bridge import CalcBridge, filter_agent_sheet_names
+from plugin.draw.bridge import DrawBridge
 from plugin.doc.document_research import document_entry, resolve_file_target
 from plugin.framework.constants import HTML_WRITER_FILTER
 from plugin.framework.doc_type import DOCUMENT_SERVICES, doc_type_label_for_enum, get_document_type
-from plugin.framework.errors import is_disposal
+from plugin.framework.errors import best_effort, is_disposal
 from plugin.framework.tool import ToolBase, ToolContext
 from plugin.framework.uno_context import create_property_value, get_desktop, resolve_document_by_url, uno_same
 from plugin.framework.url_utils import path_to_file_url
@@ -39,12 +40,16 @@ _CSV_FILTER = "Text - txt - csv (StarCalc)"
 _FILTERS: dict[str, dict[str, str]] = {
     "writer": {"odt": "writer8", "ott": "writer8_template", "docx": "MS Word 2007 XML", "doc": "MS Word 97", "rtf": "Rich Text Format", "txt": "Text", "html": HTML_WRITER_FILTER, "pdf": "writer_pdf_Export"},
     "calc": {"ods": "calc8", "ots": "calc8_template", "xlsx": "Calc MS Excel 2007 XML", "xls": "MS Excel 97", "csv": _CSV_FILTER, "html": "HTML (StarCalc)", "pdf": "calc_pdf_Export"},
-    "impress": {"odp": "impress8", "otp": "impress8_template", "pptx": "Impress MS PowerPoint 2007 XML", "ppt": "MS PowerPoint 97", "pdf": "impress_pdf_Export"},
+    "impress": {"odp": "impress8", "otp": "impress8_template", "pptx": "Impress MS PowerPoint 2007 XML", "ppt": "MS PowerPoint 97", "pdf": "impress_pdf_Export", "png": "impress_png_Export", "jpg": "impress_jpg_Export", "gif": "impress_gif_Export", "svg": "impress_svg_Export"},
     "draw": {"odg": "draw8", "otg": "draw8_template", "pdf": "draw_pdf_Export", "png": "draw_png_Export", "svg": "draw_svg_Export"},
 }
 
 # Filters without the IMPORT flag: storeAsURL rejects them (ERRCODE_IO_INVALIDPARAMETER).
-_EXPORT_ONLY: frozenset[str] = frozenset({"pdf", "png", "svg"})
+_EXPORT_ONLY: frozenset[str] = frozenset({"pdf", "png", "jpg", "gif", "svg"})
+
+# Impress image filters render one slide (the editor's current slide, or
+# the slide named by document_export's page parameter).
+_IMPRESS_IMAGE_FILTERS: frozenset[str] = frozenset({"impress_png_Export", "impress_jpg_Export", "impress_gif_Export", "impress_svg_Export"})
 
 # Calc filters that write a single sheet. For CSV, a visible window also blocks in an
 # active-sheet confirmation dialog (ScDocShell::ConvertTo in sc/source/ui/docshell/docsh.cxx).
@@ -140,7 +145,7 @@ def _sheet_required(doc: Any, filter_name: str) -> _FilterError | None:
     return _FilterError("SHEET_REQUIRED", f"This workbook has {count} sheets and this format keeps only one. To write one sheet, call document_export with a .csv path (pass sheet from {names}, or omit it for the active sheet). To keep every sheet, save to .ods or .xlsx.")
 
 
-def _resolve_save_target(doc: Any, raw_path: Any, *, save: bool, sheet: str | None = None) -> tuple[str, str, str] | _FilterError:
+def _resolve_save_target(doc: Any, raw_path: Any, *, save: bool, sheet: str | None = None, page: int | None = None) -> tuple[str, str, str] | _FilterError:
     """Validate target path and document type; return (path, url, filter_name) or _FilterError."""
     target = resolve_file_target(raw_path)
     if target is None:
@@ -152,6 +157,8 @@ def _resolve_save_target(doc: Any, raw_path: Any, *, save: bool, sheet: str | No
     parent = os.path.dirname(path)
     if not os.path.isdir(parent):
         return _FilterError("DIRECTORY_NOT_FOUND", f"Target folder does not exist: {parent}")
+    if page is not None and res not in _IMPRESS_IMAGE_FILTERS:
+        return _FilterError("PAGE_NOT_SUPPORTED", "page applies only to Impress image exports (.png/.jpg/.gif/.svg); omit it for this format.")
     if sheet is not None:
         if res != _CSV_FILTER:
             return _FilterError("SHEET_NOT_SUPPORTED", "sheet applies only to .csv exports of a Calc document; omit it for this format.")
@@ -376,13 +383,18 @@ class DocumentExport(ToolBase):
         f"Calc {_format_list('calc', save=False)}; "
         f"Impress {_format_list('impress', save=False)}; "
         f"Draw {_format_list('draw', save=False)}. "
-        "The open document keeps its current file and format. An existing file is overwritten."
+        "The open document keeps its current file and format. An existing file is overwritten. "
+        "Impress image formats (.png/.jpg/.gif/.svg) export one slide: the slide named by page (0-based), or the editor's current slide when omitted (the view is restored afterwards)."
     )
     tier: str = "mcp"
     is_mutation: bool | None = False
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {"path": {"type": "string", "description": "Target absolute file path or file:// URL."}, "sheet": {"type": "string", "description": "Calc .csv only: name of the sheet to export (active sheet if omitted)."}},
+        "properties": {
+            "path": {"type": "string", "description": "Target absolute file path or file:// URL."},
+            "sheet": {"type": "string", "description": "Calc .csv only: name of the sheet to export (active sheet if omitted)."},
+            "page": {"type": "integer", "description": "Impress image exports only: 0-based slide to export (editor's current slide if omitted)."},
+        },
         "required": ["path"],
     }
 
@@ -393,7 +405,9 @@ class DocumentExport(ToolBase):
         doc = ctx.doc
         raw_sheet = kwargs.get("sheet")
         sheet = str(raw_sheet) if str(raw_sheet or "").strip() else None
-        resolved = _resolve_save_target(doc, kwargs.get("path", ""), save=False, sheet=sheet)
+        page_param = kwargs.get("page")
+        page_index = int(page_param) if isinstance(page_param, int) and not isinstance(page_param, bool) else None
+        resolved = _resolve_save_target(doc, kwargs.get("path", ""), save=False, sheet=sheet, page=page_index)
         if isinstance(resolved, _FilterError):
             return self._tool_error(resolved.message, code=resolved.code)
         path, url, filter_name = resolved
@@ -419,8 +433,20 @@ class DocumentExport(ToolBase):
                 if locked is not None:
                     return self._tool_error(locked.message, code=locked.code)
 
+        is_image_export = filter_name in _IMPRESS_IMAGE_FILTERS
+        bridge: Any = DrawBridge(doc) if is_image_export else None
+        previous_page: Any = None
+        exported_page: Any = None
+        if is_image_export:
+            # resolve_page raises for an out-of-range index (execute_safe
+            # formats it), the same outside-the-try placement as sheets.
+            _target_page, exported_page = bridge.resolve_page(page_index, active_page_index=ctx.active_page_index)
+            previous_page = bridge.get_active_page_index()
+
         prompts = _AbortPrompts()
         try:
+            if is_image_export and page_index is not None:
+                bridge.set_current_page_index(page_index)
             if use_sheet_filter:
                 _export_sheet_csv(doc, sheet_obj.getRangeAddress().Sheet + 1, path)
             else:
@@ -430,7 +456,13 @@ class DocumentExport(ToolBase):
                 raise
             failure = _save_failure(prompts, exc, path, "EXPORT_FAILED")
             return self._tool_error(failure.message, code=failure.code)
+        finally:
+            if is_image_export and page_index is not None and previous_page is not None:
+                best_effort(lambda: bridge.set_current_page_index(previous_page), "restore page after image export")
         result: dict[str, Any] = {"status": "ok", "path": path, "url": url, "document": document_entry(doc)}
+        if is_image_export:
+            result["page"] = exported_page
+            result["message"] = f"Exported slide {exported_page} as an image to {path}."
         if sheet_obj is not None:
             sheet_name = sheet_obj.getName()
             result["sheet"] = sheet_name
