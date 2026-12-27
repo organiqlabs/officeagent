@@ -845,3 +845,36 @@ def test_style_update_maps_para_adjust_start_to_left_when_enum_missing():
     assert res["status"] == "ok"
     style.setPropertyValue.assert_called_once_with("ParaAdjust", 0)
     assert res["after"]["ParaAdjust"] == "left"
+
+
+def test_style_update_typography_properties():
+    style = MagicMock()
+    fam = _style_family({"MyStyle": style})
+    ctx = _ctx_with_families(ParagraphStyles=fam)
+
+    res = StyleUpdate().execute(
+        ctx,
+        style="MyStyle",
+        family="ParagraphStyles",
+        property_updates={"CharKerning": 20, "CharAutoKerning": False, "CharRelief": 2, "CharEscapement": 33, "CharEscapementHeight": 58, "ParaWordSpacingMaximum": 200, "ParaLetterSpacingMinimum": 50},
+    )
+    assert res["status"] == "ok", res
+    for prop, val in (("CharKerning", 20), ("CharAutoKerning", False), ("CharRelief", 2), ("CharEscapement", 33), ("CharEscapementHeight", 58), ("ParaWordSpacingMaximum", 200), ("ParaLetterSpacingMinimum", 50)):
+        style.setPropertyValue.assert_any_call(prop, val)
+
+    style.reset_mock()
+    res = StyleUpdate().execute(ctx, style="MyStyle", family="ParagraphStyles", property_updates={"CharRelief": 3})
+    assert "CharRelief" in res.get("failed_properties", {})
+    res = StyleUpdate().execute(ctx, style="MyStyle", family="ParagraphStyles", property_updates={"CharRelief": True})
+    assert "CharRelief" in res.get("failed_properties", {})
+    style.setPropertyValue.assert_not_called()
+
+
+def test_typography_properties_in_schema_and_family_readback():
+    from plugin.writer.styles import _FAMILY_PROPS, _UPDATE_SCHEMA_PROPERTIES
+
+    for prop in ("CharKerning", "CharAutoKerning", "CharRelief", "CharEscapement", "CharEscapementHeight", "ParaWordSpacing", "ParaWordSpacingMinimum", "ParaWordSpacingMaximum", "ParaLetterSpacingMinimum", "ParaLetterSpacingMaximum"):
+        assert prop in _UPDATE_SCHEMA_PROPERTIES, prop
+    assert "CharKerning" in _FAMILY_PROPS["CharacterStyles"]
+    assert "ParaWordSpacingMaximum" in _FAMILY_PROPS["ParagraphStyles"]
+    assert "ParaWordSpacingMaximum" not in _FAMILY_PROPS["CharacterStyles"]

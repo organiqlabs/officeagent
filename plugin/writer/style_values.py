@@ -269,7 +269,7 @@ _COLOR_PROPERTIES = ("CharColor", "CharBackColor", "CharUnderlineColor", "ParaBa
 
 
 def convert_value(prop_name: str, value: Any) -> Any:
-    """Convert color strings and validate CharPosture before passing to UNO."""
+    """Convert color strings and validate CharPosture/CharRelief before passing to UNO."""
     if prop_name in _COLOR_PROPERTIES:
         parsed = style_color_to_uno(value)
         if parsed is None:
@@ -279,6 +279,12 @@ def convert_value(prop_name: str, value: Any) -> Any:
         # com.sun.star.awt.FontSlant: NONE=0, OBLIQUE=1, ITALIC=2. Must be int in {0, 1, 2} and not bool.
         if isinstance(value, bool) or not isinstance(value, int) or value not in (0, 1, 2):
             raise ValueError("CharPosture is com.sun.star.awt.FontSlant: 0=None, 1=Oblique, 2=Italic.")
+    if prop_name == "CharRelief":
+        # FontRelief as a plain int (the com.sun.star.awt.FontRelief enum is not
+        # registered in this build): 0=None, 1=Engraved, 2=Embossed. LibreOffice
+        # throws IllegalArgumentException outside 0..2.
+        if isinstance(value, bool) or not isinstance(value, int) or value not in (0, 1, 2):
+            raise ValueError("CharRelief must be 0=None, 1=Engraved, or 2=Embossed.")
     return value
 
 

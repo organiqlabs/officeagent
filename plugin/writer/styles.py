@@ -81,6 +81,11 @@ _KNOWN_CHARACTER_PROPERTIES = {
     "CharShadowed": {"type": "boolean", "description": "Whether text is shadowed."},
     "CharHidden": {"type": "boolean", "description": "Whether text is hidden."},
     "CharWordMode": {"type": "boolean", "description": "Whether underline/strikeout applies only to words."},
+    "CharKerning": {"type": "integer", "description": "Kerning adjustment in 1/100 mm (negative tightens)."},
+    "CharAutoKerning": {"type": "boolean", "description": "Automatic kerning (pair kerning) on/off."},
+    "CharRelief": {"type": "integer", "description": "Font relief: 0=None, 1=Engraved, 2=Embossed."},
+    "CharEscapement": {"type": "integer", "description": "Script offset percent (33 superscript, -33 subscript, 0 baseline)."},
+    "CharEscapementHeight": {"type": "integer", "description": "Escapement (super/subscript) height percent (100 is the automatic size)."},
 }
 
 # Schema metadata only — names come from CLEARABLE_PARA_PROPERTIES (in plugin.doc.text_helpers) so the
@@ -95,8 +100,18 @@ _PARA_PROPERTY_SCHEMA = {
     "ParaBackColor": color_param("Paragraph background color (hex string). Hex, integer, or -1 / automatic / transparent for automatic or no fill."),
     "ParaKeepTogether": {"type": "boolean", "description": "Keep lines of the paragraph together."},
     "ParaSplit": {"type": "boolean", "description": "Whether the paragraph is allowed to split across pages."},
+    # Justified-text spacing limits (percent for word spacing, 1/100 mm for letter
+    # spacing). Deliberately not in CLEARABLE_PARA_PROPERTIES: exposing them in the
+    # style schema and style_get_info readback must not make style application
+    # reset direct spacing on touched paragraphs.
+    "ParaWordSpacing": {"type": "integer", "description": "Word spacing percent for justified text (100 is normal)."},
+    "ParaWordSpacingMinimum": {"type": "integer", "description": "Minimum word spacing percent for justified text."},
+    "ParaWordSpacingMaximum": {"type": "integer", "description": "Maximum word spacing percent for justified text."},
+    "ParaLetterSpacingMinimum": {"type": "integer", "description": "Minimum letter spacing in 1/100 mm for justified text (0 is none)."},
+    "ParaLetterSpacingMaximum": {"type": "integer", "description": "Maximum letter spacing in 1/100 mm for justified text (0 is none)."},
 }
 _KNOWN_PARAGRAPH_PROPERTIES = {name: _PARA_PROPERTY_SCHEMA[name] for name in CLEARABLE_PARA_PROPERTIES}
+_KNOWN_PARAGRAPH_PROPERTIES.update({name: _PARA_PROPERTY_SCHEMA[name] for name in ("ParaWordSpacing", "ParaWordSpacingMinimum", "ParaWordSpacingMaximum", "ParaLetterSpacingMinimum", "ParaLetterSpacingMaximum")})
 
 _BORDER_SCHEMA = {"type": "object", "description": "BorderLine2. Color is a hex string or -1. Line widths are 1/100 mm."}
 _STRUCT_SCHEMA = {
@@ -523,6 +538,9 @@ class StyleUpdate(ToolWriterStyleBase):
         "CharWeight: 100 normal, 150 bold. CharHeight is in points. "
         "CharStrikeout: 0=None, 1=Single, 2=Double. CharCaseMap: 0=None, 1=Uppercase, 2=Lowercase, 3=Title, 4=SmallCaps. "
         "CharPosture (com.sun.star.awt.FontSlant): 0=None, 1=Oblique, 2=Italic. "
+        "CharRelief: 0=None, 1=Engraved, 2=Embossed. CharKerning is 1/100 mm (negative tightens), "
+        "CharAutoKerning on/off, CharEscapement a percent offset (33 super, -33 sub) with CharEscapementHeight its percent size. "
+        "Justified spacing: ParaWordSpacing/Minimum/Maximum are percents, ParaLetterSpacingMinimum/Maximum are 1/100 mm. "
         "CharWordMode: underline/strikeout applies only to words. DropCapFormat fields: Lines, Count, Distance. "
         "You can also update the 'parent_style' separately. style_create's property_updates takes the same keys and value forms."
     )
