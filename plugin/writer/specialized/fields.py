@@ -303,6 +303,42 @@ class FieldsDelete(ToolWriterFieldBase):
 
 
 _ARABIC_COUNT_FIELDS = frozenset({"PageCount", "PageCountRange", "WordCount", "CharacterCount", "ParagraphCount", "TableCount", "GraphicObjectCount", "EmbeddedObjectCount"})
+_DATABASE_FIELDS = frozenset({"DatabaseNextSet", "DatabaseNumberOfSet", "DatabaseSetNumber", "DatabaseName"})
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _validate_conditional_properties(properties: dict[str, Any]) -> str | None:
+    condition = properties.get("Condition")
+    if not isinstance(condition, str) or not condition.strip():
+        return "ConditionalText requires properties.Condition (a non-empty string)."
+    for key in ("TrueContent", "FalseContent"):
+        if key in properties and not isinstance(properties[key], str):
+            return "%s must be a string." % key
+    return None
+
+
+def _validate_database_field_properties(properties: dict[str, Any]) -> str | None:
+    for key in ("DataBaseName", "DataTableName", "Condition"):
+        if key in properties and not isinstance(properties[key], str):
+            return "%s must be a string." % key
+    if "DataCommandType" in properties:
+        command_type = properties["DataCommandType"]
+        if not _is_int(command_type) or command_type not in (0, 1, 2):
+            return "DataCommandType must be 0 (table), 1 (query), or 2 (command)."
+    if "SetNumber" in properties:
+        set_number = properties["SetNumber"]
+        if not _is_int(set_number) or set_number < 1:
+            return "SetNumber must be a positive integer."
+    if "IsVisible" in properties and not isinstance(properties["IsVisible"], bool):
+        return "IsVisible must be true or false."
+    if "NumberingType" in properties:
+        numbering = properties["NumberingType"]
+        if not _is_int(numbering) or numbering < 0:
+            return "NumberingType must be a non-negative integer."
+    return None
 
 
 class FieldsInsert(ToolWriterFieldBase):
@@ -333,9 +369,25 @@ class FieldsInsert(ToolWriterFieldBase):
         doc = ctx.doc
 
         properties = dict(kwargs.get("properties") or {})
-        if field_type == "PageNumber" or field_type in _ARABIC_COUNT_FIELDS:
-            # Bare UNO PageNumber/DocStat count fields default to NumberingType=0 (CHARS_UPPER_LETTER)
-            # and PageNumber defaults to SubType=PREV (blank on page 1).
+        if field_type == "Database":
+            # meta/merge Database fields need a fieldmaster.Database (data source, command,
+            # column). mail_merge_insert_field owns that path; do not create a second one.
+            return self._tool_error(
+                "Use mail_merge_insert_field to insert a Database merge field (it creates the required field master with data source, table, and column).",
+                code="INVALID_PARAM",
+            )
+        if field_type == "ConditionalText":
+            err = _validate_conditional_properties(properties)
+            if err is not None:
+                return self._tool_error(err, code="INVALID_PARAM")
+        elif field_type in _DATABASE_FIELDS:
+            err = _validate_database_field_properties(properties)
+            if err is not None:
+                return self._tool_error(err, code="INVALID_PARAM")
+        if field_type == "PageNumber" or field_type in _ARABIC_COUNT_FIELDS or field_type == "DatabaseSetNumber":
+            # Bare UNO PageNumber/DocStat count/DatabaseSetNumber fields default to
+            # NumberingType=0 (CHARS_UPPER_LETTER); PageNumber also defaults to
+            # SubType=PREV (blank on page 1).
             properties.setdefault("NumberingType", 4)
         if field_type == "PageNumber" and "SubType" not in properties:
             properties["SubType"] = uno.Enum("com.sun.star.text.PageNumberType", "CURRENT")

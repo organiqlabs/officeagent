@@ -203,6 +203,75 @@ def test_fields_insert_property_disposal_propagates(mock_ctx):
         FieldsInsert().execute(mock_ctx, field="PageNumber", properties={"NumberingType": 4}, target="selection")
 
 
+def test_fields_insert_conditional_text_validation_and_properties(mock_ctx):
+    tool = FieldsInsert()
+    for props, needle in (
+        ({}, "Condition"),
+        ({"Condition": "   "}, "Condition"),
+        ({"Condition": 1}, "Condition"),
+        ({"Condition": "1 == 1", "TrueContent": 5}, "TrueContent"),
+        ({"Condition": "1 == 1", "FalseContent": None}, "FalseContent"),
+    ):
+        res = tool.execute(mock_ctx, field="ConditionalText", properties=props, target="selection")
+        assert res["status"] == "error", (props, res)
+        assert res["code"] == "INVALID_PARAM"
+        assert needle in res["message"], res
+    mock_ctx.doc.createInstance.assert_not_called()
+
+    field = MagicMock()
+    mock_ctx.doc.createInstance.return_value = field
+    res = tool.execute(mock_ctx, field="ConditionalText", properties={"Condition": "1 == 1", "TrueContent": "YES", "FalseContent": "NO"}, target="selection")
+    assert res["status"] == "ok", res
+    field.setPropertyValue.assert_any_call("Condition", "1 == 1")
+    field.setPropertyValue.assert_any_call("TrueContent", "YES")
+    field.setPropertyValue.assert_any_call("FalseContent", "NO")
+
+
+def test_fields_insert_database_property_validation(mock_ctx):
+    tool = FieldsInsert()
+    res = tool.execute(mock_ctx, field="Database", target="selection")
+    assert res["status"] == "error"
+    assert res["code"] == "INVALID_PARAM"
+    assert "mail_merge_insert_field" in res["message"]
+    mock_ctx.doc.createInstance.assert_not_called()
+
+    for field_name, props, needle in (
+        ("DatabaseNextSet", {"DataCommandType": 9}, "DataCommandType"),
+        ("DatabaseNextSet", {"DataCommandType": "table"}, "DataCommandType"),
+        ("DatabaseNextSet", {"DataCommandType": True}, "DataCommandType"),
+        ("DatabaseNextSet", {"DataBaseName": 5}, "DataBaseName"),
+        ("DatabaseNextSet", {"DataTableName": 5}, "DataTableName"),
+        ("DatabaseNextSet", {"Condition": 5}, "Condition"),
+        ("DatabaseNumberOfSet", {"SetNumber": 0}, "SetNumber"),
+        ("DatabaseNumberOfSet", {"SetNumber": -1}, "SetNumber"),
+        ("DatabaseNumberOfSet", {"SetNumber": "2"}, "SetNumber"),
+        ("DatabaseSetNumber", {"SetNumber": True}, "SetNumber"),
+        ("DatabaseSetNumber", {"IsVisible": 1}, "IsVisible"),
+        ("DatabaseSetNumber", {"NumberingType": True}, "NumberingType"),
+    ):
+        res = tool.execute(mock_ctx, field=field_name, properties=props, target="selection")
+        assert res["status"] == "error", (field_name, props, res)
+        assert res["code"] == "INVALID_PARAM"
+        assert needle in res["message"], res
+    mock_ctx.doc.createInstance.assert_not_called()
+
+
+def test_fields_insert_database_set_number_defaults_and_properties(mock_ctx):
+    field = MagicMock()
+    mock_ctx.doc.createInstance.return_value = field
+    tool = FieldsInsert()
+
+    res = tool.execute(mock_ctx, field="DatabaseSetNumber", properties={"SetNumber": 2, "DataBaseName": "Bib", "DataTableName": "biblio", "DataCommandType": 0}, target="selection")
+    assert res["status"] == "ok", res
+    assert res["applied_properties"]["NumberingType"] == 4
+    field.setPropertyValue.assert_any_call("NumberingType", 4)
+    field.setPropertyValue.assert_any_call("SetNumber", 2)
+
+    res2 = tool.execute(mock_ctx, field="DatabaseSetNumber", properties={"SetNumber": 2, "NumberingType": 1}, target="selection")
+    assert res2["status"] == "ok", res2
+    assert res2["applied_properties"]["NumberingType"] == 1
+
+
 def test_fields_delete_validation_and_missing_ids(mock_ctx):
     tool = FieldsDelete()
 

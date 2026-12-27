@@ -329,6 +329,48 @@ def test_field_list_service_master_and_gap_properties_uno(ctx, doc):
 
 
 @native_test
+@with_native_doc("writer", reuse=False)
+def test_field_insert_conditional_database_validation_and_defaults_uno(ctx, doc):
+    """Invalid conditional/DB properties fail before insert; DatabaseSetNumber defaults to Arabic."""
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    before = _count_text_fields(doc)
+
+    invalid = [
+        {"field": "ConditionalText"},
+        {"field": "ConditionalText", "properties": {"Condition": "1 == 1", "TrueContent": 5}},
+        {"field": "Database"},
+        {"field": "DatabaseNextSet", "properties": {"DataCommandType": 9}},
+        {"field": "DatabaseNextSet", "properties": {"DataCommandType": "table"}},
+        {"field": "DatabaseNextSet", "properties": {"DataBaseName": 5}},
+        {"field": "DatabaseNumberOfSet", "properties": {"SetNumber": 0}},
+        {"field": "DatabaseNumberOfSet", "properties": {"SetNumber": "2"}},
+        {"field": "DatabaseSetNumber", "properties": {"SetNumber": 2, "IsVisible": 1}},
+    ]
+    for kwargs in invalid:
+        res = FieldsInsert().execute(tool_ctx, target="end", **kwargs)
+        assert res["status"] == "error", (kwargs, res)
+        assert res["code"] == "INVALID_PARAM", (kwargs, res)
+    assert _count_text_fields(doc) == before
+
+    res = FieldsInsert().execute(tool_ctx, field="DatabaseSetNumber", properties={"DataBaseName": "Bib", "DataTableName": "biblio", "DataCommandType": 0, "SetNumber": 2}, target="end")
+    assert res["status"] == "ok", res
+    found = [f for f in doc.getTextFields().createEnumeration() if f.supportsService("com.sun.star.text.textfield.DatabaseSetNumber")]
+    assert len(found) == 1
+    assert found[0].getPropertyValue("NumberingType") == 4
+    assert found[0].getPropertyValue("SetNumber") == 2
+    assert found[0].getPresentation(False) == "2"
+
+    res = FieldsInsert().execute(tool_ctx, field="DatabaseNumberOfSet", properties={"DataBaseName": "Bib", "DataTableName": "biblio", "DataCommandType": 1, "SetNumber": 2, "Condition": "1 == 1"}, target="end")
+    assert res["status"] == "ok", res
+    found_num = [f for f in doc.getTextFields().createEnumeration() if f.supportsService("com.sun.star.text.textfield.DatabaseNumberOfSet")]
+    assert len(found_num) == 1
+    assert found_num[0].getPropertyValue("SetNumber") == 2
+    assert found_num[0].getPropertyValue("DataCommandType") == 1
+    assert found_num[0].getPropertyValue("DataBaseName") == "Bib"
+    assert found_num[0].getPropertyValue("Condition") == "1 == 1"
+
+
+@native_test
 @with_native_doc("writer")
 def test_field_insert_bare_count_fields_arabic_uno(ctx, doc):
     """Bare PageCount and WordCount from field_insert default to Arabic digits, not letters."""
