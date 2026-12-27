@@ -22,6 +22,7 @@ import os
 import uno
 from typing import TYPE_CHECKING, Any, cast, final
 
+from plugin.framework.accessibility import accessible_info, iter_accessible_contexts
 from plugin.framework.errors import best_effort
 from plugin.framework.uno_listeners import BaseWindowListener, BaseFocusListener, BaseMouseListener
 from plugin.doc.text_helpers import go_right
@@ -1105,26 +1106,13 @@ def _remove_scroll_pad(model: Any) -> None:
 
 def _rich_vscroll_accessible(control: Any) -> Any | None:
     """XAccessibleValue of the transcript's vertical scroll bar, or None."""
-
-    def _find(obj: Any, depth: int) -> Any | None:
-        ctx = obj.getAccessibleContext() if hasattr(obj, "getAccessibleContext") else None
-        if ctx is None:
-            return None
-        if ctx.getAccessibleRole() == _ACC_ROLE_SCROLL_BAR and hasattr(ctx, "setCurrentValue"):
-            return ctx
-        if depth >= 6:
-            return None
-        for i in range(ctx.getAccessibleChildCount()):
-            found = _find(ctx.getAccessibleChild(i), depth + 1)
-            if found is not None:
-                return found
-        return None
-
     try:
-        return _find(control, 0)
+        for ctx in iter_accessible_contexts(control):
+            if accessible_info(ctx)["role"] == _ACC_ROLE_SCROLL_BAR and hasattr(ctx, "setCurrentValue"):
+                return ctx
     except Exception as e:
         log.debug("_rich_vscroll_accessible: %s", e)
-        return None
+    return None
 
 
 def collapse_rich_selection_keep_view(control: Any) -> None:

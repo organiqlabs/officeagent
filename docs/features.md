@@ -111,3 +111,4 @@ Contracts and RPC: [calc/analysis-tools.md](calc/analysis-tools.md).
 | Benchmarks            | [eval/benchmarks.md](eval/benchmarks.md) · [scripts/prompt_optimization/](../scripts/prompt_optimization/README.md) |
 | Type checking         | [framework/type-checking.md](framework/type-checking.md)                                                            |
 | Dispatch interception | `plugin/framework/dispatch_interceptor.py` — per-frame `XDispatchProviderInterceptor`: exact-URL handlers take over a `.uno:` command, everything else forwards to LibreOffice's previous provider chain |
+| Accessibility trees | `plugin/framework/accessibility.py` — bounded depth-first `XAccessibleContext` walks, role/name lookup, `XAccessibleText`; transcript scroll-bar finder rides it |
