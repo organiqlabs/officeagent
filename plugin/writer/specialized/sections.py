@@ -163,6 +163,21 @@ def _background_fields(section: Any) -> dict[str, Any]:
     return fields
 
 
+def _numbering_fields(section: Any, prefix: str) -> dict[str, Any]:
+    def _read(prop: str, default: Any) -> Any:
+        return uno_read(lambda p=prop: section.getPropertyValue(p), default)
+
+    return {
+        "collect_at_text_end": _read(f"{prefix}IsCollectAtTextEnd", False),
+        "is_own_numbering": _read(f"{prefix}IsOwnNumbering", False),
+        "is_restart_numbering": _read(f"{prefix}IsRestartNumbering", False),
+        "prefix": _read(f"{prefix}NumberingPrefix", ""),
+        "suffix": _read(f"{prefix}NumberingSuffix", ""),
+        "numbering_type": _read(f"{prefix}NumberingType", 0),
+        "restart_at": _read(f"{prefix}RestartNumberingAt", 0),
+    }
+
+
 def _link_fields(section: Any) -> dict[str, Any]:
     file_link = uno_read(lambda: section.getPropertyValue("FileLink"), None)
     return {
@@ -284,6 +299,8 @@ class SectionGetInfo(ToolWriterSectionBase):
             **_margin_fields(section),
             "background": _background_fields(section),
             "link": _link_fields(section),
+            "footnote_numbering": _numbering_fields(section, "Footnote"),
+            "endnote_numbering": _numbering_fields(section, "Endnote"),
             "parent_section": parent.getName() if parent is not None else None,
             "child_sections": [c.getName() for c in children],
         }
@@ -778,8 +795,8 @@ class SectionSetLink(ToolWriterSectionBase):
                 return
             if file_url is not None:
                 link = uno.createUnoStruct("com.sun.star.text.SectionFileLink")
-                link.FileURL = file_url
-                link.FilterName = str(kwargs.get("filter_name") or "")
+                setattr(link, "FileURL", file_url)
+                setattr(link, "FilterName", str(kwargs.get("filter_name") or ""))
                 section.setPropertyValue("FileLink", link)
             if kwargs.get("link_region") is not None:
                 section.setPropertyValue("LinkRegion", str(kwargs["link_region"]))
@@ -787,3 +804,90 @@ class SectionSetLink(ToolWriterSectionBase):
                 section.setPropertyValue("LinkDisplayName", str(kwargs["display_name"]))
 
         return _commit(ctx, _("OfficeAgent: Set section link"), "set section link", "SET_SECTION_LINK_FAILED", mutate, lambda: {"status": "ok", "section_name": name, "link": _link_fields(section)})
+
+
+def _numbering_changes(kwargs: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Validated (property -> value) numbering changes for both note kinds."""
+    changes: dict[str, Any] = {}
+    for prefix, param_prefix in (("Footnote", "footnote"), ("Endnote", "endnote")):
+        for param, prop in (
+            (f"{param_prefix}_collect_at_text_end", f"{prefix}IsCollectAtTextEnd"),
+            (f"{param_prefix}_own_numbering", f"{prefix}IsOwnNumbering"),
+            (f"{param_prefix}_restart_numbering", f"{prefix}IsRestartNumbering"),
+        ):
+            if kwargs.get(param) is not None:
+                changes[prop] = bool(kwargs[param])
+        for param, prop in (
+            (f"{param_prefix}_prefix", f"{prefix}NumberingPrefix"),
+            (f"{param_prefix}_suffix", f"{prefix}NumberingSuffix"),
+        ):
+            if kwargs.get(param) is not None:
+                changes[prop] = str(kwargs[param])
+        for param, prop in (
+            (f"{param_prefix}_numbering_type", f"{prefix}NumberingType"),
+            (f"{param_prefix}_restart_at", f"{prefix}RestartNumberingAt"),
+        ):
+            if kwargs.get(param) is not None:
+                value = kwargs[param]
+                if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                    return {}, make_tool_error("%s must be a non-negative integer." % param, code="INVALID_PARAM", parameter=param)
+                changes[prop] = value
+    return changes, None
+
+
+class SectionSetNumbering(ToolWriterSectionBase):
+    """Set a section's per-section footnote/endnote numbering."""
+
+    name: str | None = "section_set_numbering"
+    description: str = (
+        "Set a section's footnote (/endnote) numbering scope: collect_at_text_end, own_numbering (enables collect + "
+        "restart in LibreOffice), restart_numbering, prefix/suffix text, numbering_type (integer; LibreOffice rejects "
+        "out-of-range values), and restart_at (first number). At least one field is required."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "description": "Name of the section."},
+            "footnote_collect_at_text_end": {"type": "boolean"},
+            "footnote_own_numbering": {"type": "boolean"},
+            "footnote_restart_numbering": {"type": "boolean"},
+            "footnote_prefix": {"type": "string"},
+            "footnote_suffix": {"type": "string"},
+            "footnote_numbering_type": {"type": "integer", "description": "Footnote numbering type as stored integer (see section_get_info)."},
+            "footnote_restart_at": {"type": "integer", "description": "Footnote number to restart at."},
+            "endnote_collect_at_text_end": {"type": "boolean"},
+            "endnote_own_numbering": {"type": "boolean"},
+            "endnote_restart_numbering": {"type": "boolean"},
+            "endnote_prefix": {"type": "string"},
+            "endnote_suffix": {"type": "string"},
+            "endnote_numbering_type": {"type": "integer", "description": "Endnote numbering type as stored integer (see section_get_info)."},
+            "endnote_restart_at": {"type": "integer", "description": "Endnote number to restart at."},
+        },
+        "required": ["name"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        name: str = kwargs["name"]
+        changes, err = _numbering_changes(kwargs)
+        if err is not None:
+            return err
+        if not changes:
+            return self._tool_error("Nothing to set: pass at least one footnote_*/endnote_* field.", code="INVALID_PARAM")
+
+        section = _section_or_error(self, ctx, name)
+        if isinstance(section, dict):
+            return section
+
+        def mutate() -> None:
+            for prop, value in changes.items():
+                section.setPropertyValue(prop, value)
+
+        return _commit(
+            ctx,
+            _("OfficeAgent: Set section numbering"),
+            "set section numbering",
+            "SET_SECTION_NUMBERING_FAILED",
+            mutate,
+            lambda: {"status": "ok", "section_name": name, "footnote_numbering": _numbering_fields(section, "Footnote"), "endnote_numbering": _numbering_fields(section, "Endnote")},
+        )

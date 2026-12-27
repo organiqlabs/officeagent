@@ -336,6 +336,20 @@ class _FakeSection:
             "DDECommandType": "",
             "DDECommandFile": "",
             "DDECommandElement": "",
+            "FootnoteIsCollectAtTextEnd": False,
+            "FootnoteIsOwnNumbering": False,
+            "FootnoteIsRestartNumbering": False,
+            "FootnoteNumberingPrefix": "",
+            "FootnoteNumberingSuffix": "",
+            "FootnoteNumberingType": 4,
+            "FootnoteRestartNumberingAt": 0,
+            "EndnoteIsCollectAtTextEnd": False,
+            "EndnoteIsOwnNumbering": False,
+            "EndnoteIsRestartNumbering": False,
+            "EndnoteNumberingPrefix": "",
+            "EndnoteNumberingSuffix": "",
+            "EndnoteNumberingType": 3,
+            "EndnoteRestartNumberingAt": 0,
         }
         self.Name = "S"
 
@@ -458,3 +472,43 @@ def test_section_set_link_validation(tmp_path) -> None:
     assert remote["status"] == "ok", remote
     assert section.props["FileLink"].FileURL == "https://example.com/doc.txt"
     assert SectionSetLink().execute(ctx, name="S", confirm=True)["code"] == "INVALID_PARAM"
+
+
+def test_section_set_numbering_and_get_info_fields() -> None:
+    from plugin.writer.specialized.sections import SectionSetNumbering
+
+    section = _FakeSection()
+    ctx = _section_ctx(section)
+    res = SectionSetNumbering().execute(
+        ctx,
+        name="S",
+        footnote_own_numbering=True,
+        footnote_prefix="(",
+        footnote_suffix=")",
+        footnote_numbering_type=1,
+        footnote_restart_at=5,
+        endnote_collect_at_text_end=True,
+    )
+    assert res["status"] == "ok", res
+    assert section.props["FootnoteIsOwnNumbering"] is True
+    assert section.props["FootnoteNumberingPrefix"] == "("
+    assert section.props["FootnoteNumberingType"] == 1
+    assert section.props["FootnoteRestartNumberingAt"] == 5
+    assert res["footnote_numbering"]["prefix"] == "("
+    assert res["footnote_numbering"]["numbering_type"] == 1
+    assert res["endnote_numbering"]["collect_at_text_end"] is True
+
+    info = SectionGetInfo().execute(ctx, name="S")
+    assert info["footnote_numbering"]["restart_at"] == 5
+    assert info["endnote_numbering"]["numbering_type"] == 3
+
+
+def test_section_set_numbering_validation() -> None:
+    from plugin.writer.specialized.sections import SectionSetNumbering
+
+    section = _FakeSection()
+    ctx = _section_ctx(section)
+    assert SectionSetNumbering().execute(ctx, name="S")["code"] == "INVALID_PARAM"
+    assert SectionSetNumbering().execute(ctx, name="S", footnote_numbering_type=-1)["code"] == "INVALID_PARAM"
+    assert SectionSetNumbering().execute(ctx, name="S", endnote_restart_at=True)["code"] == "INVALID_PARAM"
+    assert section.props["FootnoteIsOwnNumbering"] is False
