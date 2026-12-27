@@ -249,6 +249,7 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                                 'custom_presentation_delete',
                                 'custom_presentation_list',
                                 'custom_presentation_remove_slide'],
+    'data_tables': ['data_table_create'],
     'draw': [   'design_apply',
                 'design_list',
                 'get_deck_info',
@@ -445,6 +446,7 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'custom_presentation_delete': ('draw', 'custom_presentation_delete'),
     'custom_presentation_list': ('draw', 'custom_presentation_list'),
     'custom_presentation_remove_slide': ('draw', 'custom_presentation_remove_slide'),
+    'data_table_create': ('calc', 'data_table_create'),
     'delete_structure': ('calc', 'delete_structure'),
     'design_apply': ('design', 'apply'),
     'design_list': ('design', 'list'),
@@ -760,6 +762,18 @@ bookmark = _BookmarkProxy()
 
 class _CalcProxy:
     """Proxy for calc tools."""
+
+    def data_table_create(self, range_name: str, mode: str, *, column_input_cell: str | None = None, row_input_cell: str | None = None, overwrite: bool = False) -> _Item:
+        """Create a data table (multiple operations): substitute input-cell values through the formula in the range's top-left cell into the result grid. Layout examples — column: A1 holds the formula, A2:A4 the input values, results land in B2:B4 with column_input_cell naming the cell the formula references; row mirrors that across the top row; both combines a row and a column of inputs. Result cells must be empty unless overwrite=true. Undo (Ctrl+Z) removes the TABLE formulas.
+
+        Args:
+            range_name (required): Table range including the formula corner cell, e.g. 'A1:B3' or 'Data.A1:C3'. The first row/column hold input values; the rest is the result grid.
+            mode (required): column: values down the first column; row: values across the first row; both: row and column inputs. One of: column, row, both.
+            column_input_cell (optional): Cell the corner formula references, substituted by the first-column values (mode column/both), e.g. 'B1'.
+            row_input_cell (optional): Cell the corner formula references, substituted by the first-row values (mode row/both), e.g. 'B5'.
+            overwrite (optional): Replace non-empty result cells instead of refusing with SPILL_BLOCKED.
+        """
+        return _result(call_host_tool("data_table_create", range=range_name, mode=mode, column_input_cell=column_input_cell, row_input_cell=row_input_cell, overwrite=overwrite))
 
     def delete_structure(self, structure_type: str, start: int | str, *, count: int = 1, confirm: bool = False, sheet: str | None = None) -> _Item:
         """Deletes rows or columns. Use for structural changes; prefer ranges for data operations. Refused (nothing deleted) when formulas or named ranges would turn into #REF! unless confirm=true.

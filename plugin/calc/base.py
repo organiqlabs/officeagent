@@ -113,6 +113,11 @@ class ToolCalcPivotBase(ToolCalcSpecialBase):
     specialized_domain_description: ClassVar[str | None] = "Create and manage data pivot tables for analysis."
 
 
+class ToolCalcDataTableBase(ToolCalcSpecialBase):
+    specialized_domain: ClassVar[str | None] = "data_tables"
+    specialized_domain_description: ClassVar[str | None] = "Create Calc data tables (multiple operations): substitute input-cell values through a corner formula into a result grid."
+
+
 class ToolCalcChartBase(ToolCalcSpecialBase):
     """Charts domain (``chart_list``, ``chart_get_info``, ``chart_upsert``, ``chart_delete``);
     shared implementation also serves Writer/Draw via union ``uno_services`` on the concrete tool."""
