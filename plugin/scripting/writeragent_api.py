@@ -302,6 +302,12 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                  'form_edit_control',
                  'form_generate',
                  'form_list_controls'],
+    'graphic_styles': [   'graphic_style_apply',
+                          'graphic_style_create',
+                          'graphic_style_delete',
+                          'graphic_style_get',
+                          'graphic_style_list',
+                          'graphic_style_update'],
     'headers_footers': ['slide_get_header_footer', 'slide_set_header_footer'],
     'images': [   'image_crop_and_highlight',
                   'image_delete',
@@ -522,6 +528,12 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'get_deck_info': ('draw', 'get_deck_info'),
     'get_sheet_summary': ('calc', 'get_sheet_summary'),
     'get_tree': ('writer', 'get_tree'),
+    'graphic_style_apply': ('draw', 'graphic_style_apply'),
+    'graphic_style_create': ('draw', 'graphic_style_create'),
+    'graphic_style_delete': ('draw', 'graphic_style_delete'),
+    'graphic_style_get': ('draw', 'graphic_style_get'),
+    'graphic_style_list': ('draw', 'graphic_style_list'),
+    'graphic_style_update': ('draw', 'graphic_style_update'),
     'handout_master_add_shape': ('draw', 'handout_master_add_shape'),
     'handout_master_get': ('draw', 'handout_master_get'),
     'handout_master_move_shape': ('draw', 'handout_master_move_shape'),
@@ -1376,6 +1388,62 @@ class _DrawProxy:
     def get_deck_info(self) -> _Item:
         """Get presentation metadata: slide count, slide width and height (1/100 mm, the unit shapes use), master slide names, and whether it is an Impress document."""
         return _result(call_host_tool("get_deck_info"))
+
+    def graphic_style_apply(self, style: str, shape: int | str, *, page: int | None = None) -> _Item:
+        """Apply a named graphic style to a shape (the shape then follows the style). Returns the style and the shape's resulting fill color.
+
+        Args:
+            style (required): Graphic style name.
+            shape (required): Index or Name of the target shape.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+        """
+        return _result(call_host_tool("graphic_style_apply", style=style, shape=shape, page=page))
+
+    def graphic_style_create(self, name: str, *, fill_style: str | None = None, fill_color: str | int | None = None, line_color: str | int | None = None, line_width: int | None = None, shadow: bool | None = None) -> _Item:
+        """Create a named graphic style, optionally preset with fill_style (solid/none), fill_color, line_color, line_width (1/100 mm), and shadow. Fails when the name already exists. Apply it with graphic_style_apply.
+
+        Args:
+            name (required): New style name.
+            fill_style (optional): One of: solid, none.
+            fill_color (optional): Fill color.
+            line_color (optional): Line color.
+            line_width (optional): Line width in 1/100 mm.
+            shadow (optional): Drop shadow on/off.
+        """
+        return _result(call_host_tool("graphic_style_create", name=name, fill_style=fill_style, fill_color=fill_color, line_color=line_color, line_width=line_width, shadow=shadow))
+
+    def graphic_style_delete(self, name: str) -> _Item:
+        """Delete a named graphic style. LibreOffice may refuse deleting built-in styles or styles still in use.
+
+        Args:
+            name (required): Graphic style name to delete.
+        """
+        return _result(call_host_tool("graphic_style_delete", name=name))
+
+    def graphic_style_get(self, name: str) -> _Item:
+        """Get one named graphic style's display name, fill style/color, line style/color/width, and shadow flag.
+
+        Args:
+            name (required): Graphic style name (see graphic_style_list).
+        """
+        return _result(call_host_tool("graphic_style_get", name=name))
+
+    def graphic_style_list(self) -> _Item:
+        """List the document's named graphic styles (StyleFamilies 'graphics') with display name, fill style/color, and line style/color/width."""
+        return _result(call_host_tool("graphic_style_list"))
+
+    def graphic_style_update(self, name: str, *, fill_style: str | None = None, fill_color: str | int | None = None, line_color: str | int | None = None, line_width: int | None = None, shadow: bool | None = None) -> _Item:
+        """Change a named graphic style's fill_style, fill_color, line_color, line_width, and/or shadow. Every shape using the style restyles immediately. At least one change field is required.
+
+        Args:
+            name (required): Graphic style name.
+            fill_style (optional): One of: solid, none.
+            fill_color (optional): Fill color.
+            line_color (optional): Line color.
+            line_width (optional): Line width in 1/100 mm.
+            shadow (optional): Drop shadow on/off.
+        """
+        return _result(call_host_tool("graphic_style_update", name=name, fill_style=fill_style, fill_color=fill_color, line_color=line_color, line_width=line_width, shadow=shadow))
 
     def handout_master_add_shape(self, kind: str, x: int, y: int, width: int, height: int, *, name: str | None = None, text: str | None = None) -> _Item:
         """Add a rectangle, ellipse, or text shape to the handout master page at x/y/width/height (1/100 mm), optionally named and with text. Returns the new shape's index.
