@@ -623,18 +623,26 @@ def build_shape_tree(xshapes: Any, base_index: str | None = None) -> list[dict[s
                     node[key] = {"name": _safe_attr(linked, "Name"), "text": (shape_text(linked) or "").strip()}
 
         style: dict[str, Any] = {}
-        for prop in ["FillColor", "FillStyle", "LineColor", "LineStyle", "ZOrder", "RotateAngle", "LineWidth", "LineStartName", "LineEndName"]:
+        for prop in ["FillColor", "FillStyle", "LineColor", "LineStyle", "ZOrder", "RotateAngle", "LineWidth", "LineStartName", "LineEndName", "Shadow", "ShadowColor", "ShadowBlur", "ShadowTransparence", "SoftEdgeRadius"]:
             val: Any = uno_read(lambda: shape.getPropertyValue(prop), None)
             if val is not None:
                 if prop in ("FillStyle", "LineStyle"):
                     style[prop] = val.value
-                elif prop in ("FillColor", "LineColor") and isinstance(val, int) and val != -1:
+                elif prop in ("FillColor", "LineColor", "ShadowColor") and isinstance(val, int) and val != -1:
                     style[prop] = f"#{val:06X}"
                 elif prop in ("LineStartName", "LineEndName"):
                     if val:
                         style[prop] = val
                 else:
                     style[prop] = val
+
+        # Shadow details are noise unless the shadow is on; a zero soft
+        # edge is the default everywhere.
+        if style.get("Shadow") is not True:
+            for shadow_key in ("Shadow", "ShadowColor", "ShadowBlur", "ShadowTransparence"):
+                style.pop(shadow_key, None)
+        if not (type(style.get("SoftEdgeRadius")) is int and style["SoftEdgeRadius"]):
+            style.pop("SoftEdgeRadius", None)
 
         # Flag CustomShapes with no Path/ViewBox: they will not paint and must be
         # recreated because shape_upsert(action="edit") does not re-apply geometry.

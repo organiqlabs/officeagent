@@ -606,3 +606,23 @@ def test_shape_geometry_rotation_cases():
 
     plain = _Shape("com.sun.star.drawing.CustomShape", position=_Pos(100, 200), size=_Size(300, 400), props={"RotateAngle": 0})
     assert shape_geometry(plain) == {"x": 100, "y": 200, "width": 300, "height": 400}
+
+
+def test_build_shape_tree_reports_shadow_in_style():
+    shadowed = _Shape(
+        "com.sun.star.drawing.RectangleShape",
+        name="Box",
+        props={"Shadow": True, "ShadowColor": 0x123456, "ShadowBlur": 500, "ShadowTransparence": 40, "SoftEdgeRadius": 300},
+    )
+    plain = _Shape("com.sun.star.drawing.RectangleShape", name="Plain", props={"Shadow": False, "ShadowBlur": 500, "SoftEdgeRadius": 0})
+    tree = build_shape_tree(_Shapes([shadowed, plain]))
+    style = tree[0]["style"]
+    assert style["Shadow"] is True
+    assert style["ShadowColor"] == "#123456"
+    assert style["ShadowBlur"] == 500
+    assert style["ShadowTransparence"] == 40
+    assert style["SoftEdgeRadius"] == 300
+    plain_style = tree[1].get("style", {})
+    assert "Shadow" not in plain_style
+    assert "ShadowBlur" not in plain_style
+    assert "SoftEdgeRadius" not in plain_style

@@ -2397,3 +2397,30 @@ def test_upsert_validate_shadow_params() -> None:
         ok, err = tool.validate({**base, **bad})
         assert not ok, bad
         assert err
+
+
+def test_summary_reports_shadow_and_soft_edge() -> None:
+    props = {"Shadow": True, "ShadowColor": 0x123456, "ShadowBlur": 500, "ShadowTransparence": 40, "SoftEdgeRadius": 300}
+    shape = MagicMock()
+    shape.Name = "Box"
+    shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    shape.getPosition.return_value = SimpleNamespace(X=0, Y=0)
+    shape.getSize.return_value = SimpleNamespace(Width=1000, Height=1000)
+    shape.getString.return_value = ""
+    shape.getPropertyValue.side_effect = lambda name: props[name]
+    page = MagicMock()
+    page.getCount.return_value = 1
+    page.getByIndex.return_value = shape
+    ctx = MagicMock()
+    ctx.doc = MagicMock()
+    ctx.active_page_index = 0
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls:
+        bridge_cls.return_value.resolve_page.return_value = (page, 0)
+        out = GetDrawSummary().execute(ctx, page=0)
+    assert out["status"] == "ok", out
+    row = out["shapes"][0]
+    assert row["shadow"] is True
+    assert row["shadow_color"] == 0x123456
+    assert row["shadow_blur"] == 500
+    assert row["shadow_transparence"] == 40
+    assert row["soft_edge_radius"] == 300

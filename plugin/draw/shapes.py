@@ -274,6 +274,15 @@ class GetDrawSummary(_AnyDocumentShapeTool):
                 info["flip_h"] = True
             if geom.get("MirroredY") is True:
                 info["flip_v"] = True
+            if uno_read(lambda: s.getPropertyValue("Shadow"), False) is True:
+                info["shadow"] = True
+                for prop, key in (("ShadowColor", "shadow_color"), ("ShadowBlur", "shadow_blur"), ("ShadowTransparence", "shadow_transparence")):
+                    shadow_value = uno_read(lambda p=prop: s.getPropertyValue(p), None)
+                    if type(shadow_value) is int:
+                        info[key] = shadow_value
+            soft_edge = uno_read(lambda: s.getPropertyValue("SoftEdgeRadius"), None)
+            if type(soft_edge) is int and soft_edge:
+                info["soft_edge_radius"] = soft_edge
             text = shape_text(s)
             # Keep empty text on box/text shapes as fill targets, but omit it on point shapes to avoid noise.
             if text is not None and (text or not _is_point_shape(shape_type)):
@@ -1267,7 +1276,8 @@ def _execute_upsert_shape(ctx: ToolContext, *, taken_names: set[str] | None = No
         if failed_props:
             result["warnings"] = [f"Failed to apply properties: {', '.join(failed_props)}"]
         if _outside_page(page, shape):
-            result["warnings"] = result.get("warnings", []) + [_OUTSIDE_PAGE_WARNING]
+            existing_warnings = result.get("warnings")
+            result["warnings"] = (existing_warnings if isinstance(existing_warnings, list) else []) + [_OUTSIDE_PAGE_WARNING]
 
         flag_untracked(result, ctx.doc, _(_SHAPE_EDIT_UNTRACKED_WARNING))
         return result
