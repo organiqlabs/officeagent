@@ -29,7 +29,7 @@ from com.sun.star.text.TextContentAnchorType import AS_CHARACTER, AT_CHARACTER, 
 from plugin.doc.text_helpers import TrackedDeletions, get_string_without_tracked_deletions, normalize_linebreaks
 from plugin.doc.undo import commit_or_rollback_mutation
 from plugin.doc.visual_helpers import anchor_type_index, mm_to_unit
-from plugin.framework.errors import make_tool_error
+from plugin.framework.errors import make_tool_error, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import uno_same
 from plugin.writer.record_changes import insert_recorded_content, record_changes
@@ -88,6 +88,53 @@ def text_content_anchor(index: int) -> Any:
     return (AT_PARAGRAPH, AS_CHARACTER, AT_PAGE, AT_FRAME, AT_CHARACTER)[index]
 
 
+_POSITION_ANCHORS = (0, 2)  # AT_PARAGRAPH, AT_PAGE: absolute positioning is supported.
+
+
+def _position_problem(kwargs: dict[str, Any], anchor_type: int) -> dict[str, Any] | None:
+    """Validation error for x_mm/y_mm/anchor_page_no against the effective anchor."""
+    has_x = kwargs.get("x_mm") is not None
+    has_y = kwargs.get("y_mm") is not None
+    if (has_x or has_y) and anchor_type not in _POSITION_ANCHORS:
+        param = "x_mm" if has_x else "y_mm"
+        return make_tool_error(
+            "%s positioning is only supported for paragraph (anchor_type=0) and page (anchor_type=2) anchors; this frame is anchored as %d." % (param, anchor_type),
+            code="INVALID_PARAM",
+            parameter=param,
+        )
+    for param in ("x_mm", "y_mm"):
+        val = kwargs.get(param)
+        if val is not None and (isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val)):
+            return make_tool_error(f"{param} must be a finite number (millimetres).", code="INVALID_PARAM", parameter=param)
+    if has_x and kwargs.get("hori_orient") not in (None, 0):
+        return make_tool_error("x_mm sets an absolute horizontal position; do not combine it with hori_orient != 0.", code="INVALID_PARAM", parameter="x_mm")
+    if has_y and kwargs.get("vert_orient") not in (None, 0):
+        return make_tool_error("y_mm sets an absolute vertical position; do not combine it with vert_orient != 0.", code="INVALID_PARAM", parameter="y_mm")
+    page_no = kwargs.get("anchor_page_no")
+    if page_no is not None:
+        if anchor_type != 2:
+            return make_tool_error("anchor_page_no only applies to page-anchored frames (anchor_type=2).", code="INVALID_PARAM", parameter="anchor_page_no")
+        if isinstance(page_no, bool) or not isinstance(page_no, int) or page_no < 1:
+            return make_tool_error("anchor_page_no must be a positive integer (1-based page number).", code="INVALID_PARAM", parameter="anchor_page_no")
+    return None
+
+
+def _apply_position(frame: Any, kwargs: dict[str, Any]) -> None:
+    """Apply absolute x/y positioning and protection flags to a frame."""
+    if kwargs.get("x_mm") is not None:
+        frame.setPropertyValue("HoriOrient", 0)
+        frame.setPropertyValue("HoriOrientPosition", mm_to_unit(kwargs["x_mm"]))
+    if kwargs.get("y_mm") is not None:
+        frame.setPropertyValue("VertOrient", 0)
+        frame.setPropertyValue("VertOrientPosition", mm_to_unit(kwargs["y_mm"]))
+    if kwargs.get("anchor_page_no") is not None:
+        frame.setPropertyValue("AnchorPageNo", int(kwargs["anchor_page_no"]))
+    if kwargs.get("position_protected") is not None:
+        frame.setPropertyValue("PositionProtected", bool(kwargs["position_protected"]))
+    if kwargs.get("size_protected") is not None:
+        frame.setPropertyValue("SizeProtected", bool(kwargs["size_protected"]))
+
+
 class FrameList(ToolWriterTextFramesBase):
     """List all text frames in the document."""
 
@@ -104,7 +151,18 @@ class FrameList(ToolWriterTextFramesBase):
         def entry(name: str, frame: Any) -> dict[str, Any]:
             size = frame.getPropertyValue("Size")
             content_preview = _frame_text(frame, deletions, limit=200)
-            return {"name": name, **_frame_size_fields(size), "content_preview": content_preview}
+            result: dict[str, Any] = {"name": name, **_frame_size_fields(size), "content_preview": content_preview}
+            hori = uno_read(lambda: frame.getPropertyValue("HoriOrient"), None)
+            if type(hori) is int and hori == 0:
+                x_pos = uno_read(lambda: frame.getPropertyValue("HoriOrientPosition"), None)
+                if type(x_pos) is int:
+                    result["x_mm"] = x_pos / 100
+            vert = uno_read(lambda: frame.getPropertyValue("VertOrient"), None)
+            if type(vert) is int and vert == 0:
+                y_pos = uno_read(lambda: frame.getPropertyValue("VertOrientPosition"), None)
+                if type(y_pos) is int:
+                    result["y_mm"] = y_pos / 100
+            return result
 
         frames = [entry(name, text_frames.getByName(name)) for name in text_frames.getElementNames()]
         for idx, shape, name in text_box_shapes(doc):
@@ -161,6 +219,25 @@ class FrameGetInfo(ToolWriterTextFramesBase):
         if owner is not None:
             result["shape_index"] = owner[0]
             result["shape_name"] = owner[1].getName()
+        for prop, key in (
+            ("HoriOrientPosition", "hori_orient_position_mm"),
+            ("VertOrientPosition", "vert_orient_position_mm"),
+        ):
+            pos_val = uno_read(lambda p=prop: anchored.getPropertyValue(p), None)
+            if type(pos_val) is int:
+                result[key] = pos_val / 100
+        for prop, key in (
+            ("HoriOrientRelation", "hori_orient_relation"),
+            ("VertOrientRelation", "vert_orient_relation"),
+            ("AnchorPageNo", "anchor_page_no"),
+        ):
+            rel_val = uno_read(lambda p=prop: anchored.getPropertyValue(p), None)
+            if type(rel_val) is int:
+                result[key] = rel_val
+        for prop, key in (("PositionProtected", "position_protected"), ("SizeProtected", "size_protected")):
+            prot_val = uno_read(lambda p=prop: anchored.getPropertyValue(p), None)
+            if type(prot_val) is bool:
+                result[key] = prot_val
         return result
 
 
@@ -168,7 +245,7 @@ class FrameSetProperties(ToolWriterTextFramesBase):
     """Resize, re-anchor, or set the orientation of a text frame."""
 
     name: str | None = "frame_set_properties"
-    description: str = "Resize, re-anchor, or set the orientation of a text frame. Not for Word text boxes (frame_list entries with shape_index): resize those with shape_upsert."
+    description: str = "Resize, re-anchor, set the orientation, or absolutely position (x_mm/y_mm) a text frame. Not for Word text boxes (frame_list entries with shape_index): resize/move those with shape_upsert."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -178,6 +255,11 @@ class FrameSetProperties(ToolWriterTextFramesBase):
             "anchor_type": {"type": "integer", "description": "Anchor type: 0=AT_PARAGRAPH, 1=AS_CHARACTER, 2=AT_PAGE, 3=AT_FRAME, 4=AT_CHARACTER."},
             "hori_orient": {"type": "integer", "description": "Raw UNO horizontal orientation integer."},
             "vert_orient": {"type": "integer", "description": "Raw UNO vertical orientation integer."},
+            "x_mm": {"type": "number", "description": "Absolute horizontal position in mm (sets HoriOrient=NONE; paragraph/page anchors only)."},
+            "y_mm": {"type": "number", "description": "Absolute vertical position in mm (sets VertOrient=NONE; paragraph/page anchors only)."},
+            "anchor_page_no": {"type": "integer", "description": "1-based page number (AT_PAGE anchors only)."},
+            "position_protected": {"type": "boolean", "description": "Protect the frame position."},
+            "size_protected": {"type": "boolean", "description": "Protect the frame size."},
         },
         "required": ["name"],
     }
@@ -216,6 +298,11 @@ class FrameSetProperties(ToolWriterTextFramesBase):
             if err is not None:
                 return err
 
+        effective_anchor = int(anchor_type) if anchor_type is not None else anchor_type_index(frame.getPropertyValue("AnchorType"))
+        position_err = _position_problem(kwargs, effective_anchor)
+        if position_err is not None:
+            return position_err
+
         pending: dict[str, tuple[str, Any]] = {}
         if width_mm is not None or height_mm is not None:
             current = frame.getPropertyValue("Size")
@@ -230,6 +317,18 @@ class FrameSetProperties(ToolWriterTextFramesBase):
             pending["hori_orient"] = ("HoriOrient", hori_orient)
         if vert_orient is not None:
             pending["vert_orient"] = ("VertOrient", vert_orient)
+        if kwargs.get("x_mm") is not None:
+            pending["hori_orient"] = ("HoriOrient", 0)
+            pending["hori_position"] = ("HoriOrientPosition", mm_to_unit(kwargs["x_mm"]))
+        if kwargs.get("y_mm") is not None:
+            pending["vert_orient"] = ("VertOrient", 0)
+            pending["vert_position"] = ("VertOrientPosition", mm_to_unit(kwargs["y_mm"]))
+        if kwargs.get("anchor_page_no") is not None:
+            pending["anchor_page_no"] = ("AnchorPageNo", int(kwargs["anchor_page_no"]))
+        if kwargs.get("position_protected") is not None:
+            pending["position_protected"] = ("PositionProtected", bool(kwargs["position_protected"]))
+        if kwargs.get("size_protected") is not None:
+            pending["size_protected"] = ("SizeProtected", bool(kwargs["size_protected"]))
 
         if not pending:
             return self._tool_error("No properties to set.", code="NO_CHANGES")
@@ -259,6 +358,13 @@ class FrameInsert(ToolWriterTextFramesBase):
             "width_mm": {"type": "number", "default": 80.0, "description": "Frame width in millimetres."},
             "height_mm": {"type": "number", "default": 30.0, "description": "Frame height in millimetres."},
             "anchor_type": {"type": "integer", "default": 0, "description": "Anchor type: 0=AT_PARAGRAPH, 1=AS_CHARACTER, 2=AT_PAGE, 3=AT_FRAME, 4=AT_CHARACTER."},
+            "x_mm": {"type": "number", "description": "Absolute horizontal position in mm (sets HoriOrient=NONE; paragraph/page anchors only)."},
+            "y_mm": {"type": "number", "description": "Absolute vertical position in mm (sets VertOrient=NONE; paragraph/page anchors only)."},
+            "hori_orient": {"type": "integer", "description": "Raw UNO horizontal orientation integer."},
+            "vert_orient": {"type": "integer", "description": "Raw UNO vertical orientation integer."},
+            "anchor_page_no": {"type": "integer", "description": "1-based page number (AT_PAGE anchors only)."},
+            "position_protected": {"type": "boolean", "description": "Protect the frame position."},
+            "size_protected": {"type": "boolean", "description": "Protect the frame size."},
         },
         "required": [],
     }
@@ -276,6 +382,11 @@ class FrameInsert(ToolWriterTextFramesBase):
             err = _validate_frame_measurement(param_name, val)
             if err is not None:
                 return err
+
+        assert anchor_type is not None
+        position_err = _position_problem(kwargs, int(anchor_type))
+        if position_err is not None:
+            return position_err
 
         doc = ctx.doc
         if frame_name:
@@ -308,6 +419,11 @@ class FrameInsert(ToolWriterTextFramesBase):
                     # inserted frame lets LibreOffice fill in the page it sits on
                     # (sw/source/core/frmedt/fefly1.cxx:lcl_FindAnchorPos).
                     frame.setPropertyValue("AnchorType", AT_PAGE)
+            if kwargs.get("hori_orient") is not None:
+                frame.setPropertyValue("HoriOrient", int(kwargs["hori_orient"]))
+            if kwargs.get("vert_orient") is not None:
+                frame.setPropertyValue("VertOrient", int(kwargs["vert_orient"]))
+            _apply_position(frame, kwargs)
             if frame_name:
                 # XNamed::setName is valid only after the frame is anchored (not a Name property).
                 frame.setName(frame_name)

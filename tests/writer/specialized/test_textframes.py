@@ -71,6 +71,9 @@ class FakeFrame:
         self.writes.append((name, value))
         self.props[name] = value
 
+    def getAnchor(self) -> MagicMock:
+        return MagicMock()
+
 
 def _ctx_for_frame(frame: Any) -> MagicMock:
     frames = MagicMock()
@@ -348,3 +351,66 @@ def test_frame_miss_lists_word_text_boxes():
         assert res["details"]["available"] == ["Plain", "Frame1"]
         assert "Frame1" in res["details"]["similar"]
     draw_page.remove.assert_not_called()
+
+
+def test_frame_set_properties_position_xy_and_protected():
+    frame = FakeFrame()
+    ctx = _ctx_for_frame(frame)
+    res = FrameSetProperties().execute(ctx, name="Box", x_mm=50, y_mm=30, position_protected=True)
+    assert res["status"] == "ok", res
+    writes = dict(frame.writes)
+    assert writes["HoriOrient"] == 0
+    assert writes["HoriOrientPosition"] == 5000
+    assert writes["VertOrient"] == 0
+    assert writes["VertOrientPosition"] == 3000
+    assert writes["PositionProtected"] is True
+    assert "hori_position" in res["updated"]
+
+
+def test_frame_set_properties_position_rejections():
+    ctx = _ctx_for_frame(FakeFrame())
+    tool = FrameSetProperties()
+    res = tool.execute(ctx, name="Box", x_mm=10, anchor_type=1)
+    assert res["code"] == "INVALID_PARAM"
+    res = tool.execute(ctx, name="Box", x_mm=10, hori_orient=3)
+    assert res["code"] == "INVALID_PARAM"
+    res = tool.execute(ctx, name="Box", anchor_page_no=2)
+    assert res["code"] == "INVALID_PARAM"
+    res = tool.execute(ctx, name="Box", anchor_page_no=0, anchor_type=2)
+    assert res["code"] == "INVALID_PARAM"
+
+
+def test_frame_set_properties_anchor_page_no_for_page_anchor():
+    frame = FakeFrame()
+    ctx = _ctx_for_frame(frame)
+    res = FrameSetProperties().execute(ctx, name="Box", anchor_type=2, anchor_page_no=3, size_protected=True)
+    assert res["status"] == "ok", res
+    writes = dict(frame.writes)
+    assert writes["AnchorPageNo"] == 3
+    assert writes["SizeProtected"] is True
+
+
+def test_frame_get_info_reports_position_fields(monkeypatch):
+    monkeypatch.setattr(textframes, "_frame_text", lambda frame, deletions, limit=None: "body")
+    frame = FakeFrame()
+    frame.props.update(
+        {
+            "HoriOrientPosition": 5000,
+            "VertOrientPosition": 3000,
+            "HoriOrientRelation": 1,
+            "VertOrientRelation": 8,
+            "AnchorPageNo": 2,
+            "PositionProtected": True,
+            "SizeProtected": False,
+        }
+    )
+    ctx = _ctx_for_frame(frame)
+    res = FrameGetInfo().execute(ctx, name="Box")
+    assert res["status"] == "ok", res
+    assert res["hori_orient_position_mm"] == 50.0
+    assert res["vert_orient_position_mm"] == 30.0
+    assert res["hori_orient_relation"] == 1
+    assert res["vert_orient_relation"] == 8
+    assert res["anchor_page_no"] == 2
+    assert res["position_protected"] is True
+    assert res["size_protected"] is False
