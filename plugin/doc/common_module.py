@@ -27,11 +27,12 @@ _TOOL_MODULES = (
     "plugin.doc.python_domain_specialized",
     "plugin.doc.peer_message",
     "plugin.doc.undo",
+    "plugin.doc.macro_tools",
 )
 
 
 class CommonModule(ModuleBase):
-    """Registers the shared document tools: research and search, tool_find, the python and research delegates, peer messaging, and undo."""
+    """Registers the shared document tools: research and search, tool_find, the python and research delegates, peer messaging, undo, and document macros."""
 
     def initialize(self, services: Any) -> None:
         for name in _TOOL_MODULES:
