@@ -69,16 +69,19 @@ def acquire_unless_cancelled(lock: threading.Lock, cancel: SendCancellation | No
     return True
 
 
-def wait_for_approval(event: threading.Event, cancel: SendCancellation | None, timeout: float = 0.2) -> bool:
-    """Block until *event* is set, or the send is stopped.
+def wait_for_approval(event: threading.Event, cancel: SendCancellation | None, timeout: float = 0.2, *, should_stop: Callable[[], bool] | None = None) -> bool:
+    """Block until *event* is set, or the send is stopped/aborted.
 
-    A set event wins a race with stop.
+    A set event wins a race with stop or *should_stop*.
     """
-    while not event.is_set():
+    while True:
+        if event.is_set():
+            return True
+        if should_stop is not None and should_stop():
+            return event.is_set()
         if is_cancelled(cancel):
-            return False
+            return event.is_set()
         event.wait(timeout)
-    return True
 
 
 class SendCancellation:

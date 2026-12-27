@@ -91,7 +91,7 @@ The core chatbot interaction relies heavily on threads to handle streaming LLM r
 
 - **`send_handlers.py`:** When a user sends a message, handlers (like `run_agent`, `run_search`, `run_direct_image`) run off the UI thread via `run_in_background` so external APIs do not block LibreOffice.
 - **`tool_loop.py`:** Manages the ReAct (Reasoning and Acting) loop.
-  - **Threads:** `run_in_background(..., dedicated=True)` for `llm-worker-*`, `llm-worker-final`, and async tools (`tool-async-*`). Those streams can last minutes and must not pin a pool slot.
+  - **Threads:** `run_in_background(..., dedicated=True)` for `llm-worker-*`, `llm-worker-final`, and async tools (`tool-async-*`). Those streams can last minutes and must not pin a pool slot. LLM and tool workers queue their `ERROR`/`TOOL_DONE` terminal item before re-raising a `BaseException`, so an unwinding worker cannot leave the drain waiting for a result that never arrives.
   - This architecture allows the UI to stay responsive while the system generates text chunk-by-chunk or waits for API responses.
 - **`web_research_firefox.py`:** Spawns one dedicated daemon reader thread (`run_in_background(..., name="firefox-bidi-reader", dedicated=True)`) per `FirefoxBidiClient` to read WebDriver BiDi responses and correlate command IDs under `_lock` for concurrent deep-research workers.
 

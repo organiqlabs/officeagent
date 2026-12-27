@@ -668,6 +668,38 @@ def _run_captured_llm_worker(spawn):
     batched.discard()
 
 
+def test_llm_worker_base_exception_queues_error_and_reraises():
+    from contextlib import contextmanager
+
+    from plugin.chatbot.tool_loop_actions import current_turn
+    from plugin.framework.send_cancellation import SendCancellation
+
+    panel, session = setup_mock_panel()
+    turn = current_turn(panel)
+    q: queue.Queue = queue.Queue()
+    turn.queue = q
+    turn.batcher = None
+    client = MagicMock()
+    client.config = {"api_key": "test"}
+    client.endpoint.return_value = "https://example.invalid/v1"
+    bound = (turn, session, SendCancellation(), lambda item: turn.put(item), lambda: False)
+
+    @contextmanager
+    def fake_lane(**_kwargs):
+        yield
+
+    def stream_call(*_args, **_kwargs):
+        raise SystemExit("stream died")
+
+    with patch("plugin.chatbot.tool_loop.llm_request_lane", fake_lane), patch("plugin.chatbot.tool_loop.get_config", side_effect=_compaction_off_config):
+        with pytest.raises(SystemExit):
+            ToolCallingMixin()._run_stream_worker(bound, batched=BatchingStreamQueue(q, batch_interval=10.0), client=client, max_tokens=100, resume_status="Thinking...", stream_call=stream_call, done_kind=StreamQueueKind.STREAM_DONE, error_log_msg="stream test")
+
+    item = q.get_nowait()
+    assert item[0] == StreamQueueKind.ERROR
+    assert "stream died" in item[1]["message"]
+
+
 def test_llm_worker_keeps_spawn_scope_after_next_send():
     def spawn(panel, q, client):
         ToolCallingMixin.spawn_llm_worker(panel, q, client, 100, [], 0)

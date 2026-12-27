@@ -661,6 +661,12 @@ class ToolCallingMixin:
         except Exception as e:
             log.exception(error_log_msg)
             emit((StreamQueueKind.ERROR, format_error_payload(e)))
+        except BaseException as e:
+            # Queue a terminal item before re-raising: an unwinding worker thread
+            # must not leave the drain waiting for a round that will never arrive.
+            log.exception(error_log_msg)
+            emit((StreamQueueKind.ERROR, format_error_payload(e)))
+            raise
 
     def spawn_llm_worker(self, batched: BatchingStreamQueue, client: LlmClient, max_tokens: int, tools: list[dict[str, Any]], round_num: int, force_compact: bool = False) -> None:
         """Spawn a background thread that streams the LLM response into the batcher."""

@@ -1,3 +1,4 @@
+import json
 import queue
 import threading
 from unittest.mock import MagicMock, Mock, patch
@@ -388,6 +389,29 @@ def _install_fake_main_registry():
 def _restore_main(patcher):
     if patcher is not None:
         patcher.stop()
+
+
+def test_tool_worker_base_exception_queues_failure_and_reraises():
+    host = FakeHost()
+
+    def execute_tool(*_args, **_kwargs):
+        raise SystemExit("tool died")
+
+    host._active_execute_tool_fn = execute_tool
+    started: list = []
+    interpreter = ToolLoopEffectInterpreter(host)
+    with patch("plugin.chatbot.tool_loop_actions.run_in_background", side_effect=_capture_background(started)):
+        interpreter.execute(SpawnToolWorkerEffect(call_id="call_1", func_name="apply_content", func_args_str="{}", func_args={}, is_async=False))
+
+    with pytest.raises(SystemExit):
+        started[0]()
+    item = host._active_q.get_nowait()
+    assert item[0] == StreamQueueKind.TOOL_DONE
+    assert item[1] == "call_1"
+    assert item[2] == "apply_content"
+    payload = json.loads(item[4])
+    assert payload["status"] == "error"
+    assert "tool died" in payload["message"]
 
 
 def test_sync_tool_returns_before_the_tool_finishes():
@@ -1937,6 +1961,28 @@ def test_inline_approval_bare_set_event_rejects():
     assert query == "q"
     assert q.get_nowait() == (StreamQueueKind.STOPPED,)
     assert q.empty()
+
+
+def test_inline_approval_waiter_unblocks_when_turn_aborts():
+    turn = TurnController(session=FakeSession())
+    q: queue.Queue = queue.Queue()
+    turn.queue = q
+    cancel = SendCancellation()
+    cb = inline_approval_callback(turn, cancel)
+    result: list[object] = []
+    thread = threading.Thread(target=lambda: result.append(cb("q", "web_search", {})))
+    thread.start()
+    try:
+        item = q.get(timeout=5)
+        assert item[0] == StreamQueueKind.APPROVAL_REQUIRED
+        turn.abort()
+        thread.join(timeout=1.0)
+        assert not thread.is_alive()
+        assert result == [(False, None)]
+        assert q.empty()
+    finally:
+        cancel.cancel()
+        thread.join(timeout=1.0)
 
 
 def test_tool_loop_actions_translate_status_and_document_errors(monkeypatch):

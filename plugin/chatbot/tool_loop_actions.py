@@ -736,9 +736,8 @@ def inline_approval_callback(turn: TurnController | None, cancel: SendCancellati
         event = threading.Event()
         if not put_for_turn(turn, (StreamQueueKind.APPROVAL_REQUIRED, query_for_engine, tool_name, event)):
             return (False, None)
-        # wait_for_approval also wakes on Stop: the Stop button cancels the scope
-        # without setting the event.
-        if not wait_for_approval(event, cancel) or not getattr(event, "approved", False):
+        # wait_for_approval also wakes on Stop (scope cancel) and turn abort.
+        if not wait_for_approval(event, cancel, should_stop=lambda: turn is None or not turn.alive) or not getattr(event, "approved", False):
             put_for_turn(turn, (StreamQueueKind.STOPPED,))
             return (False, None)
         return (True, getattr(event, "query_override", None))
@@ -1187,6 +1186,13 @@ class ToolLoopEffectInterpreter:
                 if not effect.is_async:
                     log.debug("sync tool failed name=%s elapsed_ms=%.1f", effect.func_name, (time.perf_counter() - t0) * 1000.0)
                 _queue_tool_failure(effect.call_id, effect.func_name, effect.func_args_str, e, turn)
+            except BaseException as e:
+                # Queue the failure before re-raising so an unwinding worker
+                # thread cannot leave the drain waiting for this call forever.
+                if not effect.is_async:
+                    log.debug("sync tool failed name=%s elapsed_ms=%.1f", effect.func_name, (time.perf_counter() - t0) * 1000.0)
+                _queue_tool_failure(effect.call_id, effect.func_name, effect.func_args_str, e, turn)
+                raise
 
         # Use the same dedicated worker as async tools. Calling the tool
         # on the drain thread skips pump_ui_idle, so Stop is not delivered

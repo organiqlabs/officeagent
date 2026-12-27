@@ -904,6 +904,37 @@ def _run_parallel(queries, run_web_agent, stop_checker, *, concurrency, llm_chat
     return _run_sub_queries_parallel(queries, worker_factory=lambda: (run_web_agent, llm_chat, lambda: None), stop_checker=stop_checker, acc=_ResearchAccumulator(), concurrency=concurrency, progress=ResearchProgress(max_sub_queries=5), status_callback=None)
 
 
+def _stop_guard(seconds: float = 5.0):
+    deadline = time.monotonic() + seconds
+    return lambda: time.monotonic() > deadline
+
+
+def test_worker_factory_failure_returns_error_instead_of_hanging():
+    calls: list[str] = []
+
+    def failing_factory():
+        calls.append("factory")
+        raise RuntimeError("worker setup failed")
+
+    result = _run_sub_queries_parallel([{"query": "q1", "researchGoal": "g1"}], worker_factory=failing_factory, stop_checker=_stop_guard(), acc=_ResearchAccumulator(), concurrency=1, progress=ResearchProgress(max_sub_queries=5), status_callback=None)
+    assert calls == ["factory"]
+    assert result is not None
+    assert result["status"] == "error"
+    assert "worker setup failed" in result["message"]
+    assert _alive_deep_threads() == []
+
+
+def test_worker_base_exception_returns_error_instead_of_hanging():
+    def fatal_agent(_query: str, _goal: str):
+        raise SystemExit("research worker died")
+
+    result = _run_sub_queries_parallel([{"query": "q1", "researchGoal": "g1"}], worker_factory=lambda: (fatal_agent, lambda _messages, _max=0: "", lambda: None), stop_checker=_stop_guard(), acc=_ResearchAccumulator(), concurrency=1, progress=ResearchProgress(max_sub_queries=5), status_callback=None)
+    assert result is not None
+    assert result["status"] == "error"
+    assert "research worker died" in result["message"]
+    assert _alive_deep_threads() == []
+
+
 def test_stop_cancels_sub_query_that_has_not_started():
     calls = []
     stop = {"on": False}

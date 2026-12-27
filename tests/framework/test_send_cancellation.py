@@ -38,6 +38,18 @@ def test_wait_for_approval_without_checker_waits_until_set():
     assert wait_for_approval(event, None, timeout=0.05) is True
 
 
+def test_wait_for_approval_should_stop_returns_false():
+    event = threading.Event()
+    assert wait_for_approval(event, None, timeout=0.01, should_stop=lambda: True) is False
+    assert event.is_set() is False
+
+
+def test_wait_for_approval_set_event_wins_over_should_stop():
+    event = threading.Event()
+    event.set()
+    assert wait_for_approval(event, None, timeout=0.01, should_stop=lambda: True) is True
+
+
 def test_send_cancellation_stops_registered_clients():
     scope = SendCancellation()
     client = MagicMock()

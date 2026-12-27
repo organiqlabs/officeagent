@@ -63,7 +63,7 @@ When **Prompt for Web Research** is enabled (`chatbot.prompt_for_web_research`),
 
 Before the Accept/Change/Reject wait, the sidebar response area shows a `Tool: web_search` line plus the search-engine preview sentence (`web_research_chat.web_search_engine_step_chat_text`). Commons queries use a Wikimedia Commons preview with the rewritten terms. Reject leaves that line in the transcript; Change appends a second preview for the edited query.
 
-Both the Web Research sidebar mode and the chat tool loop (including delegate `mcp`) use `tool_loop_actions.inline_approval_callback` on the worker and `show_inline_approval` in the drain. A turn that is already aborted returns not approved without showing a card, and Reject or Stop enqueues `STOPPED`.
+Both the Web Research sidebar mode and the chat tool loop (including delegate `mcp`) use `tool_loop_actions.inline_approval_callback` on the worker and `show_inline_approval` in the drain. A turn that is already aborted returns not approved without showing a card; a pending wait also ends when the turn is aborted, not only when the send scope is cancelled. Reject or Stop enqueues `STOPPED`.
 
 ## 3. Vendored Files Overview
 
@@ -153,7 +153,7 @@ The loop is ported from [gpt-researcher](https://github.com/assafelovic/gpt-rese
 
 1. **Round loop** (up to `chatbot.deep_research_max_rounds`, default 3):
    - **Breadth** — LLM generates N search queries per round (`chatbot.deep_research_breadth`, default 4). Round 1 generates the queries directly from the user query and the optional DuckDuckGo preview snippet (there is no separate planning call).
-   - **Parallel sub-queries** — up to `chatbot.deep_research_concurrency` shallow ReAct sub-agents run at once (global cap: `chatbot.deep_research_max_sub_queries`, default 14). The same `chatbot.deep_research_concurrency` key caps concurrent web research groups in main chat (forced to 1 on a local endpoint).
+   - **Parallel sub-queries** — up to `chatbot.deep_research_concurrency` shallow ReAct sub-agents run at once (global cap: `chatbot.deep_research_max_sub_queries`, default 14). The same `chatbot.deep_research_concurrency` key caps concurrent web research groups in main chat (forced to 1 on a local endpoint). A worker that fails during setup or exits with an unexpected `BaseException` reports a fatal error to the coordinator; if the pool stops before every query finishes, the run returns that error payload instead of waiting on results that cannot arrive.
    - **Per sub-query** — `_run_web_agent` with research goal, visited-URL dedup, and optional extra step budget.
    - **Extract** — LLM pulls learnings, citations, and source URLs from each sub-report.
    - **Assess** — LLM scores coverage (`chatbot.deep_research_quality_threshold`, default 7/10); stops early when sufficient or continues with gap-filling queries.

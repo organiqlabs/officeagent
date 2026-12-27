@@ -437,14 +437,16 @@ def _run_sub_queries_parallel(serp_queries: list[dict[str, str]], *, worker_fact
 
     workers = max(1, min(concurrency, len(serp_queries)))
     work_q: queue.Queue[dict[str, str]] = queue.Queue()
-    result_q: queue.Queue[tuple[dict[str, str], Any]] = queue.Queue()
+    worker_failure = object()
+    result_q: queue.Queue[tuple[Any, Any]] = queue.Queue()
 
     for sq in serp_queries:
         work_q.put(sq)
 
     def _worker_fn() -> None:
-        task_run_web_agent, task_llm_chat, worker_cleanup = worker_factory()
+        worker_cleanup: Callable[[], None] | None = None
         try:
+            task_run_web_agent, task_llm_chat, worker_cleanup = worker_factory()
             while True:
                 try:
                     sq = work_q.get_nowait()
@@ -455,13 +457,22 @@ def _run_sub_queries_parallel(serp_queries: list[dict[str, str]], *, worker_fact
                     result_q.put((sq, branch))
                 except Exception as exc:
                     result_q.put((sq, exc))
+        except BaseException as exc:
+            # Setup or an unexpected BaseException: tell the coordinator instead
+            # of dying while it waits for a result that will never arrive.
+            result_q.put((worker_failure, exc))
         finally:
-            worker_cleanup()
+            if worker_cleanup is not None:
+                try:
+                    worker_cleanup()
+                except Exception:
+                    log.exception("deep_research: worker cleanup failed")
 
     handles = [run_in_background(_worker_fn, name=f"deep-research-{idx}", dedicated=True) for idx in range(workers)]
 
     completed = 0
     total = len(serp_queries)
+    fatal_error: BaseException | None = None
 
     try:
         while completed < total:
@@ -469,6 +480,13 @@ def _run_sub_queries_parallel(serp_queries: list[dict[str, str]], *, worker_fact
             try:
                 sq, res = result_q.get(timeout=0.25)
             except queue.Empty:
+                if all(not handle.is_alive() for handle in handles):
+                    break
+                continue
+
+            if sq is worker_failure:
+                fatal_error = res
+                log.warning("deep_research: pool worker failed (%s): %s", type(res).__name__, res)
                 continue
 
             completed += 1
@@ -486,6 +504,9 @@ def _run_sub_queries_parallel(serp_queries: list[dict[str, str]], *, worker_fact
                 return branch["error"]
             if branch:
                 _merge_branch_results(acc, branch)
+        if completed < total:
+            failure = fatal_error or ToolExecutionError(_("Deep research worker stopped before completing its sub-queries."))
+            return format_error_payload(failure)
         return None
     finally:
         # Cancel unstarted work on Stop, then join the pool.
