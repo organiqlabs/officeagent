@@ -927,6 +927,7 @@ setattr(frame, "DispatchDescriptor", MockBase)
 setattr(frame, "DispatchResultState", _dispatch_result_state)
 setattr(frame, "XDispatch", MockXDispatch)
 setattr(frame, "XDispatchProvider", MockXDispatchProvider)
+setattr(frame, "XDispatchProviderInterceptor", MockBase)
 setattr(frame, "XStatusListener", MockXStatusListener)
 setattr(frame, "XTerminateListener", MockBase)
 

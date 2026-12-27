@@ -32,6 +32,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable
 
+from plugin.framework import dispatch_interceptor as dispatch_interceptor_module
 from plugin.framework import queue_executor, uno_context, uno_listeners
 
 log = logging.getLogger("writeragent.frame_session")
@@ -140,6 +141,8 @@ class FrameSession:
         self._leave: list[tuple[Any, Any, Any]] = []
         self._click_controller: Any = None
         self._click_handler: Any = None
+        self._dispatch_frame: Any = None
+        self._dispatch_interceptor: Any = None
         self._frame_listener: Any = None
         self._closed = False
         self._close_hooks: list[Callable[[], None]] = []
@@ -289,6 +292,7 @@ class FrameSession:
             if control is not None and control is not query:
                 self._attach_leave_query(control)
         self._attach_click_handler()
+        self._install_dispatch_interceptor()
         attached = 0
         if self._query_listener is not None:
             attached += 1
@@ -299,7 +303,51 @@ class FrameSession:
                 attached += 1
         if self._click_handler is not None:
             attached += 1
+        if self._dispatch_interceptor is not None:
+            attached += 1
         log.debug("frame session listeners n=%d", attached)
+
+    def dispatch_interceptor(self) -> Any:
+        """The frame dispatch interceptor this session registered, or None."""
+        return self._dispatch_interceptor
+
+    def _install_dispatch_interceptor(self) -> None:
+        """Register the dispatch interceptor on this session's frame once.
+
+        The registry starts empty (every command forwards to LibreOffice's
+        master provider); callers reach it through :meth:`dispatch_interceptor`
+        and add exact-URL handlers for the session's lifetime.
+        """
+        if not uno_listeners.HAVE_UNO or self.frame is None:
+            return
+        if self._dispatch_interceptor is not None and self._dispatch_frame is self.frame:
+            return
+        if self._dispatch_interceptor is not None:
+            self._release_dispatch_interceptor()
+        try:
+            interceptor = dispatch_interceptor_module.install_dispatch_interceptor(self.frame, {})
+        except Exception as exc:
+            if _is_attach_thread_violation(exc):
+                raise
+            log.debug("dispatch interceptor install", exc_info=True)
+            return
+        if interceptor is None:
+            return
+        self._dispatch_frame = self.frame
+        self._dispatch_interceptor = interceptor
+
+    def _release_dispatch_interceptor(self) -> None:
+        if self._dispatch_interceptor is None:
+            return
+        frame, interceptor = self._dispatch_frame, self._dispatch_interceptor
+        self._dispatch_frame = None
+        self._dispatch_interceptor = None
+        try:
+            dispatch_interceptor_module.release_dispatch_interceptor(frame, interceptor)
+        except Exception as exc:
+            if _is_attach_thread_violation(exc):
+                raise
+            log.debug("dispatch interceptor release", exc_info=True)
 
     def forget_listener(self, listener: Any) -> None:
         """Drop *listener* from this session. Do not call ``remove*``.
@@ -325,6 +373,11 @@ class FrameSession:
     def release_listeners(self) -> None:
         """Remove this session's listeners from controls that are still alive."""
         first_exc: BaseException | None = None
+        try:
+            self._release_dispatch_interceptor()
+        except Exception as exc:
+            # A thread violation must not skip the remaining removals.
+            first_exc = exc
         if self._query_listener is not None:
             first_exc = self._remove_keeping_first(first_exc, self._query_control, "removeFocusListener", self._query_listener)
         for control, mouse, focus in list(self._leave):
