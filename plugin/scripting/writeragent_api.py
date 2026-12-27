@@ -382,6 +382,7 @@ DOMAIN_TOOLS = {   'bookmarks': [   'bookmark_cleanup',
     'vision': ['image_extract_structure'],
     'writer': [   'apply_content',
                   'apply_style',
+                  'autocorrect_apply',
                   'comment_add',
                   'get_content',
                   'get_tree',
@@ -391,6 +392,7 @@ DOMAIN_TOOLS = {   'bookmarks': [   'bookmark_cleanup',
 
 TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'apply_style': ('writer', 'apply_style'),
+    'autocorrect_apply': ('writer', 'autocorrect_apply'),
     'bookmark_cleanup': ('bookmark', 'cleanup'),
     'bookmark_create': ('bookmark', 'create'),
     'bookmark_delete': ('bookmark', '__delitem__'),
@@ -3190,6 +3192,10 @@ class _WriterProxy:
             clear_direct (optional): Direct (hand-set) formatting on the target, ParagraphStyles only. 'none' keeps hand-set character formatting (font, size, emphasis); a style change still resets direct paragraph indents and alignment. 'style_props' drops direct font, size, paragraph indents/spacing and alignment so the style shows; bold, italic and colour stay. 'all' drops every direct override, like Ctrl+M; refused with target='full_document'. To drop hand-set formatting without changing the style, use style_format_text reset. One of: none, style_props, all.
         """
         return _result(call_host_tool("apply_style", style=style, family=family, target=target, old_content=old_content, case_sensitive=case_sensitive, all_matches=all_matches, occurrence=occurrence, clear_direct=clear_direct))
+
+    def autocorrect_apply(self) -> _Item:
+        """Apply LibreOffice AutoCorrect to the current Writer selection (the Send-time pinned selection when the sidebar sent the turn): known typo replacements from LibreOffice's autocorrect tables plus AutoCorrectApply for capitalization and symbols. Only text inside the selection changes; with just a caret it applies to the caret's paragraph. Returns the text before/after and how many word replacements the table made."""
+        return _result(call_host_tool("autocorrect_apply"))
 
     def get_content(self, *, scope: str = 'full', max_chars: int | None = None, start: int | None = None, end: int | None = None, include_images: bool = False) -> _Item:
         """Get document (or selection/range) content. Result includes document_length (counts the visible body text: body paragraphs and table cells, including hidden sections, one character per paragraph or cell break, without text deleted by pending tracked changes; text frames, footnote bodies, headers/footers and comment text are not counted) and length (HTML characters). scope: full, selection, or range (requires start, end as plain-text offsets in the document_length space). max_chars counts returned HTML and is approximate. The result may carry warning, truncated, hint, tracked_changes, tracked_changes_total, and tracked_changes_truncated. scope='selection' with nothing selected returns empty content plus a warning.
