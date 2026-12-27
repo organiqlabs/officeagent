@@ -742,6 +742,22 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
     if kwargs.get("line_transparency") is not None and hasattr(shape, "LineTransparence"):
         _try(failed_props, "line_transparency", lambda: shape.setPropertyValue("LineTransparence", int(kwargs["line_transparency"])))
 
+    # Shadow and soft edge (stored even while Shadow is off)
+    if kwargs.get("shadow") is not None and hasattr(shape, "Shadow"):
+        _try(failed_props, "shadow", lambda: shape.setPropertyValue("Shadow", bool(kwargs["shadow"])))
+    if kwargs.get("shadow_color") not in (None, ""):
+        shadow_color = parse_color_to_uno_int(kwargs["shadow_color"])
+        if shadow_color is None or not hasattr(shape, "ShadowColor"):
+            failed_props.append("shadow_color")
+        else:
+            _try(failed_props, "shadow_color", lambda: shape.setPropertyValue("ShadowColor", shadow_color))
+    if kwargs.get("shadow_blur") is not None and hasattr(shape, "ShadowBlur"):
+        _try(failed_props, "shadow_blur", lambda: shape.setPropertyValue("ShadowBlur", int(kwargs["shadow_blur"])))
+    if kwargs.get("shadow_transparence") is not None and hasattr(shape, "ShadowTransparence"):
+        _try(failed_props, "shadow_transparence", lambda: shape.setPropertyValue("ShadowTransparence", int(kwargs["shadow_transparence"])))
+    if kwargs.get("soft_edge_radius") is not None and hasattr(shape, "SoftEdgeRadius"):
+        _try(failed_props, "soft_edge_radius", lambda: shape.setPropertyValue("SoftEdgeRadius", int(kwargs["soft_edge_radius"])))
+
     # Line Start / End arrowheads
     for param, prefix in (("line_start", "LineStart"), ("line_end", "LineEnd")):
         marker = kwargs.get(param)
@@ -913,6 +929,11 @@ class UpsertShape(_AnyDocumentShapeTool):
             "v_align": {"type": "string", "enum": ["top", "center", "bottom"], "description": "Vertical text alignment inside the shape. Custom shapes, rectangle and ellipse default to center."},
             "wrap_text": {"type": "boolean", "description": "Wrap text at the shape width (on by default). Text boxes (text) always wrap."},
             "corner_radius": {"type": "integer", "description": "Corner radius, 1/100 mm. Only for rectangle and round-rectangle."},
+            "shadow": {"type": "boolean", "description": "Drop shadow on/off. Shadow color/blur/transparence are stored even when off."},
+            "shadow_color": color_param("Shadow color. Hex (#FF0000) or name (red)."),
+            "shadow_blur": {"type": "integer", "description": "Shadow blur radius, 1/100 mm (0 = hard shadow)."},
+            "shadow_transparence": {"type": "integer", "description": "Shadow transparency in percent (0 opaque, 100 invisible). Default 0."},
+            "soft_edge_radius": {"type": "integer", "description": "Soft-edge (feathered edge) radius, 1/100 mm. LibreOffice applies it on rectangles/custom shapes and silently ignores it elsewhere."},
             "rotation_angle": {"type": "number", "description": "Rotation in degrees, counter-clockwise on screen, about rotation_origin."},
             "rotation_origin": {
                 "type": ["string", "array"],
@@ -974,11 +995,17 @@ class UpsertShape(_AnyDocumentShapeTool):
             if isinstance(z, bool) or (isinstance(z, int) and z < 0) or (isinstance(z, str) and z not in ("front", "back")) or not isinstance(z, (int, str)):
                 return False, "Parameter 'z' must be 'front', 'back', or a non-negative integer"
 
-        for t_param in ("transparency", "line_transparency"):
+        for t_param in ("transparency", "line_transparency", "shadow_transparence"):
             if t_param in arguments:
                 tv = arguments[t_param]
                 if isinstance(tv, bool) or not isinstance(tv, int) or not (0 <= tv <= 100):
                     return False, f"Parameter '{t_param}' must be an integer between 0 and 100"
+
+        for n_param in ("shadow_blur", "soft_edge_radius"):
+            if n_param in arguments:
+                nv = arguments[n_param]
+                if isinstance(nv, bool) or not isinstance(nv, int) or nv < 0:
+                    return False, f"Parameter '{n_param}' must be a non-negative integer (1/100 mm)"
 
         if "gradient" in arguments:
             grad = arguments["gradient"]

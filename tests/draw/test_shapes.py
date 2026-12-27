@@ -2347,3 +2347,53 @@ def test_get_draw_summary_omits_text_when_get_string_fails():
     by_name = {row["name"]: row for row in res["shapes"]}
     assert by_name["good_box"]["text"] == "hello"
     assert "text" not in by_name["bad_box"]
+
+
+def test_apply_shape_properties_shadow_and_soft_edge() -> None:
+    shape = MagicMock()
+    shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    failed = _apply_shape_properties(
+        shape,
+        {"shadow": True, "shadow_color": "#123456", "shadow_blur": 500, "shadow_transparence": 40, "soft_edge_radius": 300},
+    )
+    assert failed == []
+    calls = [c.args for c in shape.setPropertyValue.call_args_list]
+    assert ("Shadow", True) in calls
+    assert ("ShadowColor", 0x123456) in calls
+    assert ("ShadowBlur", 500) in calls
+    assert ("ShadowTransparence", 40) in calls
+    assert ("SoftEdgeRadius", 300) in calls
+
+
+def test_apply_shape_properties_shadow_bad_color_fails() -> None:
+    shape = MagicMock()
+    shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    failed = _apply_shape_properties(shape, {"shadow_color": "not-a-color!!"})
+    assert failed == ["shadow_color"]
+
+
+def test_apply_shape_properties_shadow_runtime_failure_reported() -> None:
+    shape = MagicMock()
+    shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    shape.setPropertyValue.side_effect = RuntimeError("no shadow support")
+    failed = _apply_shape_properties(shape, {"shadow": True, "shadow_blur": 100})
+    assert failed == ["shadow", "shadow_blur"]
+
+
+def test_apply_shape_properties_shadow_disposal_propagates() -> None:
+    shape = MagicMock()
+    shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    shape.setPropertyValue.side_effect = DisposedException("gone")
+    with pytest.raises(DisposedException):
+        _apply_shape_properties(shape, {"shadow": True})
+
+
+def test_upsert_validate_shadow_params() -> None:
+    tool = UpsertShape()
+    base = {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 1000, "height": 1000}
+    ok, err = tool.validate({**base, "shadow": True, "shadow_blur": 0, "shadow_transparence": 100, "soft_edge_radius": 0})
+    assert ok, err
+    for bad in ({"shadow_transparence": 101}, {"shadow_transparence": -1}, {"shadow_transparence": True}, {"shadow_blur": -1}, {"shadow_blur": 1.5}, {"soft_edge_radius": -5}):
+        ok, err = tool.validate({**base, **bad})
+        assert not ok, bad
+        assert err
