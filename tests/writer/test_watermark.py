@@ -339,3 +339,24 @@ def test_remove_fails_closed_without_disposing_text_watermarks() -> None:
     assert res["status"] == "error"
     assert stale.disposed is False
     assert stale in shapes
+
+
+def test_picture_watermark_validation(tmp_path) -> None:
+    from unittest.mock import MagicMock
+
+    from plugin.writer.watermark import PageSetPictureWatermark
+
+    tool = PageSetPictureWatermark()
+    ctx = MagicMock()
+    ctx.doc = MagicMock()
+    image = tmp_path / "wm.png"
+    image.write_bytes(b"\x89PNG")
+
+    assert tool.execute(ctx)["code"] == "INVALID_PARAM"
+    assert tool.execute(ctx, clear=True, graphic_path=str(image))["code"] == "INVALID_PARAM"
+    assert tool.execute(ctx, graphic_path=str(tmp_path / "missing.png"))["code"] == "INVALID_PARAM"
+    assert tool.execute(ctx, graphic_url="https://example.com/wm.png")["code"] == "INVALID_PARAM"
+    assert tool.execute(ctx, graphic_path=str(image), angle=360)["code"] == "INVALID_PARAM"
+    assert tool.execute(ctx, graphic_path=str(image), transparency=True)["code"] == "INVALID_PARAM"
+    assert tool.execute(ctx, graphic_path=str(image), width_mm=0, height_mm=10)["code"] == "INVALID_PARAM"
+    assert tool.execute(ctx, graphic_path=str(image), width_mm=80)["code"] == "INVALID_PARAM"

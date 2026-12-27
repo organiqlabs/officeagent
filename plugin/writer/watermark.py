@@ -24,16 +24,20 @@ Drives LibreOffice's own ``.uno:Watermark`` dispatch and status query
 from __future__ import annotations
 
 import logging
+import math
 from typing import TYPE_CHECKING, Any, cast
 
 import uno
 import unohelper
+from com.sun.star.awt import Point, Size
 from com.sun.star.frame import XStatusListener
 
-from plugin.doc.compound_undo import UndoLock
+from plugin.doc.compound_undo import UndoLock, WriterCompoundUndo
 from plugin.framework.color import parse_color_to_uno_int
-from plugin.doc.visual_helpers import color_param
+from plugin.doc.visual_helpers import color_param, mm_to_unit
+from .page import _page_graphic_url
 from plugin.framework.errors import best_effort, is_disposal, uno_read
+from plugin.framework.i18n import _
 from plugin.framework.uno_context import create_property_value, execute_dispatch, resolve_uno_context
 from .recorded_edit import flag_style_unreviewed
 from .shape_text_search import iter_draw_shapes
@@ -130,6 +134,28 @@ def _watermark_shapes(doc: Any, prefix: str) -> list[Any]:
     return result
 
 
+def _picture_watermark_info(doc: Any) -> dict[str, Any] | None:
+    """Readable settings of the first Word picture watermark shape, or None."""
+    shapes = _watermark_shapes(doc, PICTURE_WATERMARK_PREFIX)
+    if not shapes:
+        return None
+    shape = shapes[0]
+    info: dict[str, Any] = {"name": uno_read(shape.getName, ""), "count": len(shapes)}
+    rotate = uno_read(lambda: shape.getPropertyValue("RotateAngle"), None)
+    if type(rotate) is int:
+        info["angle"] = (rotate // 100) % 360
+    transparency = uno_read(lambda: shape.getPropertyValue("Transparency"), None)
+    if type(transparency) is int:
+        info["transparency"] = transparency
+    size = uno_read(shape.getSize, None)
+    if size is not None:
+        info["size_mm"] = {"width": size.Width / 100, "height": size.Height / 100}
+    position = uno_read(shape.getPosition, None)
+    if position is not None:
+        info["position_mm"] = {"x": position.X / 100, "y": position.Y / 100}
+    return info
+
+
 def _dispose_shapes(shapes: list[Any]) -> int:
     """Dispose draw-page shapes, re-raising document disposal and logging other errors."""
     removed = 0
@@ -197,7 +223,7 @@ class PageGetWatermark(ToolWriterPageBase):
 
     name: str | None = "page_get_watermark"
     is_mutation: bool | None = False
-    description: str = "Read the document's text watermark (text, font, angle, transparency, color) and report whether a Word picture watermark exists."
+    description: str = "Read the document's text watermark (text, font, angle, transparency, color) and report any Word picture watermark (presence plus angle/transparency/size/position of the first shape)."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -205,7 +231,7 @@ class PageGetWatermark(ToolWriterPageBase):
         state = read_watermark(uno_ctx, ctx.doc)
         if state is None:
             return self._tool_error(_UNSUPPORTED_MSG, code="UNSUPPORTED")
-        return {"status": "ok", "watermark": _public_watermark(state), "picture_watermark": bool(_watermark_shapes(ctx.doc, PICTURE_WATERMARK_PREFIX))}
+        return {"status": "ok", "watermark": _public_watermark(state), "picture_watermark": bool(_watermark_shapes(ctx.doc, PICTURE_WATERMARK_PREFIX)), "picture_watermark_info": _picture_watermark_info(ctx.doc)}
 
 
 class PageSetWatermark(ToolWriterPageBase):
@@ -312,4 +338,135 @@ class PageSetWatermark(ToolWriterPageBase):
 
         result: dict[str, Any] = {"status": "ok", "watermark": _public_watermark(after), "picture_watermarks_removed": removed_pictures, "picture_watermark": bool(_watermark_shapes(ctx.doc, PICTURE_WATERMARK_PREFIX))}
         flag_style_unreviewed(result, ctx.doc)
+        return result
+
+
+class PageSetPictureWatermark(ToolWriterPageBase):
+    """Set or remove a picture watermark (a graphic shape named WordPictureWatermark* in every page style's header).
+
+    The ``.uno:Watermark`` dispatch has no image fields in this LibreOffice build
+    (its status carries exactly Text/Font/Angle/Transparency/Color - verified live),
+    so the picture is placed the way LibreOffice itself represents an imported Word
+    picture watermark: a ``GraphicObjectShape`` anchored AT_CHARACTER in the header
+    text with THROUGH wrap and Opaque off. DOCX export writes it back as a picture
+    watermark and reimport preserves name/anchor/angle/transparency (verified live).
+    """
+
+    name: str | None = "page_set_picture_watermark"
+    is_mutation: bool | None = True
+    description: str = (
+        "Set or remove the document's picture watermark. Pass a local image via graphic_path or a file:// graphic_url (the file must exist). "
+        "The image is placed as a WordPictureWatermark graphic shape in every page style's header (first/left variants when unshared), "
+        "anchored at the header start; position_x_mm/position_y_mm offset it from that anchor, width_mm+height_mm set its size (omit both for the image's natural size). "
+        "Angle is anticlockwise degrees (0-359, default 45); transparency is a percentage (0-100, default 50). "
+        "Setting a picture watermark removes any text watermark first (Word shows one watermark per document). "
+        "Like the text watermark it turns on headers (which clears the undo history) and is not recorded as a tracked change. "
+        "Pass clear=true to remove the picture watermark."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "graphic_path": {"type": "string", "description": "Local image file for the watermark (must exist)."},
+            "graphic_url": {"type": "string", "description": "file:// URL for the watermark image (alternative to graphic_path)."},
+            "angle": {"type": "integer", "minimum": 0, "maximum": 359, "description": "Anticlockwise rotation in degrees (default 45)."},
+            "transparency": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Transparency percentage (default 50)."},
+            "width_mm": {"type": "number", "description": "Watermark width in mm. Pass together with height_mm; omit both for natural size."},
+            "height_mm": {"type": "number", "description": "Watermark height in mm. Pass together with width_mm."},
+            "position_x_mm": {"type": "number", "description": "Horizontal offset in mm from the header anchor point."},
+            "position_y_mm": {"type": "number", "description": "Vertical offset in mm from the header anchor point."},
+            "clear": {"type": "boolean", "description": "Remove the picture watermark instead of setting one."},
+        },
+        "required": [],
+    }
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        clear = kwargs.get("clear") is True
+        graphic_url, graphic_err = _page_graphic_url(kwargs, "")
+        if graphic_err is not None:
+            return graphic_err
+        if clear and graphic_url is not None:
+            return self._tool_error("clear cannot be combined with graphic_path/graphic_url.", code="INVALID_PARAM", parameter="clear")
+        if not clear and graphic_url is None:
+            return self._tool_error("Pass graphic_path or graphic_url to set a picture watermark, or clear=true to remove it.", code="INVALID_PARAM", parameter="graphic_path")
+
+        angle_val, angle_err = _optional_int_in_range(kwargs, "angle", 0, 359)
+        if angle_err is not None:
+            return self._tool_error(angle_err, code="INVALID_PARAM", parameter="angle")
+        tr_val, tr_err = _optional_int_in_range(kwargs, "transparency", 0, 100)
+        if tr_err is not None:
+            return self._tool_error(tr_err, code="INVALID_PARAM", parameter="transparency")
+        # _optional_int_in_range accepts bool/float extremes only within range bounds; reject non-int numerics.
+        for param, val in (("angle", angle_val), ("transparency", tr_val)):
+            if val is not None and (isinstance(val, bool) or not isinstance(val, int)):
+                return self._tool_error("%s must be an integer." % param, code="INVALID_PARAM", parameter=param)
+
+        width_mm = kwargs.get("width_mm")
+        height_mm = kwargs.get("height_mm")
+        for param, val in (("width_mm", width_mm), ("height_mm", height_mm), ("position_x_mm", kwargs.get("position_x_mm")), ("position_y_mm", kwargs.get("position_y_mm"))):
+            if val is not None and (isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or (param.startswith("width") or param.startswith("height")) and val <= 0):
+                return self._tool_error("%s must be a finite number%s." % (param, " greater than 0" if param.startswith(("width", "height")) else ""), code="INVALID_PARAM", parameter=param)
+        if (width_mm is None) != (height_mm is None):
+            return self._tool_error("Pass width_mm and height_mm together, or omit both for the image's natural size.", code="INVALID_PARAM", parameter="width_mm" if width_mm is not None else "height_mm")
+
+        doc = ctx.doc
+        if clear:
+            with WriterCompoundUndo(doc, _("OfficeAgent: Remove picture watermark")):
+                removed = _dispose_shapes(_watermark_shapes(doc, PICTURE_WATERMARK_PREFIX))
+            result = {"status": "ok", "picture_watermark": False, "picture_watermark_info": None, "removed": removed}
+            flag_style_unreviewed(result, doc)
+            return result
+
+        # One watermark per document (Word semantics, same as page_set_watermark removes
+        # pictures): take an existing text watermark down first through its own tool.
+        state = read_watermark(resolve_uno_context(ctx), doc)
+        if state is not None and state["text"]:
+            removal = PageSetWatermark().execute(ctx, text="")
+            if removal.get("status") != "ok":
+                return removal
+
+        angle = 45 if angle_val is None else angle_val
+        transparency = 50 if tr_val is None else tr_val
+        page_styles = doc.getStyleFamilies().getByName("PageStyles")
+        placed = 0
+        with WriterCompoundUndo(doc, _("OfficeAgent: Set picture watermark")):
+            _dispose_shapes(_watermark_shapes(doc, PICTURE_WATERMARK_PREFIX))
+            counter = 1
+            for style_name in page_styles.getElementNames():
+                style = page_styles.getByName(style_name)
+                if uno_read(lambda: style.getPropertyValue("HeaderIsOn"), False) is not True:
+                    style.setPropertyValue("HeaderIsOn", True)
+                targets = ["HeaderText"]
+                if uno_read(lambda: style.getPropertyValue("FirstIsShared"), True) is False:
+                    targets.append("HeaderTextFirst")
+                if uno_read(lambda: style.getPropertyValue("HeaderIsShared"), True) is False:
+                    targets.append("HeaderTextLeft")
+                for target in targets:
+                    header_text = style.getPropertyValue(target)
+                    pic = doc.createInstance("com.sun.star.drawing.GraphicObjectShape")
+                    header_text.insertTextContent(header_text.getStart(), pic, False)
+                    pic.setName("%s%d" % (PICTURE_WATERMARK_PREFIX, counter))
+                    counter += 1
+                    pic.setPropertyValue("GraphicURL", graphic_url)
+                    pic.setPropertyValue("AnchorType", uno.Enum("com.sun.star.text.TextContentAnchorType", "AT_CHARACTER"))
+                    pic.setPropertyValue("RotateAngle", angle * 100)
+                    pic.setPropertyValue("Transparency", transparency)
+                    pic.setPropertyValue("TextWrap", uno.Enum("com.sun.star.text.WrapTextMode", "THROUGH"))
+                    pic.setPropertyValue("Opaque", False)
+                    if width_mm is not None and height_mm is not None:
+                        size = Size()
+                        size.Width = mm_to_unit(width_mm)
+                        size.Height = mm_to_unit(height_mm)
+                        pic.setSize(size)
+                    if kwargs.get("position_x_mm") is not None or kwargs.get("position_y_mm") is not None:
+                        point = Point()
+                        point.X = mm_to_unit(kwargs.get("position_x_mm") or 0)
+                        point.Y = mm_to_unit(kwargs.get("position_y_mm") or 0)
+                        pic.setPosition(point)
+                    placed += 1
+
+        info = _picture_watermark_info(doc)
+        if info is None:
+            return self._tool_error("LibreOffice did not keep the picture watermark shape.")
+        result = {"status": "ok", "picture_watermark": True, "picture_watermark_info": info, "shapes_placed": placed}
+        flag_style_unreviewed(result, doc)
         return result
