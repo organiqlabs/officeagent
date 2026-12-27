@@ -2583,3 +2583,40 @@ def test_upsert_validate_hatch_and_bitmap(tmp_path) -> None:
         ok, err = tool.validate({**base, **bad})
         assert not ok, bad
         assert err
+
+
+def test_summary_reports_hatch_and_bitmap_fills() -> None:
+    hatch_shape = MagicMock()
+    hatch_shape.Name = "HatchBox"
+    hatch_shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    hatch_shape.getPosition.return_value = SimpleNamespace(X=0, Y=0)
+    hatch_shape.getSize.return_value = SimpleNamespace(Width=1000, Height=1000)
+    hatch_shape.getString.return_value = ""
+    hatch_props = {
+        "FillStyle": SimpleNamespace(value="HATCH"),
+        "FillHatch": SimpleNamespace(Style=SimpleNamespace(value="DOUBLE"), Color=0x00FF00, Distance=150, Angle=4500),
+    }
+    hatch_shape.getPropertyValue.side_effect = lambda name: hatch_props[name]
+
+    bitmap_shape = MagicMock()
+    bitmap_shape.Name = "BitmapBox"
+    bitmap_shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    bitmap_shape.getPosition.return_value = SimpleNamespace(X=0, Y=0)
+    bitmap_shape.getSize.return_value = SimpleNamespace(Width=1000, Height=1000)
+    bitmap_shape.getString.return_value = ""
+    bitmap_props = {"FillStyle": SimpleNamespace(value="BITMAP"), "FillBitmapName": "Bitmap 1"}
+    bitmap_shape.getPropertyValue.side_effect = lambda name: bitmap_props[name]
+
+    page = MagicMock()
+    page.getCount.return_value = 2
+    page.getByIndex.side_effect = lambda i: hatch_shape if i == 0 else bitmap_shape
+    ctx = MagicMock()
+    ctx.doc = MagicMock()
+    ctx.active_page_index = 0
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls:
+        bridge_cls.return_value.resolve_page.return_value = (page, 0)
+        out = GetDrawSummary().execute(ctx, page=0)
+    assert out["status"] == "ok", out
+    hatch_row, bitmap_row = out["shapes"]
+    assert hatch_row["hatch"] == {"style": "double", "color": 0x00FF00, "distance": 150, "angle_deg": 45}
+    assert bitmap_row["bitmap_name"] == "Bitmap 1"

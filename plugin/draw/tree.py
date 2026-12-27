@@ -623,7 +623,7 @@ def build_shape_tree(xshapes: Any, base_index: str | None = None) -> list[dict[s
                     node[key] = {"name": _safe_attr(linked, "Name"), "text": (shape_text(linked) or "").strip()}
 
         style: dict[str, Any] = {}
-        for prop in ["FillColor", "FillStyle", "LineColor", "LineStyle", "ZOrder", "RotateAngle", "LineWidth", "LineStartName", "LineEndName", "Shadow", "ShadowColor", "ShadowBlur", "ShadowTransparence", "SoftEdgeRadius", "OnClick", "Bookmark", "Hyperlink"]:
+        for prop in ["FillColor", "FillStyle", "LineColor", "LineStyle", "ZOrder", "RotateAngle", "LineWidth", "LineStartName", "LineEndName", "Shadow", "ShadowColor", "ShadowBlur", "ShadowTransparence", "SoftEdgeRadius", "OnClick", "Bookmark", "Hyperlink", "FillBitmapName"]:
             val: Any = uno_read(lambda: shape.getPropertyValue(prop), None)
             if val is not None:
                 if prop in ("FillStyle", "LineStyle", "OnClick"):
@@ -643,6 +643,9 @@ def build_shape_tree(xshapes: Any, base_index: str | None = None) -> list[dict[s
                 style.pop(shadow_key, None)
         if not (type(style.get("SoftEdgeRadius")) is int and style["SoftEdgeRadius"]):
             style.pop("SoftEdgeRadius", None)
+
+        if style.get("FillStyle") != "BITMAP":
+            style.pop("FillBitmapName", None)
 
         # Click action details are noise unless an action is set.
         click_member = style.get("OnClick")

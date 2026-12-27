@@ -46,6 +46,7 @@ from plugin.writer.specialized_base import ToolWriterShapeBase, grouped_text_box
 from plugin.writer.style_values import para_adjust_to_uno
 from . import layout
 from .bridge import DrawBridge, page_box, page_size, printable_size, shape_has_text, shape_text
+from .shape_clone import fill_style_kind
 from .base import DRAW_PAGE_PROPERTY, ToolDrawShapeBase
 from .tree import (
     custom_geometry_is_empty,
@@ -340,6 +341,20 @@ class GetDrawSummary(_AnyDocumentShapeTool):
                 if text:
                     measure["text"] = text
                 info["measure"] = measure
+            fill_kind = fill_style_kind(uno_read(lambda: s.getPropertyValue("FillStyle"), None))
+            if fill_kind == "hatch":
+                hatch = uno_read(lambda: s.getPropertyValue("FillHatch"), None)
+                if hatch is not None:
+                    info["hatch"] = {
+                        "style": _enum_member_name(getattr(hatch, "Style", None)).lower(),
+                        "color": uno_read(lambda: int(hatch.Color), 0),
+                        "distance": uno_read(lambda: int(hatch.Distance), 0),
+                        "angle_deg": uno_read(lambda: int(hatch.Angle) / 100, 0),
+                    }
+            elif fill_kind == "bitmap":
+                bitmap_name = uno_read(lambda: str(s.getPropertyValue("FillBitmapName") or ""), "")
+                if bitmap_name:
+                    info["bitmap_name"] = bitmap_name
             if keep is not None:
                 info = {k: v for k, v in info.items() if k in keep}
             shapes.append(info)

@@ -643,3 +643,19 @@ def test_build_shape_tree_reports_click_action_in_style():
     plain_style = tree[1].get("style", {})
     assert "OnClick" not in plain_style
     assert "Bookmark" not in plain_style
+
+
+def test_build_shape_tree_bitmap_name_only_for_bitmap_fill():
+    bitmap_shape = _Shape(
+        "com.sun.star.drawing.RectangleShape",
+        name="Bmp",
+        props={"FillStyle": SimpleNamespace(value="BITMAP"), "FillBitmapName": "Bitmap 1"},
+    )
+    solid_shape = _Shape(
+        "com.sun.star.drawing.RectangleShape",
+        name="Solid",
+        props={"FillStyle": SimpleNamespace(value="SOLID"), "FillBitmapName": "Bitmap 1"},
+    )
+    tree = build_shape_tree(_Shapes([bitmap_shape, solid_shape]))
+    assert tree[0]["style"]["FillBitmapName"] == "Bitmap 1"
+    assert "FillBitmapName" not in tree[1].get("style", {})
