@@ -65,6 +65,11 @@ def validate_modules(manifests, project_root=None):
             if req not in known_providers:
                 raise ValueError(f"{yp}: requires: unresolved requirement {req!r}")
 
+        if m.get("settings_tab_label") is not None:
+            label = m["settings_tab_label"]
+            if not isinstance(label, str) or not label.strip():
+                raise ValueError(f"{yp}: settings_tab_label: must be a non-empty string")
+
         inline_target = m.get("config_inline")
         if inline_target is not None:
             if not isinstance(inline_target, str) or not inline_target.strip():
@@ -292,6 +297,8 @@ def generate_manifest_py(modules, output_path, *, librepy_flavor=False):
             entry["package"] = m["package"]
         if m.get("settings_tab") is False:
             entry["settings_tab"] = False
+        if m.get("settings_tab_label"):
+            entry["settings_tab_label"] = m["settings_tab_label"]
         if m.get("config_dialog"):
             entry["config_dialog"] = m["config_dialog"]
 

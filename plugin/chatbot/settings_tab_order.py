@@ -22,7 +22,7 @@ from typing import Any, Iterator
 
 # User-facing tab strip after General and Image (pages 1–2).
 # Speech is the first module tab so it sits immediately after Image.
-SETTINGS_TAB_MODULE_ORDER = ("audio", "doc", "chatbot", "embeddings", "mcp", "mcp_client", "scripting")
+SETTINGS_TAB_MODULE_ORDER = ("audio", "doc", "chatbot", "embeddings", "mcp", "agent_backend", "mcp_client", "scripting")
 
 
 def _build_inline_maps(modules: list[dict[str, Any]]) -> tuple[set[str], dict[str, list[dict[str, Any]]]]:

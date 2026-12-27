@@ -166,6 +166,9 @@ def _collect_strings_from_module_yaml_from_data(data: dict) -> list[str]:
     title = data.get("title")
     if isinstance(title, str) and title.strip():
         results.append(title.strip())
+    tab_label = data.get("settings_tab_label")
+    if isinstance(tab_label, str) and tab_label.strip():
+        results.append(tab_label.strip())
     config = data.get("config")
     if not isinstance(config, dict):
         return results

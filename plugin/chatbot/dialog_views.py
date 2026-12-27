@@ -608,7 +608,7 @@ class PptMasterDataTestListener(_CtxDlgActionListener):
 
 
 class OpenCodeConnectListener(_CtxDlgActionListener):
-    """Settings → MCP (Agent Backend): spawn OpenCode ACP and report the handshake."""
+    """Settings → ACP: spawn OpenCode ACP and report the handshake."""
 
     def on_action_performed(self, rEvent: Any) -> None:
         btn = get_optional(self._dlg, "agent_backend__connect_opencode")

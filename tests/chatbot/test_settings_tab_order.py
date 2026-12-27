@@ -30,3 +30,8 @@ def test_inline_children_make_their_target_a_tab_and_keep_manifest_order() -> No
     modules = [{"name": "host", "title": "Host", "config": {}}, {"name": "z_child", "config_inline": "host", "config": {"z": {"type": "bool"}}}, {"name": "a_child", "config_inline": "host", "config": {"a": {"type": "bool"}}}]
     assert [m["name"] for m in iter_settings_tab_modules(modules)] == ["host"]
     assert [m["name"] for m in iter_settings_field_modules(modules)] == ["host", "z_child", "a_child"]
+
+
+def test_agent_backend_tab_follows_mcp() -> None:
+    modules = [{"name": name, "title": name, "config": {"field": {"type": "bool"}}} for name in ("mcp_client", "agent_backend", "mcp", "scripting", "audio")]
+    assert [m["name"] for m in iter_settings_tab_modules(modules)] == ["audio", "mcp", "agent_backend", "mcp_client", "scripting"]

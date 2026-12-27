@@ -260,6 +260,23 @@ def test_mcp_client_fields_are_on_the_integrations_tab(tmp_path: Path) -> None:
     assert "mcp_client__servers" not in pages_by_id
 
 
+def test_agent_backend_fields_are_on_their_own_acp_tab(tmp_path: Path) -> None:
+    """ACP config lives on the ACP tab between MCP and Integrations, not on the MCP page."""
+    xdl_path, _ = _generate_settings_xdl(tmp_path)
+    root = ET.parse(xdl_path).getroot()
+    buttons = {el.get(f"{{{_DLG_NS}}}id"): el for el in root.iter() if el.get(f"{{{_DLG_NS}}}id")}
+    acp_tab = buttons["btn_tab_agent_backend"]
+    assert acp_tab.get(f"{{{_DLG_NS}}}value") == "ACP"
+    assert int(buttons["btn_tab_mcp"].get(f"{{{_DLG_NS}}}left")) < int(acp_tab.get(f"{{{_DLG_NS}}}left")) < int(buttons["btn_tab_mcp_client"].get(f"{{{_DLG_NS}}}left"))
+
+    pages_by_id = {el.get(f"{{{_DLG_NS}}}id"): el.get(f"{{{_DLG_NS}}}page") for el in root.iter() if el.get(f"{{{_DLG_NS}}}id")}
+    acp_page = pages_by_id["agent_backend__backend_id"]
+    assert acp_page != pages_by_id["mcp__mcp_enabled"]
+    for field in ("backend_id", "connect_opencode", "prompt_for_permission", "model"):
+        assert pages_by_id[f"agent_backend__{field}"] == acp_page
+    assert "sep_agent_backend" not in pages_by_id
+
+
 def test_search_tab_label(tmp_path: Path) -> None:
     xdl_path, _ = _generate_settings_xdl(tmp_path)
     root = ET.parse(xdl_path).getroot()

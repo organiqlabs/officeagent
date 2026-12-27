@@ -147,6 +147,15 @@ def test_validation_config_inline_empty_or_non_string():
         validate_modules(modules)
 
 
+def test_validation_settings_tab_label_empty_or_non_string():
+    modules = [{"name": "a", "settings_tab_label": "", "_yaml_path": "a/module.yaml"}]
+    with pytest.raises(ValueError, match="a/module.yaml: settings_tab_label: must be a non-empty string"):
+        validate_modules(modules)
+    modules = [{"name": "a", "settings_tab_label": 5, "_yaml_path": "a/module.yaml"}]
+    with pytest.raises(ValueError, match="a/module.yaml: settings_tab_label: must be a non-empty string"):
+        validate_modules(modules)
+
+
 def test_validation_config_inline_self():
     modules = [{"name": "a", "config_inline": "a", "_yaml_path": "a/module.yaml"}]
     with pytest.raises(ValueError, match="a/module.yaml: config_inline: cannot inline into self 'a'"):

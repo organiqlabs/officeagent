@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 16:57+0100\n"
+"POT-Creation-Date: 2026-12-27 10:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2260,6 +2260,10 @@ msgstr ""
 
 #: plugin/chatbot/web_research_deep.py
 msgid "Sources consulted:"
+msgstr ""
+
+#: plugin/chatbot/web_research_deep.py
+msgid "Deep research worker stopped before completing its sub-queries."
 msgstr ""
 
 #: plugin/chatbot/web_research_deep.py
@@ -6033,4 +6037,7 @@ msgid ""
 "Stops Docling processing of one document after this many seconds. A PDF "
 "keeps the pages finished so far; an image gives no text. Model download and "
 "loading do not count. 0 turns the limit off."
+msgstr ""
+
+msgid "ACP"
 msgstr ""
