@@ -626,3 +626,20 @@ def test_build_shape_tree_reports_shadow_in_style():
     assert "Shadow" not in plain_style
     assert "ShadowBlur" not in plain_style
     assert "SoftEdgeRadius" not in plain_style
+
+
+def test_build_shape_tree_reports_click_action_in_style():
+    linked = _Shape(
+        "com.sun.star.drawing.RectangleShape",
+        name="Link",
+        props={"OnClick": SimpleNamespace(value="DOCUMENT"), "Hyperlink": "https://example.com", "Bookmark": ""},
+    )
+    plain = _Shape("com.sun.star.drawing.RectangleShape", name="Plain", props={"OnClick": SimpleNamespace(value="NONE"), "Bookmark": "leftover"})
+    tree = build_shape_tree(_Shapes([linked, plain]))
+    style = tree[0]["style"]
+    assert style["OnClick"] == "DOCUMENT"
+    assert style["Hyperlink"] == "https://example.com"
+    assert "Bookmark" not in style
+    plain_style = tree[1].get("style", {})
+    assert "OnClick" not in plain_style
+    assert "Bookmark" not in plain_style

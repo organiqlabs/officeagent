@@ -220,6 +220,20 @@ def _apply_enhanced_custom_shape_type(shape: Any, custom_shape_type: str, adjust
         return f"{type(ex).__name__}: {ex}"
 
 
+def _enum_member_name(value: Any) -> str:
+    """Member name of a pyuno enum value (``CENTER`` from ``(…)('CENTER')``)."""
+    raw = getattr(value, "value", value)
+    if isinstance(raw, str) and raw:
+        return raw
+    text = str(value)
+    start = text.find("('")
+    if start >= 0:
+        end = text.find("')", start)
+        if end > start:
+            return text[start + 2 : end]
+    return ""
+
+
 class GetDrawSummary(_AnyDocumentShapeTool):
     name: str | None = "shape_get_summary"
     description: str = (
@@ -283,6 +297,13 @@ class GetDrawSummary(_AnyDocumentShapeTool):
             soft_edge = uno_read(lambda: s.getPropertyValue("SoftEdgeRadius"), None)
             if type(soft_edge) is int and soft_edge:
                 info["soft_edge_radius"] = soft_edge
+            click_name = _enum_member_name(uno_read(lambda: s.getPropertyValue("OnClick"), None))
+            if click_name and click_name != "NONE":
+                info["click_action"] = click_name.lower()
+                target_prop = "Hyperlink" if click_name == "DOCUMENT" else "Bookmark"
+                click_target = uno_read(lambda p=target_prop: str(s.getPropertyValue(p) or ""), "")
+                if click_target:
+                    info["click_target"] = click_target
             text = shape_text(s)
             # Keep empty text on box/text shapes as fill targets, but omit it on point shapes to avoid noise.
             if text is not None and (text or not _is_point_shape(shape_type)):

@@ -2447,7 +2447,7 @@ def test_apply_shape_properties_click_failure_and_disposal() -> None:
     shape = MagicMock()
     shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
 
-    def _fail_on_click(name: str, value: Any) -> None:
+    def _fail_on_click(name: str, value: object) -> None:
         if name == "OnClick":
             raise RuntimeError("no click action")
 
@@ -2479,3 +2479,27 @@ def test_upsert_validate_click_action_targets() -> None:
         ok, err = tool.validate({**base, **bad})
         assert not ok, bad
         assert err
+
+
+def test_summary_reports_click_action_and_target() -> None:
+    props = {"OnClick": SimpleNamespace(value="BOOKMARK"), "Bookmark": "TargetSlide", "Hyperlink": ""}
+    shape = MagicMock()
+    shape.Name = "LinkBox"
+    shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    shape.getPosition.return_value = SimpleNamespace(X=0, Y=0)
+    shape.getSize.return_value = SimpleNamespace(Width=1000, Height=1000)
+    shape.getString.return_value = ""
+    shape.getPropertyValue.side_effect = lambda name: props[name]
+    page = MagicMock()
+    page.getCount.return_value = 1
+    page.getByIndex.return_value = shape
+    ctx = MagicMock()
+    ctx.doc = MagicMock()
+    ctx.active_page_index = 0
+    with patch("plugin.draw.shapes.DrawBridge") as bridge_cls:
+        bridge_cls.return_value.resolve_page.return_value = (page, 0)
+        out = GetDrawSummary().execute(ctx, page=0)
+    assert out["status"] == "ok", out
+    row = out["shapes"][0]
+    assert row["click_action"] == "bookmark"
+    assert row["click_target"] == "TargetSlide"

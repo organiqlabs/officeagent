@@ -623,10 +623,10 @@ def build_shape_tree(xshapes: Any, base_index: str | None = None) -> list[dict[s
                     node[key] = {"name": _safe_attr(linked, "Name"), "text": (shape_text(linked) or "").strip()}
 
         style: dict[str, Any] = {}
-        for prop in ["FillColor", "FillStyle", "LineColor", "LineStyle", "ZOrder", "RotateAngle", "LineWidth", "LineStartName", "LineEndName", "Shadow", "ShadowColor", "ShadowBlur", "ShadowTransparence", "SoftEdgeRadius"]:
+        for prop in ["FillColor", "FillStyle", "LineColor", "LineStyle", "ZOrder", "RotateAngle", "LineWidth", "LineStartName", "LineEndName", "Shadow", "ShadowColor", "ShadowBlur", "ShadowTransparence", "SoftEdgeRadius", "OnClick", "Bookmark", "Hyperlink"]:
             val: Any = uno_read(lambda: shape.getPropertyValue(prop), None)
             if val is not None:
-                if prop in ("FillStyle", "LineStyle"):
+                if prop in ("FillStyle", "LineStyle", "OnClick"):
                     style[prop] = val.value
                 elif prop in ("FillColor", "LineColor", "ShadowColor") and isinstance(val, int) and val != -1:
                     style[prop] = f"#{val:06X}"
@@ -643,6 +643,17 @@ def build_shape_tree(xshapes: Any, base_index: str | None = None) -> list[dict[s
                 style.pop(shadow_key, None)
         if not (type(style.get("SoftEdgeRadius")) is int and style["SoftEdgeRadius"]):
             style.pop("SoftEdgeRadius", None)
+
+        # Click action details are noise unless an action is set.
+        click_member = style.get("OnClick")
+        click_name = click_member if isinstance(click_member, str) else getattr(click_member, "value", None)
+        if not (isinstance(click_name, str) and click_name and click_name != "NONE"):
+            for click_key in ("OnClick", "Bookmark", "Hyperlink"):
+                style.pop(click_key, None)
+        else:
+            for click_key in ("Bookmark", "Hyperlink"):
+                if not style.get(click_key):
+                    style.pop(click_key, None)
 
         # Flag CustomShapes with no Path/ViewBox: they will not paint and must be
         # recreated because shape_upsert(action="edit") does not re-apply geometry.
