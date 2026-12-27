@@ -312,7 +312,11 @@ _EXCEL_PY_DAG_META = "ExcelPyDagMeta"
 
 
 def _is_product_udprop(name: str) -> bool:
-    return name.startswith("OfficeAgent") or name == _EXCEL_PY_DAG_META
+    # Both prefixes are product-internal: pre-rename documents carry WriterAgent*
+    # properties, and shipped code still writes some (WriterAgentSessionID,
+    # WriterAgentGeometricRegistry, WriterAgentSpillRegistry, WriterAgentNotebookJson),
+    # so the OfficeAgent-only rename check leaked them into user_defined readback.
+    return name.startswith("OfficeAgent") or name.startswith("WriterAgent") or name == _EXCEL_PY_DAG_META
 
 
 class DocumentPropertiesGet(ToolBase):

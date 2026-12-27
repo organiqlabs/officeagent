@@ -482,6 +482,7 @@ def test_document_properties_get_hides_product_udprops():
     props = UserDefinedProperties()
     props.values["Visible"] = "yes"
     props.values["WriterAgentGrammarCache"] = "secret"
+    props.values["OfficeAgentGrammarCache"] = "secret2"
     doc = DocWithUserDefinedProperties(props)
 
     class _DocProps:
@@ -503,6 +504,9 @@ def test_document_properties_get_hides_product_udprops():
     assert res["user_defined"] == {"Visible": "yes"}
     assert "WriterAgentGrammarCache" in res["internal_omitted"]
     assert "WriterAgentGrammarCache" not in res["user_defined"]
+    # Pre-rename WriterAgent* props are still written by shipped code, so both prefixes hide.
+    assert "OfficeAgentGrammarCache" in res["internal_omitted"]
+    assert "OfficeAgentGrammarCache" not in res["user_defined"]
 
 
 def test_document_properties_set_writes_and_rejects_internal():
@@ -532,6 +536,10 @@ def test_document_properties_set_writes_and_rejects_internal():
     bad = DocumentPropertiesSet().execute(ctx, user_defined={"WriterAgentSecret": "nope"})
     assert bad["status"] == "error"
     assert bad["code"] == "INVALID_PARAM"
+
+    bad_new = DocumentPropertiesSet().execute(ctx, user_defined={"OfficeAgentSecret": "nope"})
+    assert bad_new["status"] == "error"
+    assert bad_new["code"] == "INVALID_PARAM"
 
 
 def test_document_properties_set_coerces_user_defined_numbers():
