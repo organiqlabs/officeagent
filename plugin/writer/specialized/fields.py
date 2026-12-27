@@ -174,7 +174,9 @@ class FieldsUpdateAll(ToolWriterFieldBase):
 
 class FieldsList(ToolWriterFieldBase):
     name: str | None = "field_list"
-    description: str = "List all text fields in the document: each row has its service, presentation, text content, properties, and (for fields backed by a field master) the master settings (variable name/content/value, database column). pending_deletion=true marks a field inside a pending tracked deletion."
+    description: str = (
+        "List all text fields in the document: each row has its service, presentation, text content, properties, and (for fields backed by a field master) the master settings (variable name/content/value, database column). pending_deletion=true marks a field inside a pending tracked deletion."
+    )
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -304,10 +306,7 @@ class FieldsDelete(ToolWriterFieldBase):
 
 _ARABIC_COUNT_FIELDS = frozenset({"PageCount", "PageCountRange", "WordCount", "CharacterCount", "ParagraphCount", "TableCount", "GraphicObjectCount", "EmbeddedObjectCount"})
 _DATABASE_FIELDS = frozenset({"DatabaseNextSet", "DatabaseNumberOfSet", "DatabaseSetNumber", "DatabaseName"})
-_VARIABLE_MASTER_SERVICES: dict[str, str] = {
-    "User": "com.sun.star.text.fieldmaster.User",
-    "SetExpression": "com.sun.star.text.fieldmaster.SetExpression",
-}
+_VARIABLE_MASTER_SERVICES: dict[str, str] = {"User": "com.sun.star.text.fieldmaster.User", "SetExpression": "com.sun.star.text.fieldmaster.SetExpression"}
 
 
 def _is_int(value: Any) -> bool:
@@ -409,7 +408,13 @@ class FieldsInsert(ToolWriterFieldBase):
         "type": "object",
         "properties": {
             "field": {"type": "string", "description": ("The exact name of the text field service to create, excluding the 'com.sun.star.text.textfield.' prefix. Examples: 'PageNumber', 'ConditionalText', 'SetExpression', 'GetExpression', 'User', 'DatabaseSetNumber'.")},
-            "properties": {"type": "object", "description": ("Optional dictionary of UNO properties to apply to the field. Example: {'NumberingType': 4} for Arabic numbering, {'Condition': '1 == 1', 'TrueContent': 'Yes', 'FalseContent': 'No'} for ConditionalText, {'VariableName': 'total', 'Content': '5'} for SetExpression, or {'Name': 'Client', 'Content': 'Acme'} for User."), "default": {}},
+            "properties": {
+                "type": "object",
+                "description": (
+                    "Optional dictionary of UNO properties to apply to the field. Example: {'NumberingType': 4} for Arabic numbering, {'Condition': '1 == 1', 'TrueContent': 'Yes', 'FalseContent': 'No'} for ConditionalText, {'VariableName': 'total', 'Content': '5'} for SetExpression, or {'Name': 'Client', 'Content': 'Acme'} for User."
+                ),
+                "default": {},
+            },
             **target_params("the field"),
         },
         "required": ["field"],
@@ -424,10 +429,7 @@ class FieldsInsert(ToolWriterFieldBase):
         if field_type == "Database":
             # meta/merge Database fields need a fieldmaster.Database (data source, command,
             # column). mail_merge_insert_field owns that path; do not create a second one.
-            return self._tool_error(
-                "Use mail_merge_insert_field to insert a Database merge field (it creates the required field master with data source, table, and column).",
-                code="INVALID_PARAM",
-            )
+            return self._tool_error("Use mail_merge_insert_field to insert a Database merge field (it creates the required field master with data source, table, and column).", code="INVALID_PARAM")
         if field_type == "ConditionalText":
             err = _validate_conditional_properties(properties)
             if err is not None:

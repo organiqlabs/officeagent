@@ -110,22 +110,8 @@ def test_fields_list_reads_service_conditional_and_db_properties(mock_ctx):
     field.supportsService.return_value = False
     field.getSupportedServiceNames.return_value = ["com.sun.star.text.textfield.ConditionalText"]
     field.getPresentation.side_effect = ["YES", "Conditional text 1 == 1 YES : NO"]
-    field.getPropertySetInfo.return_value.getProperties.return_value = [
-        SimpleNamespace(Name="Condition"),
-        SimpleNamespace(Name="TrueContent"),
-        SimpleNamespace(Name="FalseContent"),
-        SimpleNamespace(Name="DataBaseURL"),
-        SimpleNamespace(Name="DataCommandType"),
-        SimpleNamespace(Name="SetNumber"),
-    ]
-    values = {
-        "Condition": "1 == 1",
-        "TrueContent": "YES",
-        "FalseContent": "NO",
-        "DataBaseURL": "file:///db.odb",
-        "DataCommandType": 0,
-        "SetNumber": 2,
-    }
+    field.getPropertySetInfo.return_value.getProperties.return_value = [SimpleNamespace(Name="Condition"), SimpleNamespace(Name="TrueContent"), SimpleNamespace(Name="FalseContent"), SimpleNamespace(Name="DataBaseURL"), SimpleNamespace(Name="DataCommandType"), SimpleNamespace(Name="SetNumber")]
+    values = {"Condition": "1 == 1", "TrueContent": "YES", "FalseContent": "NO", "DataBaseURL": "file:///db.odb", "DataCommandType": 0, "SetNumber": 2}
     field.getPropertyValue.side_effect = lambda name: values.get(name)
     field.getAnchor.return_value = MagicMock()
     _attach_fields(mock_ctx.doc, field)
@@ -205,13 +191,7 @@ def test_fields_insert_property_disposal_propagates(mock_ctx):
 
 def test_fields_insert_conditional_text_validation_and_properties(mock_ctx):
     tool = FieldsInsert()
-    for props, needle in (
-        ({}, "Condition"),
-        ({"Condition": "   "}, "Condition"),
-        ({"Condition": 1}, "Condition"),
-        ({"Condition": "1 == 1", "TrueContent": 5}, "TrueContent"),
-        ({"Condition": "1 == 1", "FalseContent": None}, "FalseContent"),
-    ):
+    for props, needle in (({}, "Condition"), ({"Condition": "   "}, "Condition"), ({"Condition": 1}, "Condition"), ({"Condition": "1 == 1", "TrueContent": 5}, "TrueContent"), ({"Condition": "1 == 1", "FalseContent": None}, "FalseContent")):
         res = tool.execute(mock_ctx, field="ConditionalText", properties=props, target="selection")
         assert res["status"] == "error", (props, res)
         assert res["code"] == "INVALID_PARAM"
@@ -342,11 +322,7 @@ def test_fields_insert_get_expression_validates_existing_variable(mock_ctx):
     doc.getTextFieldMasters.return_value = masters
     tool = FieldsInsert()
 
-    for props, needle in (
-        ({}, "Content"),
-        ({"Content": "   "}, "Content"),
-        ({"Content": 5}, "Content"),
-    ):
+    for props, needle in (({}, "Content"), ({"Content": "   "}, "Content"), ({"Content": 5}, "Content")):
         res = tool.execute(mock_ctx, field="GetExpression", properties=props, target="selection")
         assert res["status"] == "error", (props, res)
         assert res["code"] == "INVALID_PARAM"

@@ -469,6 +469,46 @@ def test_field_insert_user_field_uno(ctx, doc):
 
 
 @native_test
+@with_native_doc("writer", reuse=False)
+def test_field_update_all_and_delete_gap_fields_uno(ctx, doc):
+    """field_update_all recalculates variables/conditional text; field_delete removes all new kinds."""
+    from plugin.writer.specialized.fields import FieldsDelete, FieldsList, FieldsUpdateAll
+
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    inserts = [
+        ("SetExpression", {"VariableName": "Flag", "Content": "1"}),
+        ("GetExpression", {"Content": "Flag"}),
+        ("ConditionalText", {"Condition": "Flag == 1", "TrueContent": "ON", "FalseContent": "OFF"}),
+        ("User", {"Name": "Client", "Content": "Alice"}),
+        ("DatabaseNextSet", {"DataBaseName": "Bib", "DataTableName": "biblio", "DataCommandType": 0, "Condition": "1 == 1"}),
+        ("DatabaseSetNumber", {"DataBaseName": "Bib", "DataTableName": "biblio", "DataCommandType": 0, "SetNumber": 2}),
+        ("DatabaseName", {"DataBaseName": "Bib", "DataTableName": "biblio", "DataCommandType": 0}),
+    ]
+    for field, props in inserts:
+        res = FieldsInsert().execute(tool_ctx, field=field, properties=props, target="end")
+        assert res["status"] == "ok", (field, res)
+    set_field = next(f for f in doc.getTextFields().createEnumeration() if f.supportsService("com.sun.star.text.textfield.SetExpression"))
+    get_field = next(f for f in doc.getTextFields().createEnumeration() if f.supportsService("com.sun.star.text.textfield.GetExpression"))
+    cond_field = next(f for f in doc.getTextFields().createEnumeration() if f.supportsService("com.sun.star.text.textfield.ConditionalText"))
+    assert get_field.getPresentation(False) == "1"
+    assert cond_field.getPresentation(False) == "ON"
+
+    set_field.setPropertyValue("Content", "2")
+    updated = FieldsUpdateAll().execute(tool_ctx)
+    assert updated["status"] == "ok" and updated["fields_refreshed"] == len(inserts), updated
+    assert get_field.getPresentation(False) == "2"
+    assert cond_field.getPresentation(False) == "OFF"
+
+    listed = FieldsList().execute(tool_ctx)
+    ids = [row["id"] for row in listed["fields"]]
+    assert len(ids) == len(inserts)
+    deleted = FieldsDelete().execute(tool_ctx, ids=ids, snapshot=listed["snapshot"])
+    assert deleted["status"] == "ok" and deleted["deleted_count"] == len(inserts), deleted
+    assert _count_text_fields(doc) == 0
+    assert doc.getText().getString().strip() == ""
+
+
+@native_test
 @with_native_doc("writer")
 def test_field_insert_bare_count_fields_arabic_uno(ctx, doc):
     """Bare PageCount and WordCount from field_insert default to Arabic digits, not letters."""
