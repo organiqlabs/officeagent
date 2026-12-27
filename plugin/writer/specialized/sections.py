@@ -163,6 +163,19 @@ def _background_fields(section: Any) -> dict[str, Any]:
     return fields
 
 
+def _link_fields(section: Any) -> dict[str, Any]:
+    file_link = uno_read(lambda: section.getPropertyValue("FileLink"), None)
+    return {
+        "file_url": uno_read(lambda: str(file_link.FileURL or ""), "") if file_link is not None else "",
+        "filter_name": uno_read(lambda: str(file_link.FilterName or ""), "") if file_link is not None else "",
+        "link_region": uno_read(lambda: str(section.getPropertyValue("LinkRegion") or ""), ""),
+        "link_display_name": uno_read(lambda: str(section.getPropertyValue("LinkDisplayName") or ""), ""),
+        "dde_command_type": uno_read(lambda: str(section.getPropertyValue("DDECommandType") or ""), ""),
+        "dde_command_file": uno_read(lambda: str(section.getPropertyValue("DDECommandFile") or ""), ""),
+        "dde_command_element": uno_read(lambda: str(section.getPropertyValue("DDECommandElement") or ""), ""),
+    }
+
+
 def _graphic_url(kwargs: dict[str, Any]) -> tuple[str | None, dict[str, Any] | None]:
     """Validated file:// URL from graphic_path/graphic_url, or an error dict."""
     path = str(kwargs.get("graphic_path") or "").strip()
@@ -270,6 +283,7 @@ class SectionGetInfo(ToolWriterSectionBase):
             **vis,
             **_margin_fields(section),
             "background": _background_fields(section),
+            "link": _link_fields(section),
             "parent_section": parent.getName() if parent is not None else None,
             "child_sections": [c.getName() for c in children],
         }
@@ -664,3 +678,112 @@ class SectionSetBackground(ToolWriterSectionBase):
                 section.setPropertyValue("BackGraphicLocation", uno.Enum("com.sun.star.style.GraphicLocation", location.upper()))
 
         return _commit(ctx, _("OfficeAgent: Set section background"), "set section background", "SET_SECTION_BACKGROUND_FAILED", mutate, lambda: {"status": "ok", "section_name": name, "background": _background_fields(section)})
+
+
+def _link_target_url(kwargs: dict[str, Any]) -> tuple[str | None, dict[str, Any] | None]:
+    """Validated file-link URL from file_path/file_url, or an error dict."""
+    path = str(kwargs.get("file_path") or "").strip()
+    url = str(kwargs.get("file_url") or "").strip()
+    if path and url:
+        return None, make_tool_error("Pass only one of file_path and file_url.", code="INVALID_PARAM", parameter="file_path")
+    if path:
+        if not os.path.isfile(path):
+            return None, make_tool_error("Linked file not found: %s" % path, code="INVALID_PARAM", parameter="file_path")
+        return "file://" + pathname2url(os.path.abspath(path)), None
+    if url:
+        parsed = urlparse(url)
+        if parsed.scheme == "file":
+            if not os.path.isfile(unquote(parsed.path)):
+                return None, make_tool_error("Linked file not found: %s" % unquote(parsed.path), code="INVALID_PARAM", parameter="file_url")
+        elif parsed.scheme not in ("http", "https"):
+            return None, make_tool_error("Unsupported linked-file URL scheme %r; use a local path, file://, http://, or https:// URL." % (parsed.scheme or "(none)"), code="INVALID_PARAM", parameter="file_url")
+        return url, None
+    return None, None
+
+
+class SectionSetLink(ToolWriterSectionBase):
+    """Link a section to an external file region or a DDE source, or clear the link."""
+
+    name: str | None = "section_set_link"
+    description: str = (
+        "Change a section's link mode. File link: file_path or file_url (local file must exist; http/https URLs allowed) "
+        "plus optional filter_name, link_region, and display_name — LibreOffice replaces the section content from the "
+        "linked source on update. DDE link: dde_command_type/file/element (setting the type converts the section and "
+        "clears any file link). clear_link=true removes both. Requires confirm=true; file and DDE params are mutually exclusive."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "description": "Name of the section."},
+            "file_path": {"type": "string", "description": "Local file to link (must exist)."},
+            "file_url": {"type": "string", "description": "file://, http://, or https:// URL to link (alternative to file_path)."},
+            "filter_name": {"type": "string", "description": "Import filter for the linked file; omit to let LibreOffice guess from the extension."},
+            "link_region": {"type": "string", "description": "Named region/section inside the linked file to show."},
+            "display_name": {"type": "string", "description": "Link display name shown in the Sections dialog."},
+            "dde_command_type": {"type": "string", "description": "DDE command type (e.g. 'p' paste, 'q', 'r'); setting it converts the section to a DDE link."},
+            "dde_command_file": {"type": "string", "description": "DDE application/document name."},
+            "dde_command_element": {"type": "string", "description": "DDE item/element name."},
+            "clear_link": {"type": "boolean", "description": "Remove file link and DDE link (content stays as currently shown)."},
+            "confirm": {"type": "boolean", "default": False, "description": "Must be true: linking can replace the section's content from the external source on update."},
+        },
+        "required": ["name"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        name: str = kwargs["name"]
+        clear_link = kwargs.get("clear_link") is True
+        file_url, url_err = _link_target_url(kwargs)
+        if url_err is not None:
+            return url_err
+        dde_params = [p for p in ("dde_command_type", "dde_command_file", "dde_command_element") if kwargs.get(p) is not None]
+        file_params = [p for p in ("filter_name", "link_region", "display_name") if kwargs.get(p) is not None]
+        if clear_link and (file_url is not None or dde_params or file_params):
+            return self._tool_error("clear_link=true cannot be combined with file link or DDE parameters.", code="INVALID_PARAM", parameter="clear_link")
+        if file_url is not None and dde_params:
+            return self._tool_error("File link and DDE link are mutually exclusive; pass only one mode.", code="INVALID_PARAM")
+        if file_params and dde_params:
+            return self._tool_error("filter_name/link_region/display_name belong to the file link; DDE uses dde_command_* parameters.", code="INVALID_PARAM")
+        if not clear_link and file_url is None and not dde_params and not file_params:
+            return self._tool_error("Nothing to set: pass file_path/file_url, DDE parameters, or clear_link=true.", code="INVALID_PARAM")
+        if kwargs.get("confirm") is not True:
+            return make_tool_error(
+                "Refusing to change the link of section '%s' without confirmation: linking replaces the section content from the external source when LibreOffice updates links. Re-call section_set_link with confirm=true only if the user wants this linked." % name,
+                code="CONFIRMATION_REQUIRED",
+            )
+
+        section = _section_or_error(self, ctx, name)
+        if isinstance(section, dict):
+            return section
+
+        def mutate() -> None:
+            if clear_link:
+                empty_link = uno.createUnoStruct("com.sun.star.text.SectionFileLink")
+                section.setPropertyValue("FileLink", empty_link)
+                section.setPropertyValue("LinkRegion", "")
+                section.setPropertyValue("DDECommandType", "")
+                section.setPropertyValue("DDECommandFile", "")
+                section.setPropertyValue("DDECommandElement", "")
+                return
+            if dde_params:
+                # Setting the type converts the section (any file link is
+                # dropped and its values become DDE defaults), so set the
+                # type first, then the explicit file/element values.
+                if kwargs.get("dde_command_type") is not None:
+                    section.setPropertyValue("DDECommandType", str(kwargs["dde_command_type"]))
+                if kwargs.get("dde_command_file") is not None:
+                    section.setPropertyValue("DDECommandFile", str(kwargs["dde_command_file"]))
+                if kwargs.get("dde_command_element") is not None:
+                    section.setPropertyValue("DDECommandElement", str(kwargs["dde_command_element"]))
+                return
+            if file_url is not None:
+                link = uno.createUnoStruct("com.sun.star.text.SectionFileLink")
+                link.FileURL = file_url
+                link.FilterName = str(kwargs.get("filter_name") or "")
+                section.setPropertyValue("FileLink", link)
+            if kwargs.get("link_region") is not None:
+                section.setPropertyValue("LinkRegion", str(kwargs["link_region"]))
+            if kwargs.get("display_name") is not None:
+                section.setPropertyValue("LinkDisplayName", str(kwargs["display_name"]))
+
+        return _commit(ctx, _("OfficeAgent: Set section link"), "set section link", "SET_SECTION_LINK_FAILED", mutate, lambda: {"status": "ok", "section_name": name, "link": _link_fields(section)})

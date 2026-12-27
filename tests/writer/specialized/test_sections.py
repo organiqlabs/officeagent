@@ -330,6 +330,12 @@ class _FakeSection:
             "SectionLeftMargin": 0,
             "SectionRightMargin": 0,
             "TextColumns": None,
+            "FileLink": SimpleNamespace(FileURL="", FilterName=""),
+            "LinkRegion": "",
+            "LinkDisplayName": "S",
+            "DDECommandType": "",
+            "DDECommandFile": "",
+            "DDECommandElement": "",
         }
         self.Name = "S"
 
@@ -399,3 +405,56 @@ def test_section_get_info_includes_background() -> None:
     assert res["background"]["back_color"] == 0x00FF00
     assert res["background"]["back_transparent"] is False
     assert res["background"]["has_back_graphic"] is False
+
+
+def test_section_set_link_requires_confirmation(tmp_path) -> None:
+    from plugin.writer.specialized.sections import SectionSetLink
+
+    section = _FakeSection()
+    target = tmp_path / "linked.txt"
+    target.write_text("linked body")
+    ctx = _section_ctx(section)
+    refused = SectionSetLink().execute(ctx, name="S", file_path=str(target))
+    assert refused["code"] == "CONFIRMATION_REQUIRED"
+    assert section.props["FileLink"].FileURL == ""
+
+    linked = SectionSetLink().execute(ctx, name="S", file_path=str(target), filter_name="Text", confirm=True)
+    assert linked["status"] == "ok", linked
+    assert section.props["FileLink"].FileURL.endswith("/linked.txt")
+    assert section.props["FileLink"].FilterName == "Text"
+    assert linked["link"]["file_url"].endswith("/linked.txt")
+
+
+def test_section_set_link_dde_and_clear() -> None:
+    from plugin.writer.specialized.sections import SectionSetLink
+
+    section = _FakeSection()
+    ctx = _section_ctx(section)
+    dde = SectionSetLink().execute(ctx, name="S", dde_command_type="p", dde_command_file="server", dde_command_element="item1", confirm=True)
+    assert dde["status"] == "ok", dde
+    assert section.props["DDECommandType"] == "p"
+    assert section.props["DDECommandFile"] == "server"
+    assert section.props["DDECommandElement"] == "item1"
+
+    cleared = SectionSetLink().execute(ctx, name="S", clear_link=True, confirm=True)
+    assert cleared["status"] == "ok", cleared
+    assert section.props["DDECommandType"] == ""
+    assert section.props["DDECommandFile"] == ""
+    assert getattr(section.props["FileLink"], "FileURL", "") == ""
+
+
+def test_section_set_link_validation(tmp_path) -> None:
+    from plugin.writer.specialized.sections import SectionSetLink
+
+    section = _FakeSection()
+    ctx = _section_ctx(section)
+    target = tmp_path / "linked.txt"
+    target.write_text("x")
+    both = SectionSetLink().execute(ctx, name="S", file_path=str(target), dde_command_type="p", confirm=True)
+    assert both["code"] == "INVALID_PARAM"
+    missing = SectionSetLink().execute(ctx, name="S", file_path=str(tmp_path / "missing.txt"), confirm=True)
+    assert missing["code"] == "INVALID_PARAM"
+    remote = SectionSetLink().execute(ctx, name="S", file_url="https://example.com/doc.txt", confirm=True)
+    assert remote["status"] == "ok", remote
+    assert section.props["FileLink"].FileURL == "https://example.com/doc.txt"
+    assert SectionSetLink().execute(ctx, name="S", confirm=True)["code"] == "INVALID_PARAM"
