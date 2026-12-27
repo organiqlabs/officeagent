@@ -21,7 +21,10 @@ from __future__ import annotations
 import fnmatch
 import logging
 import math
+import os
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
+from urllib.parse import unquote, urlparse
+from urllib.request import pathname2url
 
 import uno
 from com.sun.star.awt import Point, Size
@@ -685,12 +688,56 @@ def _clear_shape_fill_color(shape: Any) -> None:
     shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "NONE"))
 
 
+def _bitmap_url_from_kwargs(kwargs: dict[str, Any]) -> str:
+    path = str(kwargs.get("bitmap_path") or "").strip()
+    if path:
+        return "file://" + pathname2url(os.path.abspath(path))
+    return str(kwargs.get("bitmap_url") or "").strip()
+
+
+def _bitmap_problem(kwargs: dict[str, Any]) -> str | None:
+    """Validation message for bitmap_path/bitmap_url, or None when usable."""
+    path = str(kwargs.get("bitmap_path") or "").strip()
+    url = str(kwargs.get("bitmap_url") or "").strip()
+    if path and url:
+        return "Pass only one of bitmap_path and bitmap_url."
+    if path:
+        if not os.path.isfile(path):
+            return "Bitmap file not found: %s" % path
+        return None
+    if url:
+        parsed = urlparse(url)
+        if parsed.scheme != "file":
+            return "Only local bitmap files are supported: bitmap_url must be a file:// URL (or use bitmap_path)."
+        if not os.path.isfile(unquote(parsed.path)):
+            return "Bitmap file not found: %s" % unquote(parsed.path)
+    return None
+
+
 def _apply_shape_fill_style(shape: Any, kwargs: dict[str, Any]) -> None:
     style_str = (kwargs.get("fill_style") or "solid").lower()
     if style_str in ("none", "transparent"):
         shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "NONE"))
     elif style_str == "solid":
         shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "SOLID"))
+    elif style_str == "hatch":
+        hatch = shape.getPropertyValue("FillHatch")
+        if kwargs.get("hatch_color") is not None:
+            hatch_color = parse_color_to_uno_int(kwargs["hatch_color"])
+            if hatch_color is None:
+                raise ValueError("hatch_color is not a recognizable color")
+            setattr(hatch, "Color", hatch_color)
+        if kwargs.get("hatch_distance") is not None:
+            setattr(hatch, "Distance", int(kwargs["hatch_distance"]))
+        if kwargs.get("hatch_angle") is not None:
+            setattr(hatch, "Angle", int(float(kwargs["hatch_angle"]) * 100) % 36000)
+        if kwargs.get("hatch_style") is not None:
+            setattr(hatch, "Style", uno.Enum("com.sun.star.drawing.HatchStyle", str(kwargs["hatch_style"]).strip().upper()))
+        shape.setPropertyValue("FillHatch", hatch)
+        shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "HATCH"))
+    elif style_str == "bitmap":
+        shape.setPropertyValue("FillBitmapURL", _bitmap_url_from_kwargs(kwargs))
+        shape.setPropertyValue("FillStyle", _drawing_enum("FillStyle", "BITMAP"))
 
 
 def _apply_shape_gradient(shape: Any, rgb_stops: list[int], angle_deg: float) -> None:
@@ -972,7 +1019,13 @@ class UpsertShape(_AnyDocumentShapeTool):
             "flip_v": {"type": "boolean", "description": "Mirror a preset shape vertically in place (custom shapes only)."},
             "text": {"type": "string", "description": "Text content"},
             "fill_color": color_param("Fill color. Hex (#FF0000) or name (red)"),
-            "fill_style": {"type": "string", "enum": ["solid", "transparent", "none"], "description": "Fill style"},
+            "fill_style": {"type": "string", "enum": ["solid", "transparent", "none", "hatch", "bitmap"], "description": "Fill style. 'hatch' uses hatch_* below, 'bitmap' uses bitmap_path/bitmap_url; 'gradient' fills come from the gradient param."},
+            "hatch_color": color_param("Hatch line color (fill_style='hatch' only)."),
+            "hatch_distance": {"type": "integer", "description": "Hatch line distance in 1/100 mm (fill_style='hatch' only)."},
+            "hatch_angle": {"type": "number", "description": "Hatch angle in degrees (fill_style='hatch' only)."},
+            "hatch_style": {"type": "string", "enum": ["single", "double", "triple"], "description": "Hatch line style (fill_style='hatch' only)."},
+            "bitmap_path": {"type": "string", "description": "Local image file for a bitmap fill (fill_style='bitmap' only; must exist)."},
+            "bitmap_url": {"type": "string", "description": "file:// URL for a bitmap fill (fill_style='bitmap' only; alternative to bitmap_path)."},
             "gradient": {"type": "array", "items": color_param("Gradient stop color"), "description": "Two or more colours for a linear gradient fill, evenly spaced"},
             "gradient_angle": {"type": "number", "description": "Gradient direction in degrees."},
             "transparency": {"type": "integer", "description": "Fill transparency in percent (0 opaque, 100 invisible)."},
@@ -1103,6 +1156,27 @@ class UpsertShape(_AnyDocumentShapeTool):
                 return False, "Cannot combine 'gradient' with fill_style='none' or 'transparent'"
         elif "gradient_angle" in arguments:
             return False, "Parameter 'gradient_angle' requires 'gradient'"
+
+        fill_style_name = str(arguments.get("fill_style") or "").lower()
+        hatch_params = [p for p in ("hatch_color", "hatch_distance", "hatch_angle", "hatch_style") if p in arguments]
+        if hatch_params and fill_style_name != "hatch":
+            return False, "Parameters %s require fill_style='hatch'" % ", ".join("'%s'" % p for p in hatch_params)
+        if "hatch_distance" in arguments:
+            hd = arguments["hatch_distance"]
+            if isinstance(hd, bool) or not isinstance(hd, int) or hd < 0:
+                return False, "Parameter 'hatch_distance' must be a non-negative integer (1/100 mm)"
+        if "hatch_angle" in arguments:
+            ha = arguments["hatch_angle"]
+            if isinstance(ha, bool) or not isinstance(ha, (int, float)):
+                return False, "Parameter 'hatch_angle' must be a number (degrees)"
+        if "bitmap_path" in arguments or "bitmap_url" in arguments:
+            if fill_style_name != "bitmap":
+                return False, "Parameters 'bitmap_path'/'bitmap_url' require fill_style='bitmap'"
+            bitmap_problem = _bitmap_problem(arguments)
+            if bitmap_problem is not None:
+                return False, bitmap_problem
+        elif fill_style_name == "bitmap":
+            return False, "Parameter 'bitmap_path' or 'bitmap_url' is required for fill_style='bitmap'"
 
         ro = arguments.get("rotation_origin")
         if ro is not None:

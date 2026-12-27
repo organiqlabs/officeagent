@@ -2526,3 +2526,60 @@ def test_summary_reports_measure_shape() -> None:
     assert out["status"] == "ok", out
     row = out["shapes"][0]
     assert row["measure"] == {"kind": "standard", "unit": "mm", "text": "80.0 mm"}
+
+
+def test_apply_shape_properties_hatch_fill() -> None:
+    shape = MagicMock()
+    shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    hatch = SimpleNamespace(Color=0, Distance=0, Angle=0, Style="SINGLE")
+    shape.getPropertyValue.side_effect = lambda name: hatch if name == "FillHatch" else MagicMock()
+    failed = _apply_shape_properties(
+        shape,
+        {"fill_style": "hatch", "hatch_color": "#00FF00", "hatch_distance": 150, "hatch_angle": 45, "hatch_style": "double"},
+    )
+    assert failed == [], failed
+    assert hatch.Color == 0x00FF00
+    assert hatch.Distance == 150
+    assert hatch.Angle == 4500
+    calls = [c.args for c in shape.setPropertyValue.call_args_list]
+    assert ("FillHatch", hatch) in calls
+    assert calls[-1][0] == "FillStyle"
+
+
+def test_apply_shape_properties_bitmap_fill_and_clear_to_solid(tmp_path) -> None:
+    image = tmp_path / "fill.png"
+    image.write_bytes(b"\x89PNG")
+    shape = MagicMock()
+    shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
+    failed = _apply_shape_properties(shape, {"fill_style": "bitmap", "bitmap_path": str(image)})
+    assert failed == [], failed
+    calls = [c.args for c in shape.setPropertyValue.call_args_list]
+    bitmap_calls = [c for c in calls if c[0] == "FillBitmapURL"]
+    assert bitmap_calls and bitmap_calls[0][1].startswith("file://") and bitmap_calls[0][1].endswith("/fill.png")
+
+    failed = _apply_shape_properties(shape, {"fill_style": "solid", "fill_color": "#FF0000"})
+    assert failed == [], failed
+    calls = [c.args for c in shape.setPropertyValue.call_args_list]
+    assert ("FillColor", 0xFF0000) in calls
+
+
+def test_upsert_validate_hatch_and_bitmap(tmp_path) -> None:
+    tool = UpsertShape()
+    base = {"action": "create", "shape_type": "rectangle", "x": 0, "y": 0, "width": 1000, "height": 1000}
+    ok, err = tool.validate({**base, "fill_style": "hatch", "hatch_color": "#00FF00", "hatch_distance": 100})
+    assert ok, err
+    image = tmp_path / "fill.png"
+    image.write_bytes(b"\x89PNG")
+    ok, err = tool.validate({**base, "fill_style": "bitmap", "bitmap_path": str(image)})
+    assert ok, err
+    for bad in (
+        {"fill_style": "solid", "hatch_color": "#00FF00"},
+        {"fill_style": "hatch", "hatch_distance": -1},
+        {"fill_style": "bitmap"},
+        {"fill_style": "solid", "bitmap_path": str(image)},
+        {"fill_style": "bitmap", "bitmap_path": str(tmp_path / "missing.png")},
+        {"fill_style": "bitmap", "bitmap_url": "https://example.com/fill.png"},
+    ):
+        ok, err = tool.validate({**base, **bad})
+        assert not ok, bad
+        assert err
