@@ -27,13 +27,16 @@ service. See docs/writer/document-management.md for the probed behaviour.
 from __future__ import annotations
 
 import logging
+import os
 from typing import TYPE_CHECKING, Any
 
 from plugin.doc.document_file_tools import AbortPrompts
-from plugin.doc.document_research import document_entry
+from plugin.doc.document_research import document_entry, resolve_file_target
+from plugin.doc.text_helpers import held_redlines, iter_elements, redline_endpoints
 from plugin.framework.doc_type import is_writer
 from plugin.framework.errors import is_disposal, make_tool_error, uno_read
-from plugin.framework.uno_context import create_property_value, get_desktop
+from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
+from plugin.framework.uno_context import create_property_value, execute_dispatch, get_desktop, resolve_document_by_url, uno_same
 
 from ..specialized_base import ToolWriterDocumentManagementBase
 
@@ -230,3 +233,287 @@ class DocumentVersionOpen(ToolWriterDocumentManagementBase):
         if model is None:
             return self._tool_error("LibreOffice returned no document for version %d." % index, code="OPEN_FAILED")
         return {"status": "ok", "version": rows[index - 1], "document": document_entry(model)}
+
+
+def _existing_file(tool: ToolWriterDocumentManagementBase, kwargs: dict[str, Any]) -> tuple[str, str] | dict[str, Any]:
+    """Resolve file_path/file_url to (path, url), or return an error payload."""
+    if kwargs.get("file_path") is not None and kwargs.get("file_url") is not None:
+        return tool._tool_error("Pass only one of file_path and file_url.", code="INVALID_PARAM")
+    raw = kwargs.get("file_path") or kwargs.get("file_url") or ""
+    target = resolve_file_target(str(raw))
+    if target is None:
+        return tool._tool_error("Path must be an absolute file path or file:// URL.", code="INVALID_PATH")
+    path, url = target
+    if not os.path.isfile(path):
+        return tool._tool_error("File not found: %s" % path, code="FILE_NOT_FOUND")
+    return path, url
+
+
+def _redline_count(doc: Any) -> int:
+    return int(uno_read(lambda: doc.getRedlines().getCount(), 0) or 0)
+
+
+def _run_dispatch(tool: ToolWriterDocumentManagementBase, ctx: ToolContext, command: str, args: tuple[Any, ...]) -> tuple[tuple[Any, Any], None] | tuple[None, dict[str, Any]]:
+    """Run a dispatch on the current document's frame; (state, result) or an error payload."""
+    controller = uno_read(lambda: ctx.doc.getCurrentController(), None)
+    if controller is None:
+        return None, tool._tool_error(
+            "This document has no visible Writer window to run %s on. Open it in LibreOffice first." % command,
+            code="NO_CONTROLLER",
+        )
+    try:
+        res = execute_dispatch(ctx.ctx, controller, command, args)
+    except Exception as exc:
+        if is_disposal(exc):
+            raise
+        log.exception("%s dispatch failed", command)
+        return None, tool._tool_error("Running %s failed: %s" % (command, exc), code="DISPATCH_FAILED")
+    if res is None:
+        return None, tool._tool_error("%s was not handled by this document." % command, code="DISPATCH_FAILED")
+    return (getattr(res, "State", None), getattr(res, "Result", None)), None
+
+
+class DocumentCompare(ToolWriterDocumentManagementBase):
+    """Compare the current document against a file or a stored version, as tracked changes."""
+
+    name: str | None = "document_compare"
+    description: str = (
+        "Compare the current Writer document with another Writer file (file_path/file_url) or with one of its own stored "
+        "versions (version_index from document_version_list), using LibreOffice's native compare: differences land in the "
+        "current document as tracked changes you can review with tracking_list. Comparing with the document's own path "
+        "compares against the open document itself; use version_index for a stored snapshot. One undo step removes the "
+        "comparison changes. The current document is saved nowhere by this tool."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "file_path": {"type": "string", "description": "Absolute path of the Writer file to compare against."},
+            "file_url": {"type": "string", "description": "file:// URL of the Writer file to compare against (alternative to file_path)."},
+            "version_index": {"type": "integer", "description": "1-based stored version of the current document to compare against."},
+        },
+        "required": [],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        err = _check_writer(self, ctx)
+        if err is not None:
+            return err
+        doc = ctx.doc
+        if uno_read(lambda: doc.isReadonly(), False):
+            return self._tool_error("Document is read-only, and compare would add tracked changes to it.", code="READ_ONLY")
+        has_file = kwargs.get("file_path") is not None or kwargs.get("file_url") is not None
+        has_version = kwargs.get("version_index") is not None
+        if has_file == has_version:
+            return self._tool_error("Pass exactly one source: file_path/file_url, or version_index.", code="INVALID_PARAM")
+        args: list[Any] = []
+        source: dict[str, Any]
+        if has_version:
+            try:
+                rows = _revision_rows(ctx, doc)
+            except Exception as exc:
+                if is_disposal(exc):
+                    raise
+                log.exception("document_compare: could not list versions")
+                return self._tool_error("Could not list document versions: %s" % exc, code="VERSION_LIST_FAILED")
+            err = _version_index_error(self, kwargs.get("version_index"), rows)
+            if err is not None:
+                return err
+            index = int(kwargs["version_index"])
+            url = uno_read(lambda: doc.getURL(), "") or ""
+            if not url:
+                return self._tool_error("This document has no file location, so it cannot have stored versions to compare against.", code="NO_LOCATION")
+            args += [create_property_value("URL", url), create_property_value("Version", index)]
+            source = {"version_index": index, "version": rows[index - 1]}
+        else:
+            target = _existing_file(self, kwargs)
+            if isinstance(target, dict):
+                return target
+            path, url = target
+            args.append(create_property_value("URL", url))
+            source = {"path": path, "url": url}
+        # NoAcceptDialog keeps LibreOffice from opening the Manage Changes dialog.
+        args.append(create_property_value("NoAcceptDialog", True))
+        before = _redline_count(doc)
+        outcome, err = _run_dispatch(self, ctx, ".uno:CompareDocuments", tuple(args))
+        if err is not None:
+            return err
+        assert outcome is not None
+        state, result = outcome
+        after = _redline_count(doc)
+        if state != 1:
+            return self._tool_error(
+                "LibreOffice did not run the comparison (dispatch state %r)." % (state,),
+                code="COMPARE_FAILED",
+                redlines_before=before,
+                redlines_after=after,
+            )
+        return {
+            "status": "ok",
+            "source": source,
+            "redlines_before": before,
+            "redlines_after": after,
+            "new_changes": after - before,
+            "dispatch_result": result,
+        }
+
+
+def _main_text_without_insertions(doc: Any) -> str | None:
+    """Body text with tracked-insertion spans removed (deletions keep their text).
+
+    This is the text LibreOffice's merge compares: the common main text both
+    documents must share. Returns None when a redline sits outside the body
+    text (table, frame, header), where this guard cannot reason safely.
+    """
+    text = doc.getText()
+    redlines = doc.getRedlines()
+    held = held_redlines(redlines, int(redlines.getCount()))
+    inserts: list[tuple[Any, Any]] = []
+    for redline in held:
+        try:
+            rtype = redline.getPropertyValue("RedlineType")
+            start, end = redline_endpoints(redline)
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            return None
+        if start is None or end is None or not uno_same(start.getText(), text):
+            return None
+        if rtype == "Insert":
+            inserts.append((start, end))
+    rendered: list[str] = []
+    for para in iter_elements(text.createEnumeration()):
+        para_text = para.getString()
+        if not inserts:
+            rendered.append(para_text)
+            continue
+        para_start = para.getStart()
+        para_end = para.getEnd()
+
+        def offset(rng: Any, _start: Any = para_start) -> int:
+            cur = text.createTextCursorByRange(_start)
+            cur.gotoRange(rng, True)
+            return len(cur.getString())
+
+        # compareRegionStarts(a, b): 1 when a starts before b, 0 when equal, -1 when after.
+        cuts: list[tuple[int, int]] = []
+        for start, end in inserts:
+            if text.compareRegionStarts(end, para_start) >= 0:
+                continue
+            if text.compareRegionStarts(start, para_end) <= 0:
+                continue
+            lo = 0 if text.compareRegionStarts(start, para_start) > 0 else offset(start)
+            hi = len(para_text) if text.compareRegionStarts(end, para_end) < 0 else offset(end)
+            if hi > lo:
+                cuts.append((lo, hi))
+        if not cuts:
+            rendered.append(para_text)
+            continue
+        cuts.sort()
+        pieces: list[str] = []
+        pos = 0
+        for lo, hi in cuts:
+            if lo > pos:
+                pieces.append(para_text[pos:lo])
+            pos = max(pos, hi)
+        pieces.append(para_text[pos:])
+        rendered.append("".join(pieces))
+    return "\n".join(rendered)
+
+
+class DocumentMerge(ToolWriterDocumentManagementBase):
+    """Merge another document's tracked changes into the current document."""
+
+    name: str | None = "document_merge"
+    description: str = (
+        "Merge the tracked changes from another Writer file (file_path/file_url) into the current document, using "
+        "LibreOffice's Merge Documents: the source's pending insertions and deletions become tracked changes here. "
+        "Both documents must share the same main text (ignoring tracked insertions); when they differ, nothing is "
+        "merged and document_compare is the tool to use instead. One undo step removes the merged changes."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "file_path": {"type": "string", "description": "Absolute path of the Writer file whose tracked changes to merge."},
+            "file_url": {"type": "string", "description": "file:// URL of the Writer file (alternative to file_path)."},
+        },
+        "required": [],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        err = _check_writer(self, ctx)
+        if err is not None:
+            return err
+        doc = ctx.doc
+        if uno_read(lambda: doc.isReadonly(), False):
+            return self._tool_error("Document is read-only, and merge would add tracked changes to it.", code="READ_ONLY")
+        target = _existing_file(self, kwargs)
+        if isinstance(target, dict):
+            return target
+        path, url = target
+
+        existing, _existing_type = resolve_document_by_url(ctx.ctx, url)
+        if existing is not None and uno_same(existing, doc):
+            return self._tool_error("The source file is the current document itself; there is nothing to merge.", code="SOURCE_IS_CURRENT")
+        source = existing
+        opened_here = False
+        try:
+            if source is None:
+                source = load_scratch_document(get_desktop(ctx.ctx), url, props=(create_property_value("ReadOnly", True),))
+                opened_here = source is not None
+            if source is None:
+                return self._tool_error("LibreOffice returned no document for %s." % path, code="OPEN_FAILED")
+            if not is_writer(source):
+                return self._tool_error("Source %s is not a Writer document, so its tracked changes cannot be merged." % path, code="UNSUPPORTED_DOC_TYPE")
+            if _redline_count(source) == 0:
+                return self._tool_error(
+                    "Source %s has no tracked changes to merge. Use document_compare to diff the texts, or document_insert_file to insert its content." % path,
+                    code="NO_MERGEABLE_CHANGES",
+                )
+            src_main = _main_text_without_insertions(source)
+            dst_main = _main_text_without_insertions(doc)
+            if src_main is None or dst_main is None:
+                return self._tool_error(
+                    "A tracked change sits outside the document body (table, frame, or header/footer), so the merge pre-check cannot verify a common main text. Merge in LibreOffice instead (Edit > Track Changes > Merge).",
+                    code="UNSUPPORTED_MERGE_LAYOUT",
+                )
+            if src_main != dst_main:
+                return self._tool_error(
+                    "The two documents do not share the same main text, so LibreOffice would merge nothing. Use document_compare to see the differences as tracked changes instead.",
+                    code="TEXT_DIFFERS",
+                )
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            log.exception("document_merge pre-check failed")
+            return self._tool_error("Could not inspect the source document: %s" % exc, code="MERGE_PRECHECK_FAILED")
+        finally:
+            if opened_here and source is not None:
+                try:
+                    close_scratch_document(source)
+                except Exception:
+                    log.exception("document_merge: could not close the scratch source document")
+
+        before = _redline_count(doc)
+        outcome, err = _run_dispatch(self, ctx, ".uno:MergeDocuments", (create_property_value("URL", url),))
+        if err is not None:
+            return err
+        assert outcome is not None
+        state, result = outcome
+        after = _redline_count(doc)
+        if state != 1 or not result:
+            return self._tool_error(
+                "LibreOffice merged no tracked changes from the source (dispatch result %r)." % (result,),
+                code="MERGE_NO_CHANGES",
+                redlines_before=before,
+                redlines_after=after,
+            )
+        return {
+            "status": "ok",
+            "source": {"path": path, "url": url},
+            "redlines_before": before,
+            "redlines_after": after,
+            "new_changes": after - before,
+            "merged_entries": result,
+        }
