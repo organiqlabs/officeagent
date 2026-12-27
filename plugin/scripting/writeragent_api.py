@@ -367,6 +367,8 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                   'media_shape_get',
                   'media_shape_insert',
                   'media_shape_update',
+                  'ole_shape_get',
+                  'ole_shape_insert',
                   'page_get_info',
                   'shape3d_create',
                   'shape_align',
@@ -576,6 +578,8 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'nav_get_surroundings': ('nav', 'get_surroundings'),
     'nav_goto_page': ('nav', 'goto_page'),
     'nav_list_heading_children': ('nav', 'list_heading_children'),
+    'ole_shape_get': ('draw', 'ole_shape_get'),
+    'ole_shape_insert': ('draw', 'ole_shape_insert'),
     'page_comment_add': ('page_comment', 'add'),
     'page_comment_delete': ('page_comment', 'delete'),
     'page_comment_list': ('page_comment', 'list'),
@@ -1561,6 +1565,29 @@ class _DrawProxy:
             volume_db (optional): Playback volume in decibels, -100 to 0.
         """
         return _result(call_host_tool("media_shape_update", shape=shape, page=page, media_path=media_path, media_url=media_url, loop=loop, mute=mute, volume_db=volume_db))
+
+    def ole_shape_get(self, shape: int | str, *, page: int | None = None) -> _Item:
+        """Get an OLE shape's CLSID, embedded model implementation name (when one is loaded), name, position, and size.
+
+        Args:
+            shape (required): Index or Name of the OLE shape.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+        """
+        return _result(call_host_tool("ole_shape_get", shape=shape, page=page))
+
+    def ole_shape_insert(self, clsid: str, x: int, y: int, width: int, height: int, *, page: int | None = None, name: str | None = None) -> _Item:
+        """Insert an embedded OLE object (OLE2Shape) on a Draw/Impress page (x/y/width/height in 1/100 mm), created empty from the given CLSID: 'chart' or 'math' presets, or any GUID. The embedded model starts empty — configure charts with the chart tools and formulas with math_insert; move/resize with shape_upsert(edit) and delete with shape_delete. Unknown CLSIDs fail at assignment.
+
+        Args:
+            clsid (required): 'chart', 'math', or a GUID (8-4-4-4-12 hex) naming the embedded-object server.
+            x (required): Left position in 1/100 mm.
+            y (required): Top position in 1/100 mm.
+            width (required): Width in 1/100 mm (positive).
+            height (required): Height in 1/100 mm (positive).
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+            name (optional): Shape name (unique on the page).
+        """
+        return _result(call_host_tool("ole_shape_insert", page=page, clsid=clsid, x=x, y=y, width=width, height=height, name=name))
 
     def shape3d_create(self, kind: str, *, page: int | None = None, name: str | None = None, size: list[int] | None = None, position: list[int] | None = None, depth: int | None = None, polygon: list[list[int]] | None = None, end_angle: float | None = None, horizontal_segments: int | None = None, vertical_segments: int | None = None, into_scene: str | None = None) -> _Item:
         """Create a 3D shape on a Draw/Impress page (all lengths in 1/100 mm, the unit shapes use). cube/sphere take size [w, h, d] and position [x, y, z] (the stored minimum-corner vector); extrude takes a closed `polygon` ([x, y] points) and `depth`; lathe takes a profile `polygon` plus optional end_angle (degrees) and segment counts; polygon takes 3D points [[x, y, z], ...]; scene creates an empty scene for later shapes. With `into_scene` naming an existing scene on the page, the new shape goes into that scene instead of onto the page. Scenes take no size/position.
