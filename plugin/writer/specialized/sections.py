@@ -20,14 +20,18 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 from typing import TYPE_CHECKING, Any
+from urllib.parse import unquote, urlparse
+from urllib.request import pathname2url
 
 import uno
 
 from plugin.doc.text_helpers import TrackedDeletions, get_string_without_tracked_deletions, iter_elements
 from plugin.doc.undo import commit_or_rollback_mutation
-from plugin.doc.visual_helpers import mm_to_unit
-from plugin.framework.errors import ToolExecutionError, make_tool_error
+from plugin.doc.visual_helpers import color_param, mm_to_unit
+from plugin.framework.color import parse_color_to_uno_int
+from plugin.framework.errors import ToolExecutionError, make_tool_error, uno_read
 from plugin.framework.i18n import _
 
 from ..recorded_edit import flag_style_unreviewed
@@ -129,6 +133,56 @@ def _margin_fields(section: Any) -> dict[str, float]:
     return {"left_margin_mm": section.getPropertyValue("SectionLeftMargin") / 100, "right_margin_mm": section.getPropertyValue("SectionRightMargin") / 100}
 
 
+def _enum_member_name(value: Any) -> str:
+    """Member name of a pyuno enum value (``CENTER`` from ``(…)('CENTER')``)."""
+    raw = getattr(value, "value", value)
+    if isinstance(raw, str) and raw:
+        return raw.lower()
+    text = str(value)
+    start = text.find("('")
+    if start >= 0:
+        end = text.find("')", start)
+        if end > start:
+            return text[start + 2 : end].lower()
+    return ""
+
+
+def _background_fields(section: Any) -> dict[str, Any]:
+    back_color = uno_read(lambda: section.getPropertyValue("BackColor"), None)
+    fields: dict[str, Any] = {
+        "back_color": back_color if type(back_color) is int else None,
+        "back_transparent": uno_read(lambda: section.getPropertyValue("BackTransparent"), None),
+        "has_back_graphic": uno_read(lambda: section.getPropertyValue("BackGraphic") is not None, False),
+    }
+    location = _enum_member_name(uno_read(lambda: section.getPropertyValue("BackGraphicLocation"), None))
+    if location:
+        fields["back_graphic_location"] = location
+    graphic_filter = uno_read(lambda: str(section.getPropertyValue("BackGraphicFilter") or ""), "")
+    if graphic_filter:
+        fields["back_graphic_filter"] = graphic_filter
+    return fields
+
+
+def _graphic_url(kwargs: dict[str, Any]) -> tuple[str | None, dict[str, Any] | None]:
+    """Validated file:// URL from graphic_path/graphic_url, or an error dict."""
+    path = str(kwargs.get("graphic_path") or "").strip()
+    url = str(kwargs.get("graphic_url") or "").strip()
+    if path and url:
+        return None, make_tool_error("Pass only one of graphic_path and graphic_url.", code="INVALID_PARAM", parameter="graphic_path")
+    if path:
+        if not os.path.isfile(path):
+            return None, make_tool_error("Graphic file not found: %s" % path, code="INVALID_PARAM", parameter="graphic_path")
+        return "file://" + pathname2url(os.path.abspath(path)), None
+    if url:
+        parsed = urlparse(url)
+        if parsed.scheme != "file":
+            return None, make_tool_error("Only local graphic files are supported: graphic_url must be a file:// URL (or use graphic_path).", code="INVALID_PARAM", parameter="graphic_url")
+        if not os.path.isfile(unquote(parsed.path)):
+            return None, make_tool_error("Graphic file not found: %s" % unquote(parsed.path), code="INVALID_PARAM", parameter="graphic_url")
+        return url, None
+    return None, None
+
+
 def _paragraph_span(ctx: ToolContext, locator: str, end_locator: str | None) -> Any:
     """Resolve locator(s) to a text cursor widened to whole paragraphs."""
     if locator == "selection":
@@ -215,6 +269,7 @@ class SectionGetInfo(ToolWriterSectionBase):
             # Overrides summary's is_visible with the typed getPropertyValue read.
             **vis,
             **_margin_fields(section),
+            "background": _background_fields(section),
             "parent_section": parent.getName() if parent is not None else None,
             "child_sections": [c.getName() for c in children],
         }
@@ -537,3 +592,75 @@ class SectionSetMargins(ToolWriterSectionBase):
                 section.setPropertyValue("SectionRightMargin", mm_to_unit(right_mm))
 
         return _commit(ctx, _("OfficeAgent: Set section margins"), "set section margins", "SET_SECTION_MARGINS_FAILED", mutate, lambda: {"status": "ok", "section_name": name, **_margin_fields(section)})
+
+
+_GRAPHIC_LOCATIONS = ("none", "left_top", "left_middle", "left_bottom", "middle_top", "middle_middle", "middle_bottom", "right_top", "right_middle", "right_bottom")
+
+
+class SectionSetBackground(ToolWriterSectionBase):
+    """Set a text section's background color, transparency, or graphic."""
+
+    name: str | None = "section_set_background"
+    description: str = (
+        "Set a section's background: `color` (sets BackColor and makes it opaque), `transparent` (BackTransparent), "
+        "or a graphic via graphic_path/graphic_url (local file, must exist). `clear=true` removes color and graphic "
+        "and makes the background transparent again. Color and graphic are mutually exclusive in one call."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "description": "Name of the section."},
+            "color": color_param("Background color (hex, name, or RGB integer)."),
+            "transparent": {"type": "boolean", "description": "True makes the background transparent; false makes the stored color opaque."},
+            "graphic_path": {"type": "string", "description": "Local image file for a graphic background (must exist)."},
+            "graphic_url": {"type": "string", "description": "file:// URL for a graphic background (alternative to graphic_path)."},
+            "graphic_location": {"type": "string", "enum": list(_GRAPHIC_LOCATIONS), "description": "Graphic placement within the section area."},
+            "clear": {"type": "boolean", "description": "Clear color and graphic and make the background transparent."},
+        },
+        "required": ["name"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        name: str = kwargs["name"]
+        clear = kwargs.get("clear") is True
+        color: int | None = None
+        if kwargs.get("color") is not None:
+            color = parse_color_to_uno_int(kwargs["color"])
+            if color is None:
+                return self._tool_error("color is not a recognizable color (hex, name, or RGB integer).", code="INVALID_PARAM", parameter="color")
+        graphic_url, graphic_err = _graphic_url(kwargs)
+        if graphic_err is not None:
+            return graphic_err
+        location = str(kwargs.get("graphic_location") or "").strip().lower()
+        if location and location not in _GRAPHIC_LOCATIONS:
+            return self._tool_error("graphic_location must be one of: %s." % ", ".join(_GRAPHIC_LOCATIONS), code="INVALID_PARAM", parameter="graphic_location")
+        if clear and (color is not None or graphic_url is not None or kwargs.get("transparent") is not None or location):
+            return self._tool_error("clear=true cannot be combined with color, transparent, graphic, or graphic_location.", code="INVALID_PARAM")
+        if color is not None and graphic_url is not None:
+            return self._tool_error("Pass either color or a graphic (graphic_path/graphic_url), not both.", code="INVALID_PARAM")
+        if not clear and color is None and graphic_url is None and kwargs.get("transparent") is None and not location:
+            return self._tool_error("Nothing to set: pass color, transparent, graphic_path/graphic_url, graphic_location, or clear=true.", code="INVALID_PARAM")
+
+        section = _section_or_error(self, ctx, name)
+        if isinstance(section, dict):
+            return section
+
+        def mutate() -> None:
+            if clear:
+                section.setPropertyValue("BackGraphicURL", "")
+                section.setPropertyValue("BackColor", -1)
+                section.setPropertyValue("BackTransparent", True)
+                return
+            if graphic_url is not None:
+                section.setPropertyValue("BackGraphicURL", graphic_url)
+            if color is not None:
+                section.setPropertyValue("BackGraphicURL", "")
+                section.setPropertyValue("BackColor", color)
+                section.setPropertyValue("BackTransparent", False)
+            if kwargs.get("transparent") is not None:
+                section.setPropertyValue("BackTransparent", bool(kwargs["transparent"]))
+            if location:
+                section.setPropertyValue("BackGraphicLocation", uno.Enum("com.sun.star.style.GraphicLocation", location.upper()))
+
+        return _commit(ctx, _("OfficeAgent: Set section background"), "set section background", "SET_SECTION_BACKGROUND_FAILED", mutate, lambda: {"status": "ok", "section_name": name, "background": _background_fields(section)})

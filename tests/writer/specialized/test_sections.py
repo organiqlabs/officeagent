@@ -308,3 +308,94 @@ def test_section_password_params_are_secret_keys() -> None:
     pw_keys = [k for k in props if "password" in k]
     assert len(pw_keys) == 2
     assert all(is_secret_key(k) for k in pw_keys)
+
+
+class _FakeSection:
+    IsVisible = True
+    IsProtected = False
+
+    def __init__(self) -> None:
+        self.props: dict[str, object] = {
+            "DocumentIndex": None,
+            "ProtectionKey": b"",
+            "BackColor": -1,
+            "BackTransparent": True,
+            "BackGraphic": None,
+            "BackGraphicURL": None,
+            "BackGraphicFilter": "",
+            "BackGraphicLocation": SimpleNamespace(value="NONE"),
+            "IsVisible": True,
+            "IsCurrentlyVisible": True,
+            "Condition": "",
+            "SectionLeftMargin": 0,
+            "SectionRightMargin": 0,
+            "TextColumns": None,
+        }
+        self.Name = "S"
+
+    def getPropertyValue(self, prop: str) -> object:
+        return self.props[prop]
+
+    def setPropertyValue(self, prop: str, value: object) -> None:
+        self.props[prop] = value
+
+    def getParentSection(self) -> None:
+        return None
+
+    def getChildSections(self) -> list:
+        return []
+
+
+def _section_ctx(section: _FakeSection) -> MagicMock:
+    doc = MagicMock()
+    supplier = doc.getTextSections.return_value
+    supplier.hasByName.return_value = True
+    supplier.getByName.return_value = section
+    return _mock_ctx(doc=doc)
+
+
+def test_section_set_background_color_and_clear() -> None:
+    from plugin.writer.specialized.sections import SectionSetBackground
+
+    section = _FakeSection()
+    ctx = _section_ctx(section)
+    res = SectionSetBackground().execute(ctx, name="S", color="#FF0000")
+    assert res["status"] == "ok", res
+    assert section.props["BackColor"] == 0xFF0000
+    assert section.props["BackTransparent"] is False
+    assert res["background"]["back_color"] == 0xFF0000
+
+    cleared = SectionSetBackground().execute(ctx, name="S", clear=True)
+    assert cleared["status"] == "ok", cleared
+    assert section.props["BackColor"] == -1
+    assert section.props["BackTransparent"] is True
+    assert section.props["BackGraphicURL"] == ""
+
+
+def test_section_set_background_graphic_and_validation(tmp_path) -> None:
+    from plugin.writer.specialized.sections import SectionSetBackground
+
+    section = _FakeSection()
+    ctx = _section_ctx(section)
+    image = tmp_path / "bg.png"
+    image.write_bytes(b"\x89PNG")
+    res = SectionSetBackground().execute(ctx, name="S", graphic_path=str(image), graphic_location="middle_middle")
+    assert res["status"] == "ok", res
+    assert str(section.props["BackGraphicURL"]).endswith("/bg.png")
+
+    assert SectionSetBackground().execute(ctx, name="S", color="#FF0000", graphic_path=str(image))["code"] == "INVALID_PARAM"
+    assert SectionSetBackground().execute(ctx, name="S", graphic_path=str(tmp_path / "missing.png"))["code"] == "INVALID_PARAM"
+    assert SectionSetBackground().execute(ctx, name="S", clear=True, color="#FF0000")["code"] == "INVALID_PARAM"
+    assert SectionSetBackground().execute(ctx, name="S")["code"] == "INVALID_PARAM"
+
+
+def test_section_get_info_includes_background() -> None:
+    section = _FakeSection()
+    section.props["BackColor"] = 0x00FF00
+    section.props["BackTransparent"] = False
+    ctx = _section_ctx(section)
+    res = SectionGetInfo().execute(ctx, name="S")
+    assert res["status"] == "ok", res
+    assert res["background"]["back_color"] == 0x00FF00
+    assert res["background"]["back_transparent"] is False
+    assert res["background"]["has_back_graphic"] is False
