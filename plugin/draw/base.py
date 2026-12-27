@@ -117,6 +117,12 @@ class ToolDrawSlideMastersBase(ToolDrawSpecialBase):
     uno_services: list[str] | None = DRAW_AND_IMPRESS
 
 
+class ToolDrawLayerBase(ToolDrawSpecialBase):
+    specialized_domain: ClassVar[str | None] = "layers"
+    specialized_domain_description: ClassVar[str | None] = "Manage Draw/Impress layers: list, create, rename, set visibility/locking/printing, and delete layers."
+    uno_services: list[str] | None = DRAW_AND_IMPRESS
+
+
 class ToolDrawCustomPresentationBase(ToolDrawSpecialBase):
     specialized_domain: ClassVar[str | None] = "custom_presentations"
     specialized_domain_description: ClassVar[str | None] = "Manage Impress custom slide shows: named subsets (in show order) of a deck's slides."

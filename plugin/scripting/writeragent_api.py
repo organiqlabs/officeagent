@@ -306,6 +306,7 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                    'index_list_toc_entries',
                    'index_refresh_toc_entry',
                    'index_update_all'],
+    'layers': ['layer_create', 'layer_delete', 'layer_list', 'layer_update'],
     'mail_merge': [   'mail_merge_insert_field',
                       'mail_merge_list_fields',
                       'mail_merge_list_sources',
@@ -509,6 +510,10 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'index_update_all': ('index', 'update_all'),
     'insert_html': ('calc', 'insert_html'),
     'insert_structure': ('calc', 'insert_structure'),
+    'layer_create': ('draw', 'layer_create'),
+    'layer_delete': ('draw', 'layer_delete'),
+    'layer_list': ('draw', 'layer_list'),
+    'layer_update': ('draw', 'layer_update'),
     'list_functions': ('calc', 'list_functions'),
     'mail_merge_insert_field': ('mail_merge', 'insert_field'),
     'mail_merge_list_fields': ('mail_merge', 'list_fields'),
@@ -1288,6 +1293,46 @@ class _DrawProxy:
     def get_deck_info(self) -> _Item:
         """Get presentation metadata: slide count, slide width and height (1/100 mm, the unit shapes use), master slide names, and whether it is an Impress document."""
         return _result(call_host_tool("get_deck_info"))
+
+    def layer_create(self, name: str, *, index: int | None = None, is_visible: bool | None = None, is_locked: bool | None = None, is_printable: bool | None = None, title: str | None = None, description: str | None = None) -> _Item:
+        """Create a new layer at `index` (0-based position in the layer order; appends at the end when omitted). Optionally preset is_visible, is_locked, is_printable, title, and description. Fails when a layer with that name already exists.
+
+        Args:
+            name (required): New layer name.
+            index (optional): 0-based insertion position; omitted appends at the end.
+            is_visible (optional): Initial visibility (default visible).
+            is_locked (optional): Initial lock state (default unlocked).
+            is_printable (optional): Initial printability (default printable).
+            title (optional): Layer title text.
+            description (optional): Layer description text.
+        """
+        return _result(call_host_tool("layer_create", name=name, index=index, is_visible=is_visible, is_locked=is_locked, is_printable=is_printable, title=title, description=description))
+
+    def layer_delete(self, name: str) -> _Item:
+        """Delete a layer by name. LibreOffice may refuse deleting built-in layers.
+
+        Args:
+            name (required): Layer name to delete.
+        """
+        return _result(call_host_tool("layer_delete", name=name))
+
+    def layer_list(self) -> _Item:
+        """List the document's layers in order, with name, visibility (is_visible), locking (is_locked), and printability (is_printable)."""
+        return _result(call_host_tool("layer_list"))
+
+    def layer_update(self, name: str, *, new_name: str | None = None, is_visible: bool | None = None, is_locked: bool | None = None, is_printable: bool | None = None, title: str | None = None, description: str | None = None) -> _Item:
+        """Update a layer identified by its current `name`: rename it (new_name) and/or set is_visible, is_locked, is_printable, title, or description. At least one change field is required. Renaming a built-in layer (layout, background, ...) is allowed by UNO but those names are convention-bound; prefer renaming layers you created.
+
+        Args:
+            name (required): Current layer name.
+            new_name (optional): New name for the layer.
+            is_visible (optional): New visibility.
+            is_locked (optional): New lock state.
+            is_printable (optional): New printability.
+            title (optional): New title text.
+            description (optional): New description text.
+        """
+        return _result(call_host_tool("layer_update", name=name, new_name=new_name, is_visible=is_visible, is_locked=is_locked, is_printable=is_printable, title=title, description=description))
 
 draw = _DrawProxy()
 
