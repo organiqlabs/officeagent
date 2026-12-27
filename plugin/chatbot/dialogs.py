@@ -58,7 +58,7 @@ from plugin.framework.uno_listeners import BaseActionListener, BaseTopWindowList
 
 if TYPE_CHECKING:
     from com.sun.star.awt import ActionEvent
-from plugin.framework.errors import best_effort, is_disposal, suppress_disposed
+from plugin.framework.errors import best_effort, is_disposal, suppress_disposed, uno_read
 from plugin.framework.log_redaction import redact_urls_in_text
 from plugin.framework.logging import set_waiting_for_user
 from plugin.framework.uno_context import get_ctx, get_desktop, get_extension_url, get_extension_path, product_display_name, resolve_package_extension_id
@@ -263,6 +263,85 @@ def show_text_input_dialog(ctx: Any, message: str, title: str = "", default: str
     return _run_text_dialog(ctx, "ShortTextInputDialog", "TextEdit", prepare=_prepare, log_label="show_text_input_dialog")
 
 
+def _selected_indices(listbox: Any) -> list[int]:
+    """Selected row indexes of a multi-select listbox control, in list order."""
+    picked = uno_read(lambda: list(listbox.getSelectedItemsPos()), [])
+    return sorted(int(i) for i in picked if isinstance(i, int))
+
+
+def _build_element_selector_dialog(ctx: Any, labels: list[str]) -> tuple[Any, Any]:
+    """Modal multi-select list dialog over *labels*; returns (dialog, listbox).
+
+    Built in code because ``dialog.dtd`` has no ``listbox`` element for XDL
+    (the slash popup works around the same limit with a toolkit window).
+    The caller owns the dialog and must dispose it.
+    """
+    smgr = ctx.getServiceManager()
+    model = smgr.createInstanceWithContext("com.sun.star.awt.UnoControlDialogModel", ctx)
+    model.Width = 340
+    model.Height = 260
+    model.Title = _("Insert document elements")
+    model.Closeable = True
+    model.Moveable = True
+
+    def _add(service: str, name: str, **props: Any) -> Any:
+        ctrl = model.createInstance(service)
+        ctrl.Name = name
+        for key, value in props.items():
+            setattr(ctrl, key, value)
+        model.insertByName(name, ctrl)
+        return ctrl
+
+    _add("com.sun.star.awt.UnoControlListBoxModel", "Elements", PositionX=8, PositionY=8, Width=324, Height=196, MultiSelection=True, StringItemList=tuple(labels))
+    _add("com.sun.star.awt.UnoControlButtonModel", "btn_pick", PositionX=8, PositionY=216, Width=110, Height=16, Label=_("Pick in document…"))
+    _add("com.sun.star.awt.UnoControlButtonModel", "btn_ok", PositionX=196, PositionY=216, Width=64, Height=16, Label=_("Insert"))
+    _add("com.sun.star.awt.UnoControlButtonModel", "btn_cancel", PositionX=268, PositionY=216, Width=64, Height=16, Label=_("Cancel"))
+    dlg = smgr.createInstanceWithContext("com.sun.star.awt.UnoControlDialog", ctx)
+    dlg.setModel(model)
+    toolkit = smgr.createInstanceWithContext("com.sun.star.awt.Toolkit", ctx)
+    dlg.createPeer(toolkit, None)
+
+    class _EndDialogListener(BaseActionListener):
+        _result: int
+
+        def __init__(self, result: int) -> None:
+            self._result = result
+
+        def actionPerformed(self, _event: Any) -> None:
+            dlg.endDialog(self._result)
+
+    dlg.getControl("btn_pick").addActionListener(_EndDialogListener(2))
+    dlg.getControl("btn_ok").addActionListener(_EndDialogListener(1))
+    dlg.getControl("btn_cancel").addActionListener(_EndDialogListener(0))
+    return dlg, dlg.getControl("Elements")
+
+
+def show_element_selector_dialog(ctx: Any, labels: list[str]) -> tuple[list[int] | None, bool]:
+    """Modal multi-select over *labels*.
+
+    Returns ``(indices, False)`` on Insert, ``(None, True)`` when the user
+    asked to pick elements directly in the document, else ``(None, False)``.
+    """
+    if not ctx:
+        log.warning("show_element_selector_dialog: no ctx")
+        return None, False
+    dlg = None
+    try:
+        dlg, listbox = _build_element_selector_dialog(ctx, labels)
+        outcome = dlg.execute()
+        if outcome == 2:
+            return None, True
+        if outcome:
+            return _selected_indices(listbox), False
+        return None, False
+    except Exception:
+        log.exception("show_element_selector_dialog failed")
+        return None, False
+    finally:
+        if dlg is not None:
+            best_effort(dlg.dispose, "element selector dispose failed")
+
+
 # ── Clipboard ────────────────────────────────────────────────────────
 
 
@@ -303,6 +382,39 @@ def copy_to_clipboard(ctx: Any, text: str) -> bool:
     except Exception:
         log.exception("Clipboard copy failed")
         return False
+
+
+def read_clipboard_image(ctx: Any) -> tuple[bytes, str] | None:
+    """First raster image on the system clipboard as (bytes, mime), or None.
+
+    Offers only PNG/JPEG byte flavors; text-only clipboards return None so
+    ordinary text paste proceeds untouched.
+    """
+
+    def _read() -> tuple[bytes, str] | None:
+        smgr = ctx.ServiceManager
+        clip = smgr.createInstanceWithContext("com.sun.star.datatransfer.clipboard.SystemClipboard", ctx)
+        transferable = clip.getContents()
+        if transferable is None:
+            return None
+        for flavor in transferable.getTransferDataFlavors():
+            if flavor.MimeType not in ("image/png", "image/jpeg"):
+                continue
+            data = transferable.getTransferData(flavor)
+            if isinstance(data, (bytes, bytearray)):
+                raw = bytes(data)
+            elif isinstance(data, str):
+                # Some clipboard wrappers hand byte data back decoded as text.
+                raw = data.encode("latin-1", "replace")
+            elif isinstance(data, (list, tuple)):
+                raw = bytes(data)
+            else:
+                continue
+            if raw:
+                return raw, flavor.MimeType
+        return None
+
+    return uno_read(_read, None)
 
 
 class CopyListener(BaseActionListener):

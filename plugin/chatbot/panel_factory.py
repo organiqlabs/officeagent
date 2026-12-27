@@ -55,7 +55,9 @@ ensure_plugin_on_path(__file__, levels_up=3, also_add_contrib=True)
 
 from plugin.framework.logging import start_watchdog_thread, init_logging
 from plugin.framework.menu_icon_dpi import apply_deck_icons, STOCK_ICON_SEARCH, STOCK_ICON_SETTINGS, menu_icon_asset_url, menu_icon_filename
-from plugin.chatbot.dialogs import get_optional as get_optional_control, set_combo_items, set_control_text, set_control_enabled, set_control_visible
+from plugin.chatbot.dialogs import get_control_text, get_optional as get_optional_control, msgbox, set_combo_items, set_control_text, set_control_enabled, set_control_visible, show_element_selector_dialog
+from plugin.chatbot.send_state import SendEvent, SendEventKind
+from plugin.doc.element_refs import ElementRef, format_element_refs, list_document_elements, quote_selection, refs_for_selection, selected_text
 from plugin.framework.queue_executor import main
 from plugin.framework.uno_context import get_extension_path, get_extension_url, property_arg, get_document_from_frame, get_runtime_uid, document_id_for_frame
 from plugin.chatbot.panel_wiring import wire_chatpanel_controls
@@ -149,12 +151,12 @@ if TYPE_CHECKING:
 from com.sun.star.ui import XUIElementFactory, XUIElement, XToolPanel, XSidebarPanel
 from com.sun.star.ui.UIElementType import TOOLPANEL  # ty: ignore[unresolved-import]
 
-from plugin.framework.uno_listeners import BaseFocusListener, BaseItemListener
+from plugin.framework.uno_listeners import BaseActionListener, BaseFocusListener, BaseItemListener, BaseSelectionChangeListener
 from plugin.framework.config import get_config, get_current_endpoint
 from plugin.framework.client.model_fetcher import get_image_model, get_text_model, memo_image_models_or_fetch, memo_text_models_or_fetch, set_image_model, set_text_model
 from plugin.framework.i18n import _
 from plugin.framework.model_lru import sanitize_model_combobox_value
-from plugin.framework.errors import UnoObjectError, best_effort, suppress_disposed
+from plugin.framework.errors import UnoObjectError, best_effort, suppress_disposed, uno_read
 from plugin.framework.prompts import get_chat_system_prompt_for_document
 from plugin.doc.udprops import get_document_property, set_document_property
 
@@ -364,6 +366,217 @@ class _SelectorFocusCommitListener(BaseFocusListener):
             self._sync_fn()
 
 
+class _PickSelectionListener(BaseSelectionChangeListener):
+    """Forwards document selection changes to the element pick-mode handler."""
+
+    _on_changed: Callable[[], None]
+
+    def __init__(self, on_changed: Callable[[], None]) -> None:
+        self._on_changed = on_changed
+
+    def on_selection_changed(self, aEvent: Any) -> None:
+        self._on_changed()
+
+
+def _capture_section_pin(panel: Any, doc: Any) -> None:
+    """Pin the current Writer selection so the next send edits only this section.
+
+    A single-character selection pins a one-character range; the snapshot
+    cursor keeps its place while the caret later moves elsewhere.
+    """
+    from plugin.doc.text_helpers import selection_cursor_snapshot
+    from plugin.framework.tool import SelectionPin
+
+    snapshot = selection_cursor_snapshot(doc)
+    if snapshot is not None:
+        panel.pending_section_pin = SelectionPin(snapshot, doc=doc)
+
+
+class _AskSelectionWatcher(BaseSelectionChangeListener):
+    """Shows the sidebar ↪ Ask button while Writer text is selected in the page."""
+
+    panel: Any
+    _button: Any
+    _controller: Any
+
+    def __init__(self, panel: Any, button: Any, controller: Any) -> None:
+        self.panel = panel
+        self._button = button
+        self._controller = controller
+
+    def detach(self) -> None:
+        uno_read(lambda: self._controller.removeSelectionChangeListener(self), None)
+
+    def on_selection_changed(self, aEvent: Any) -> None:
+        if getattr(self.panel, "_released", False):
+            self.detach()
+            return
+        visible = str(getattr(self.panel, "_doc_type_label", "") or "") == "writer" and bool(selected_text(self.panel.get_document_model(), self._controller))
+        best_effort(lambda: set_control_visible(self._button, visible), "ask selection button visibility")
+
+
+class _AskSelectionButtonListener(BaseActionListener):
+    """↪ Ask button: insert the page selection into Ask as a quote block."""
+
+    panel: Any
+
+    def __init__(self, panel: Any) -> None:
+        self.panel = panel
+
+    def on_action_performed(self, rEvent: Any) -> None:
+        panel = self.panel
+        listener = getattr(panel, "send_listener", None)
+        doc = panel.get_document_model() if listener is not None else None
+        if doc is None or listener is None:
+            return
+        controller = uno_read(lambda: panel.xFrame.getController(), None)
+        text = selected_text(doc, controller)
+        if not text:
+            return
+        query = listener.query_control
+        if query is None:
+            return
+        quoted = quote_selection(text)
+        _capture_section_pin(panel, doc)
+        current = get_control_text(query).rstrip()
+        set_control_text(query, f"{current}\n{quoted}" if current else quoted)
+        listener.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=True))
+        if hasattr(query, "setFocus"):
+            query.setFocus()
+
+
+class ElementSelectorButtonListener(BaseActionListener):
+    """Header ◎ button: pick document elements (multi-select) into the Ask box.
+
+    Click opens the list dialog. Its “Pick in document” button arms pick
+    mode: subsequent document selections (mouse click, or Ctrl+click
+    multi-selection in Calc/Draw) insert their element references; Writer
+    clicks accumulate distinct references. Clicking ◎ again finishes.
+    """
+
+    panel: Any
+    _pick_armed: bool
+    _pick_listener: _PickSelectionListener | None
+    _pick_controller: Any
+    _picked_refs: list[ElementRef]
+    _inserted: str
+
+    def __init__(self, panel: Any) -> None:
+        self.panel = panel
+        self._pick_armed = False
+        self._pick_listener = None
+        self._pick_controller = None
+        self._picked_refs = []
+        self._inserted = ""
+
+    def _doc_type(self, doc: Any) -> str:
+        doc_type = str(getattr(self.panel, "_doc_type_label", "") or "")
+        if doc_type in ("", "unknown"):
+            from plugin.framework.doc_type import doc_type_label_for_enum, get_document_type
+
+            doc_type = doc_type_label_for_enum(get_document_type(doc))
+        return doc_type
+
+    def on_action_performed(self, rEvent: Any) -> None:
+        if self._pick_armed:
+            self._set_pick_armed(False)
+            return
+        panel = self.panel
+        listener = getattr(panel, "send_listener", None)
+        doc = panel.get_document_model() if listener is not None else None
+        if doc is None or listener is None:
+            return
+        doc_type = self._doc_type(doc)
+        refs = list_document_elements(doc, doc_type)
+        if not refs:
+            msgbox(panel.ctx, _("Insert document elements"), _("No elements found in this document."))
+            return
+        picked, pick_in_document = show_element_selector_dialog(panel.ctx, [r.label for r in refs])
+        if pick_in_document:
+            self._set_pick_armed(True)
+            return
+        if not picked:
+            return
+        query = listener.query_control
+        if query is None:
+            return
+        inserted = format_element_refs([refs[i] for i in picked])
+        current = get_control_text(query).rstrip()
+        set_control_text(query, f"{current} {inserted}" if current else inserted)
+        listener.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=True))
+        if hasattr(query, "setFocus"):
+            query.setFocus()
+
+    def _set_pick_armed(self, armed: bool) -> None:
+        panel = self.panel
+        listener = getattr(panel, "send_listener", None)
+        if armed:
+            controller = uno_read(lambda: panel.xFrame.getController(), None)
+            if controller is None or not hasattr(controller, "addSelectionChangeListener"):
+                log.warning("element pick mode: no selection-change controller on this frame")
+                return
+            pick_listener = _PickSelectionListener(self._on_pick_selection_changed)
+            if not uno_read(lambda: controller.addSelectionChangeListener(pick_listener), False):
+                log.warning("element pick mode: addSelectionChangeListener failed")
+                return
+            self._pick_listener = pick_listener
+            self._pick_controller = controller
+            self._pick_armed = True
+            self._picked_refs = []
+            self._inserted = ""
+            log.info("element pick mode armed")
+            if listener is not None:
+                best_effort(lambda: listener._set_status(_("Click elements in the document to insert them; ◎ again to finish.")), "pick mode status")
+            return
+        if self._pick_controller is not None and self._pick_listener is not None:
+            uno_read(lambda: self._pick_controller.removeSelectionChangeListener(self._pick_listener), None)
+        self._pick_listener = None
+        self._pick_controller = None
+        self._pick_armed = False
+        if listener is not None:
+            best_effort(lambda: listener._set_status(_("Ready")), "pick mode done status")
+
+    def _on_pick_selection_changed(self) -> None:
+        if not self._pick_armed:
+            return
+        panel = self.panel
+        if getattr(panel, "_released", False):
+            self._set_pick_armed(False)
+            return
+        listener = getattr(panel, "send_listener", None)
+        doc = panel.get_document_model() if listener is not None else None
+        if doc is None or listener is None or self._pick_controller is None:
+            return
+        doc_type = self._doc_type(doc)
+        refs = refs_for_selection(doc, doc_type, self._pick_controller)
+        if not refs:
+            return
+        if doc_type == "writer":
+            # Repeated clicks accumulate; the same element picked twice stays once.
+            merged = list(self._picked_refs)
+            for ref in refs:
+                if ref not in merged:
+                    merged.append(ref)
+            self._picked_refs = merged
+            _capture_section_pin(panel, doc)
+        else:
+            # Calc/Draw: the selection itself is the multi-selection (Ctrl+click).
+            self._picked_refs = refs
+        query = listener.query_control
+        if query is None:
+            return
+        current = get_control_text(query)
+        base = current[: len(current) - len(self._inserted)] if self._inserted and current.endswith(self._inserted) else current
+        base = base.rstrip()
+        inserted = format_element_refs(self._picked_refs)
+        new_text = f"{base} {inserted}" if base.strip() else inserted
+        if new_text == current:
+            return
+        self._inserted = inserted
+        set_control_text(query, new_text)
+        listener.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=True))
+
+
 def _wire_selector_sync_listeners(panel: Any, selector: Any, on_sync: Any, *, commit_on_focus_lost: bool = False) -> None:
     if hasattr(selector, "addItemListener"):
         selector.addItemListener(_SelectorItemSyncListener(panel, on_sync))
@@ -406,6 +619,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
     frame_session: Any
     _frame_close_hook: Callable[[], None] | None
     _rich_control_listener: Any
+    _ask_selection_watcher: Any
     _last_mode_labels: tuple[str, ...] | None
     _doc_type_label: str
     _doc_type_title: str
@@ -428,6 +642,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         self.librarian_session = None
         self.send_listener = None
         self._rich_control_listener = None
+        self._ask_selection_watcher = None
         self._last_mode_labels = None
         self._released = False
         self._current_mode = ""
@@ -562,6 +777,10 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         # Clean up the always-present resize listener.
         # This listener is attached unconditionally in panel_wiring. Failing to
         # remove it during late VCL/sidebar teardown can contribute to crashes.
+        watcher = getattr(self, "_ask_selection_watcher", None)
+        if watcher is not None:
+            watcher.detach()
+            self._ask_selection_watcher = None
         with suppress_disposed("removeWindowListener on dispose", logger=log):
             tp = self.toolpanel
             rl = tp.resize_listener if tp else None
@@ -1084,6 +1303,24 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         self.librarian_session = ChatSession(greeting_for_sidebar_mode(CHAT_MODE_LIBRARIAN, model), session_id=LIBRARIAN_HISTORY_SESSION_ID)
         self.session = self.doc_session
 
+    def _wire_ask_selection_button(self, controls: dict[str, Any]) -> None:
+        """↪ Ask button: shown while Writer text is selected; click quotes it into Ask."""
+        btn = controls.get("btn_ask_selection")
+        if btn is None:
+            return
+        btn.addActionListener(_AskSelectionButtonListener(self))
+        btn_model = btn.getModel() if hasattr(btn, "getModel") else None
+        if btn_model is not None and hasattr(btn_model, "HelpText"):
+            btn_model.HelpText = _("Ask about the selected text")
+        set_control_visible(btn, False)
+        controller = uno_read(lambda: self.xFrame.getController(), None)
+        if controller is None or not hasattr(controller, "addSelectionChangeListener"):
+            return
+        watcher = _AskSelectionWatcher(self, btn, controller)
+        if uno_read(lambda: controller.addSelectionChangeListener(watcher), False):
+            self._ask_selection_watcher = watcher
+            watcher.on_selection_changed(None)
+
     def _wire_buttons(self, controls: dict[str, Any], model: Any, initial_mode: str, mode_flags: SidebarModeFlags) -> Any:
         """Wires up the Send, Stop, Clear, Settings, Python, LaTeX, Search, and chat mode selector."""
         from plugin.chatbot.panel import ActionHandlerButtonListener, ClearButtonListener, HamburgerButtonListener, NewSessionButtonListener, SendButtonListener, SettingsButtonListener, StopButtonListener, attach_record_mouse_listener, attach_stop_mouse_listener
@@ -1107,6 +1344,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             ("btn_python", ActionHandlerButtonListener("scripting.run_python_dialog"), _("Run Python Script..."), menu_icon_filename("python", ctx=self.ctx), ""),
             *third_btn,
             ("btn_search", ActionHandlerButtonListener("embeddings.search_dialog"), _("Search Nearby Files..."), STOCK_ICON_SEARCH, ""),
+            ("btn_element", ElementSelectorButtonListener(self), _("Insert document elements..."), None, "◎"),
             # Hamburger stays ☰ — no shipped hamburger PNG yet.
             ("btn_hamburger", HamburgerButtonListener(self.ctx, self.xFrame), _("More actions..."), None, None),
         ]
@@ -1166,6 +1404,8 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             if controls.get("stop"):
                 controls["stop"].addActionListener(StopButtonListener(send_listener))
                 attach_stop_mouse_listener(controls["stop"], send_listener)
+
+            self._wire_ask_selection_button(controls)
 
             register_debug_live_panel(self)
             from plugin.doc.live_panels import register_live_panel

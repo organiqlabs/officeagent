@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 11:17+0100\n"
+"POT-Creation-Date: 2026-12-27 14:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -430,9 +430,9 @@ msgstr ""
 msgid "Unknown error"
 msgstr ""
 
-#: plugin/calc/python/cell_editor_ui.py plugin/chatbot/panel_wiring.py
-#: plugin/chatbot/tool_loop_state.py plugin/scripting/editor_ui_strings.py
-#: plugin/xdl_strings.py
+#: plugin/calc/python/cell_editor_ui.py plugin/chatbot/panel_factory.py
+#: plugin/chatbot/panel_wiring.py plugin/chatbot/tool_loop_state.py
+#: plugin/scripting/editor_ui_strings.py plugin/xdl_strings.py
 msgid "Ready"
 msgstr ""
 
@@ -1148,6 +1148,24 @@ msgid ""
 "Yes saves them before switching. No discards them. Cancel keeps the current editor."
 msgstr ""
 
+#: plugin/chatbot/dialogs.py plugin/chatbot/panel_factory.py
+msgid "Insert document elements"
+msgstr ""
+
+#: plugin/chatbot/dialogs.py
+msgid "Pick in document…"
+msgstr ""
+
+#: plugin/chatbot/dialogs.py plugin/scripting/editor_ui_strings.py
+#: plugin/writer/math/latex_dialog.py plugin/xdl_strings.py
+msgid "Insert"
+msgstr ""
+
+#: plugin/chatbot/dialogs.py plugin/scripting/editor_ui_strings.py
+#: plugin/xdl_strings.py
+msgid "Cancel"
+msgstr ""
+
 #: plugin/chatbot/dialogs.py
 msgid "Copied!"
 msgstr ""
@@ -1297,6 +1315,14 @@ msgid "[MCP Result]"
 msgstr ""
 
 #: plugin/chatbot/panel_factory.py
+msgid "No elements found in this document."
+msgstr ""
+
+#: plugin/chatbot/panel_factory.py
+msgid "Click elements in the document to insert them; ◎ again to finish."
+msgstr ""
+
+#: plugin/chatbot/panel_factory.py
 msgid "Switch agent (like OpenCode Tab)"
 msgstr ""
 
@@ -1310,6 +1336,14 @@ msgstr ""
 
 #: plugin/chatbot/panel_factory.py
 msgid "Width:"
+msgstr ""
+
+#: plugin/chatbot/panel_factory.py
+msgid "Ask about the selected text"
+msgstr ""
+
+#: plugin/chatbot/panel_factory.py
+msgid "Insert document elements..."
 msgstr ""
 
 #: plugin/chatbot/panel_factory.py plugin/librepy/sidebar_menus.py
@@ -2101,6 +2135,10 @@ msgstr ""
 #: plugin/chatbot/tool_loop.py plugin/chatbot/tool_loop_actions.py
 #, python-format
 msgid "[Error reading document: %s]"
+msgstr ""
+
+#: plugin/chatbot/tool_loop.py
+msgid "[Selected section from the page — edit only within this section.]"
 msgstr ""
 
 #: plugin/chatbot/tool_loop.py
@@ -3406,10 +3444,6 @@ msgid "Close"
 msgstr ""
 
 #: plugin/scripting/editor_ui_strings.py plugin/xdl_strings.py
-msgid "Cancel"
-msgstr ""
-
-#: plugin/scripting/editor_ui_strings.py plugin/xdl_strings.py
 msgid "Data:"
 msgstr ""
 
@@ -3529,11 +3563,6 @@ msgstr ""
 #: plugin/scripting/editor_ui_strings.py plugin/writer/math/latex_dialog.py
 #: plugin/xdl_strings.py
 msgid "Insert as display block (centered paragraph)"
-msgstr ""
-
-#: plugin/scripting/editor_ui_strings.py plugin/writer/math/latex_dialog.py
-#: plugin/xdl_strings.py
-msgid "Insert"
 msgstr ""
 
 #: plugin/scripting/editor_ui_strings.py plugin/writer/math/latex_dialog.py
@@ -5230,7 +5259,15 @@ msgid "WriterAgent Evaluation Dashboard"
 msgstr ""
 
 #: plugin/xdl_strings.py
+msgid "↪ Ask"
+msgstr ""
+
+#: plugin/xdl_strings.py
 msgid "√x"
+msgstr ""
+
+#: plugin/xdl_strings.py
+msgid "◎"
 msgstr ""
 
 #: plugin/xdl_strings.py

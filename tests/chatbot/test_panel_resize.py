@@ -39,19 +39,19 @@ def _xdl_snapshot():
         "response": (4, 16, 142, 110),
         "status": (4, 128, 142, 10),
         "query_label": (4, 141, 142, 10),
-        "query": (4, 152, 142, 30),
-        "send": (4, 186, 50, 15),
-        "stop": (56, 186, 50, 15),
-        "clear": (108, 186, 50, 15),
-        "chat_mode_selector": (4, 203, 142, 14),
-        "model_selector": (4, 229, 104, 14),
-        "agent_selector": (4, 229, 104, 14),
-        "reasoning_effort_selector": (111, 229, 35, 14),
-        "btn_new_session": (111, 229, 35, 14),
-        "image_model_selector": (4, 217, 142, 14),
-        "base_size_label": (4, 233, 20, 10),
-        "base_size_input": (25, 231, 40, 14),
-        "aspect_ratio_selector": (70, 231, 102, 14),
+        "query": (4, 152, 142, 60),
+        "send": (4, 216, 50, 15),
+        "stop": (56, 216, 50, 15),
+        "clear": (108, 216, 50, 15),
+        "chat_mode_selector": (4, 233, 142, 14),
+        "model_selector": (4, 259, 104, 14),
+        "agent_selector": (4, 259, 104, 14),
+        "reasoning_effort_selector": (111, 259, 35, 14),
+        "btn_new_session": (111, 259, 35, 14),
+        "image_model_selector": (4, 247, 142, 14),
+        "base_size_label": (4, 263, 20, 10),
+        "base_size_input": (25, 261, 40, 14),
+        "aspect_ratio_selector": (70, 261, 102, 14),
         "backend_indicator": (120, 4, 56, 10),
     }
 
@@ -353,16 +353,16 @@ _SNAPSHOT_1X = {
     "response": (7, 26, 252, 179),
     "status": (7, 208, 252, 16),
     "query_label": (7, 228, 252, 16),
-    "query": (7, 247, 252, 49),
-    "send": (7, 302, 89, 24),
-    "stop": (99, 302, 89, 24),
-    "clear": (192, 302, 78, 24),
-    "chat_mode_selector": (7, 330, 252, 23),
-    "model_selector": (7, 372, 252, 23),
-    "image_model_selector": (7, 353, 252, 23),
-    "base_size_label": (7, 379, 36, 16),
-    "base_size_input": (44, 375, 71, 23),
-    "aspect_ratio_selector": (124, 375, 181, 23),
+    "query": (7, 247, 252, 98),
+    "send": (7, 351, 89, 24),
+    "stop": (99, 351, 89, 24),
+    "clear": (192, 351, 78, 24),
+    "chat_mode_selector": (7, 379, 252, 23),
+    "model_selector": (7, 421, 252, 23),
+    "image_model_selector": (7, 402, 252, 23),
+    "base_size_label": (7, 428, 36, 16),
+    "base_size_input": (44, 424, 71, 23),
+    "aspect_ratio_selector": (124, 424, 181, 23),
 }
 _SNAPSHOT_2X = {
     "btn_settings": (13, 6, 52, 38),
@@ -374,16 +374,16 @@ _SNAPSHOT_2X = {
     "response": (13, 50, 465, 344),
     "status": (13, 400, 465, 31),
     "query_label": (13, 438, 465, 31),
-    "query": (13, 475, 465, 94),
-    "send": (13, 581, 164, 47),
-    "stop": (183, 581, 164, 47),
-    "clear": (354, 581, 144, 47),
-    "chat_mode_selector": (13, 634, 465, 44),
-    "model_selector": (13, 716, 465, 44),
-    "image_model_selector": (13, 678, 465, 44),
-    "base_size_label": (13, 728, 66, 31),
-    "base_size_input": (82, 722, 131, 44),
-    "aspect_ratio_selector": (229, 722, 334, 44),
+    "query": (13, 475, 465, 188),
+    "send": (13, 675, 164, 47),
+    "stop": (183, 675, 164, 47),
+    "clear": (354, 675, 144, 47),
+    "chat_mode_selector": (13, 728, 465, 44),
+    "model_selector": (13, 810, 465, 44),
+    "image_model_selector": (13, 772, 465, 44),
+    "base_size_label": (13, 822, 66, 31),
+    "base_size_input": (82, 816, 131, 44),
+    "aspect_ratio_selector": (229, 816, 334, 44),
 }
 
 
@@ -424,7 +424,7 @@ class TestColumnFitsAtBothScales:
         fitted = fit_snapshot_min_heights(_SNAPSHOT_1X, {"status": 21})
         assert fitted["status"] == (7, 208, 252, 21)
         assert fitted["query_label"][1] == 228 + 5
-        assert fitted["send"][1] == 302 + 5
+        assert fitted["send"][1] == 351 + 5
         assert fitted["response"] == _SNAPSHOT_1X["response"]
         layouts = compute_chat_panel_layout(259, 600, fitted)
         status = layouts["status"]
@@ -541,7 +541,7 @@ def test_xdl_all_ids_classified():
     tree = ET.parse(xdl_path)
     root = tree.getroot()
 
-    all_classified = _STRETCH_CONTROLS | _OVERLAY_CONTROLS | _BOTTOM_CLUSTER | set(_BUTTON_ROW) | {"btn_settings", "btn_python", "btn_latex", "btn_search", "btn_hamburger", "backend_indicator"}
+    all_classified = _STRETCH_CONTROLS | _OVERLAY_CONTROLS | _BOTTOM_CLUSTER | set(_BUTTON_ROW) | {"btn_settings", "btn_python", "btn_latex", "btn_search", "btn_hamburger", "btn_element", "backend_indicator"}
 
     ns = {"dlg": "http://openoffice.org/2000/dialog"}
     for elem in root.iter():

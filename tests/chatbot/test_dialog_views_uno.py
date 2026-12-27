@@ -255,6 +255,22 @@ def test_acp_model_disabled_for_builtin_keeps_its_step(ctx):
 
 
 @native_test
+def test_element_selector_dialog_multi_select(ctx):
+    """The programmatic selector dialog lists labels and reports every picked row."""
+    from plugin.chatbot.dialogs import _build_element_selector_dialog, _selected_indices
+
+    dlg, listbox = _build_element_selector_dialog(ctx, ["one", "two", "three"])
+    try:
+        assert listbox.getModel().MultiSelection is True
+        assert listbox.getModel().StringItemList == ("one", "two", "three")
+        listbox.selectItemPos(0, True)
+        listbox.selectItemPos(2, True)
+        assert _selected_indices(listbox) == [0, 2]
+    finally:
+        dispose_uno_dialog(dlg)
+
+
+@native_test
 def test_tts_test_progress_box_escape_hides_without_crash(ctx):
     """Pressing Esc on the modeless TTS progress box hides it without crashing soffice."""
     from plugin.chatbot.dialog_views import _TtsTestProgressBox
@@ -277,3 +293,41 @@ def test_tts_test_progress_box_escape_hides_without_crash(ctx):
         assert box._dlg is None
     finally:
         dispose_uno_dialog(dlg)
+
+
+@native_test
+def test_clipboard_image_roundtrip_and_key_constants(ctx):
+    """Ctrl+V constants match UNO, and a clipboard PNG reads back as bytes+mime."""
+    import uno
+    import unohelper
+    from com.sun.star.awt import Key as AwtKey
+    from com.sun.star.awt import KeyModifier
+    from com.sun.star.datatransfer import DataFlavor, XTransferable
+
+    from plugin.chatbot.dialogs import copy_to_clipboard, read_clipboard_image
+    from plugin.chatbot.panel import KEY_MODIFIER_CTRL, KEY_V
+
+    assert KEY_V == AwtKey.V
+    assert KEY_MODIFIER_CTRL == KeyModifier.MOD1
+
+    class _ImageTransferable(unohelper.Base, XTransferable):
+        def getTransferData(self, flavor):
+            return b"PNGDATA"
+
+        def getTransferDataFlavors(self):
+            flavor = DataFlavor()
+            flavor.MimeType = "image/png"
+            flavor.HumanPresentableName = "PNG"
+            flavor.DataType = uno.getTypeByName("[]byte")
+            return (flavor,)
+
+        def isDataFlavorSupported(self, flavor):
+            return flavor.MimeType == "image/png"
+
+    smgr = ctx.getServiceManager()
+    clip = smgr.createInstanceWithContext("com.sun.star.datatransfer.clipboard.SystemClipboard", ctx)
+    try:
+        clip.setContents(_ImageTransferable(), None)
+        assert read_clipboard_image(ctx) == (b"PNGDATA", "image/png")
+    finally:
+        copy_to_clipboard(ctx, "")

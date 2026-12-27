@@ -543,12 +543,12 @@ def test_listener_parent_table_covers_every_stub() -> None:
     """One table drives the fallback stubs: every parent present, distinct, and named."""
     import plugin.framework.uno_listeners as ul
 
-    assert len(ul._LISTENER_PARENTS) == 19
-    assert len(set(ul._LISTENER_PARENTS)) == 19
+    assert len(ul._LISTENER_PARENTS) == 20
+    assert len(set(ul._LISTENER_PARENTS)) == 20
     stubs = [getattr(ul, name) for name in ul._LISTENER_PARENTS]
     assert all(isinstance(stub, type) for stub in stubs)
     # Each fallback is its own class: one shared stub would be a duplicate base.
-    assert len({id(stub) for stub in stubs}) == 19
+    assert len({id(stub) for stub in stubs}) == 20
     assert ul._dummy_parent_name("_XEventListenerParent") == "_DummyEventListener"
     assert ul._dummy_parent_name("_XMouseClickHandlerParent") == "_DummyMouseClickHandler"
     if not ul.HAVE_UNO:

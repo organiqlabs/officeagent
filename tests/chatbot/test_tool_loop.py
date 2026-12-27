@@ -5,7 +5,7 @@ from unittest.mock import Mock, MagicMock, patch
 import pytest
 
 from plugin.framework.stream_batch import BatchingStreamQueue, StreamQueueKind
-from plugin.chatbot.tool_loop import ToolCallingMixin
+from plugin.chatbot.tool_loop import ToolCallingMixin, _append_user_message_for_send
 from plugin.chatbot.send_state import SendButtonState, SendMode
 from plugin.chatbot.sidebar_state import SidebarCompositeState
 from plugin.chatbot.tool_loop_actions import ToolLoopEffectInterpreter, current_turn, send_outcome_terminal_display
@@ -41,6 +41,9 @@ class MockSession:
 
     def add_tool_result(self, call_id, result):
         self.messages.append({"role": "tool", "tool_call_id": call_id, "content": result})
+
+    def add_user_message(self, content):
+        self.messages.append({"role": "user", "content": content})
 
 
 class FakePanel(ToolCallingMixin):
@@ -1219,3 +1222,44 @@ def test_next_tool_caps_group_after_mcp_call_sets_approval() -> None:
         assert panel._handle_stream_completion(next_item) is False
 
     assert len(started) == 1
+
+
+def test_append_user_message_uses_pasted_image_mime():
+    session = MockSession()
+    panel = MagicMock()
+    panel.audio_wav_path = None
+    _append_user_message_for_send(session, "look", "QUJD", panel, image_mime="image/jpeg")
+    assert session.messages[-1]["content"] == [
+        {"type": "text", "text": "look"},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,QUJD"}},
+    ]
+
+
+def test_send_selection_pin_prefers_pending_picked_pin():
+    from types import SimpleNamespace
+
+    from plugin.chatbot.tool_loop import _send_selection_pin
+    from plugin.framework.tool import SelectionPin
+
+    doc = MagicMock()
+    pending = SelectionPin("picked-range", doc)
+    panel = SimpleNamespace(pending_section_pin=pending)
+    pin, picked = _send_selection_pin(panel, doc)
+    assert pin is pending
+    assert picked is True
+    assert panel.pending_section_pin is None
+
+
+def test_send_selection_pin_falls_back_to_live_snapshot_and_clears_stale():
+    from types import SimpleNamespace
+
+    from plugin.chatbot.tool_loop import _send_selection_pin
+    from plugin.framework.tool import SelectionPin
+
+    panel = SimpleNamespace(pending_section_pin=SelectionPin("stale", MagicMock()))
+    doc = MagicMock()
+    with patch("plugin.doc.text_helpers.selection_cursor_snapshot", return_value="live-range"):
+        pin, picked = _send_selection_pin(panel, doc)
+    assert picked is False
+    assert pin.range == "live-range"
+    assert panel.pending_section_pin is None

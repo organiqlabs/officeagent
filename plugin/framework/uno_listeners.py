@@ -63,6 +63,7 @@ _LISTENER_PARENTS = (
     "_XCloseListenerParent",
     "_XTerminateListenerParent",
     "_XStatusListenerParent",
+    "_XSelectionChangeListenerParent",
 )
 
 
@@ -132,6 +133,9 @@ if TYPE_CHECKING:
 
     class _XStatusListenerParent:
         pass
+
+    class _XSelectionChangeListenerParent:
+        pass
 else:
     # Each fallback is its own class. One shared stub is a duplicate base
     # on BaseListener(_BaseParent, _XEventListenerParent).
@@ -157,6 +161,7 @@ else:
         from com.sun.star.util import XCloseListener as _XCloseListenerParent, XModifyListener as _XModifyListenerParent
         from com.sun.star.frame import XTerminateListener as _XTerminateListenerParent
         from com.sun.star.frame import XStatusListener as _XStatusListenerParent
+        from com.sun.star.view import XSelectionChangeListener as _XSelectionChangeListenerParent
 
         _BaseParent = unohelper.Base
         HAVE_UNO = True
@@ -599,6 +604,22 @@ class BaseModifyListener(BaseListener, _XModifyListenerParent):
         pass
 
 
+class BaseSelectionChangeListener(BaseListener, _XSelectionChangeListenerParent):
+    """Base listener for controller selection changes (XSelectionChangeListener).
+
+    Subclasses can either override ``on_selection_changed(aEvent)`` or
+    ``selectionChanged(aEvent)``. Any unhandled exception is caught and
+    logged via ``_catch_and_log``.
+    """
+
+    @_catch_and_log
+    def selectionChanged(self, aEvent: Any) -> None:  # noqa: N802, N803 -- UNO signature
+        self.on_selection_changed(aEvent)
+
+    def on_selection_changed(self, aEvent: Any) -> None:
+        pass
+
+
 class BaseCloseListener(BaseListener, _XCloseListenerParent):
     """Base listener for document close events (XCloseListener).
 
@@ -670,6 +691,9 @@ def controller_alive(controller: Any) -> bool:
 
 class _NewDocListener(BaseDocumentEventListener):
     """Global document-event listener dispatching to the installer's callbacks."""
+
+    _register_controller: Callable[[Any], None]
+    _on_unload: Callable[[Any], None] | None
 
     def __init__(self, register_controller: Callable[[Any], None], on_unload: Callable[[Any], None] | None = None) -> None:
         self._register_controller = register_controller

@@ -310,7 +310,29 @@ def _ensure_llm_client(panel: Any, api_config: dict[str, Any]) -> LlmClient:
     return client
 
 
-def _append_user_message_for_send(turn_session: ChatSession, query_text: str, b64_image: str | None, panel: Any, *, user_transcript_text: str | None = None) -> None:
+def _send_selection_pin(panel: Any, model: Any) -> tuple[Any, bool]:
+    """Pin for this send: a picked/quoted page section wins over the live selection.
+
+    Consumes ``panel.pending_section_pin`` either way (a pin for another
+    document is dropped). Returns ``(pin, came_from_pick)``.
+    """
+    from plugin.framework.tool import SelectionPin
+
+    pending = getattr(panel, "pending_section_pin", None)
+    panel.pending_section_pin = None
+    if pending is not None and pending.applies_to(model):
+        return pending, True
+    from plugin.doc.text_helpers import selection_cursor_snapshot
+
+    return SelectionPin(selection_cursor_snapshot(model), doc=model), False
+
+
+# Marker inserted into Ask when an image is pasted; the send path strips one
+# occurrence and attaches the pending image instead.
+IMAGE_PASTE_MARKER = "[Image]"
+
+
+def _append_user_message_for_send(turn_session: ChatSession, query_text: str, b64_image: str | None, panel: Any, *, user_transcript_text: str | None = None, image_mime: str = "image/png") -> None:
     display_line = user_transcript_text if user_transcript_text else query_text
 
     def _tag_transcript(msg: dict[str, Any]) -> None:
@@ -324,7 +346,7 @@ def _append_user_message_for_send(turn_session: ChatSession, query_text: str, b6
 
         attachments = []
         if b64_image:
-            content_list.append({"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64_image}"}})
+            content_list.append({"type": "image_url", "image_url": {"url": f"data:{image_mime};base64,{b64_image}"}})
             attachments.append("Image")
 
         audio_content: list[dict[str, Any]] | None = None
@@ -477,16 +499,16 @@ class ToolCallingMixin:
 
         self._panel._set_status(_("Reading document..."))
         turn_session = started.session
+        section_picked = False
         try:
             # Capture the Writer selection on the UI thread at Send so a caret
             # moved mid-turn does not redirect target='selection'; sync tools
             # read it on the main thread, and disposal surfaces below.
+            # A section the user picked/quoted from the page wins over the
+            # live selection and scopes this send's edits to that section.
             pin = None
             if doc_type_str == "writer":
-                from plugin.doc.text_helpers import selection_cursor_snapshot
-                from plugin.framework.tool import SelectionPin
-
-                pin = SelectionPin(selection_cursor_snapshot(model), doc=model)
+                pin, section_picked = _send_selection_pin(self._panel, model)
             started.selection_pin = pin
             turn_session.refresh_document_context(model, self._panel.ctx, selection=pin.range if pin is not None else None)
             doc_text = turn_session.document_context
@@ -525,6 +547,7 @@ class ToolCallingMixin:
             # reads the keyring. Capture unless it is a known no; round 0 of
             # the LLM worker resolves it and drops the image unless True.
             b64_image = None
+            image_mime = "image/png"
             text_model_id = str(api_config.get("model") or "")
             vision = model_fetcher.has_native_vision(text_model_id, client.endpoint())
             if vision is not False:
@@ -537,7 +560,20 @@ class ToolCallingMixin:
                     except Exception:
                         log.exception("Failed to get selected image base64")
 
-            _append_user_message_for_send(turn_session, query_text, b64_image, self._panel, user_transcript_text=user_transcript_text)
+            # A pasted image (Ctrl+V in Ask) wins over the selected document image.
+            pending_image = getattr(self._panel, "pending_image", None)
+            if pending_image is not None:
+                b64_image, image_mime = pending_image
+                self._panel.pending_image = None
+                query_text = query_text.replace(IMAGE_PASTE_MARKER, "", 1).strip()
+
+            if section_picked:
+                original_query = query_text
+                query_text = _("[Selected section from the page — edit only within this section.]") + "\n" + query_text
+                if user_transcript_text is None:
+                    user_transcript_text = original_query
+
+            _append_user_message_for_send(turn_session, query_text, b64_image, self._panel, user_transcript_text=user_transcript_text, image_mime=image_mime)
 
         log.info("_do_send: using chat model")
 

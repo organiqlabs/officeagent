@@ -16,7 +16,7 @@ from plugin.framework.logging import init_logging
 log = logging.getLogger(__name__)
 
 
-_LEAVE_QUERY_CONTROL_NAMES: tuple[str, ...] = ("stop", "clear", "send", "btn_settings", "btn_python", "btn_latex", "btn_search", "btn_hamburger", "chat_mode_selector", "model_selector")
+_LEAVE_QUERY_CONTROL_NAMES: tuple[str, ...] = ("stop", "clear", "send", "btn_settings", "btn_python", "btn_latex", "btn_search", "btn_hamburger", "btn_element", "chat_mode_selector", "model_selector")
 
 
 def _install_frame_session_listeners(session: Any, controls: dict[str, Any]) -> None:
@@ -207,6 +207,8 @@ def wire_chatpanel_controls(self: Any, root_window: Any) -> None:
         "btn_latex": get_optional_control(root_window, "btn_latex"),
         "btn_search": get_optional_control(root_window, "btn_search"),
         "btn_hamburger": get_optional_control(root_window, "btn_hamburger"),
+        "btn_element": get_optional_control(root_window, "btn_element"),
+        "btn_ask_selection": get_optional_control(root_window, "btn_ask_selection"),
         "query_label": get_optional_control(root_window, "query_label"),
         "backend_indicator": get_optional_control(root_window, "backend_indicator"),
         "slash_popup": get_optional_control(root_window, "slash_popup"),

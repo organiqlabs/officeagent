@@ -30,7 +30,7 @@ _RIGHT_MARGIN = 4
 _BUTTON_ROW = ("send", "stop", "clear")
 
 # Controls below the chat transcript — anchored as one block toward the panel bottom.
-_BOTTOM_CLUSTER = frozenset({"status", "query_label", "query", "send", "stop", "clear", "chat_mode_selector", "model_selector", "agent_selector", "btn_new_session", "reasoning_effort_selector", "image_model_selector", "base_size_label", "base_size_input", "aspect_ratio_selector"})
+_BOTTOM_CLUSTER = frozenset({"status", "query_label", "btn_ask_selection", "query", "send", "stop", "clear", "chat_mode_selector", "model_selector", "agent_selector", "btn_new_session", "reasoning_effort_selector", "image_model_selector", "base_size_label", "base_size_input", "aspect_ratio_selector"})
 
 
 @dataclass(frozen=True)

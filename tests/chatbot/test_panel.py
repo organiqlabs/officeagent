@@ -1006,6 +1006,70 @@ class TestQueryKeyListenerDispose:
         send_listener.on_action_performed.assert_not_called()
 
 
+class _FakeQueryControl:
+    def __init__(self, text: str, caret: int) -> None:
+        self.text = text
+        self._caret = caret
+        self.focused = False
+
+    def getText(self) -> str:
+        return self.text
+
+    def setText(self, text: str) -> None:
+        self.text = text
+
+    def getModel(self) -> Any:
+        return type("M", (), {"SelectionStart": self._caret})()
+
+    def setFocus(self) -> None:
+        self.focused = True
+
+
+def _paste_listener(text: str = "Describe ", caret: int = 9):
+    send_listener = MagicMock()
+    send_listener.pending_image = None
+    send_listener.query_control = _FakeQueryControl(text, caret)
+    send_listener.slash_popup.handle_key.return_value = False
+    send_listener.skill_popup.handle_key.return_value = False
+    return send_listener
+
+
+def test_try_paste_image_inserts_marker_at_caret() -> None:
+    import base64
+
+    from plugin.chatbot.panel import try_paste_image_into_query
+
+    send_listener = _paste_listener()
+    with patch("plugin.chatbot.dialogs.read_clipboard_image", return_value=(b"\x89PNG", "image/png")):
+        assert try_paste_image_into_query(send_listener) is True
+    assert send_listener.pending_image == (base64.b64encode(b"\x89PNG").decode("ascii"), "image/png")
+    assert send_listener.query_control.text == "Describe [Image]"
+    sent = send_listener.dispatch.call_args.args[0]
+    assert sent.kind is SendEventKind.TEXT_UPDATED
+    assert sent.has_text is True
+
+
+def test_try_paste_without_image_leaves_text_paste_alone() -> None:
+    from plugin.chatbot.panel import try_paste_image_into_query
+
+    send_listener = _paste_listener()
+    with patch("plugin.chatbot.dialogs.read_clipboard_image", return_value=None):
+        assert try_paste_image_into_query(send_listener) is False
+    assert send_listener.pending_image is None
+    assert send_listener.query_control.text == "Describe "
+
+
+def test_ctrl_v_key_consumes_image_paste_instead_of_sending() -> None:
+    send_listener = _paste_listener()
+    send_listener._button_action = ButtonAction.SEND
+    listener = QueryKeyListener(send_listener)
+    event = type("KeyEvent", (), {"KeyCode": 533, "Modifiers": 2})()
+    with patch("plugin.chatbot.dialogs.read_clipboard_image", return_value=(b"\x89PNG", "image/png")):
+        listener.on_key_pressed(event)
+    assert send_listener.query_control.text == "Describe [Image]"
+    send_listener.on_action_performed.assert_not_called()
+
+
 class TestTtsStopInteraction:
     def test_stop_line_is_not_spoken(self) -> None:
         from plugin.chatbot.panel_voice import PanelVoiceController

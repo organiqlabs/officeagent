@@ -24,13 +24,14 @@ and XDL wiring remain in panel_factory.py.
 
 from __future__ import annotations
 
+import base64
 import logging
 import threading
 import uno
 from plugin.chatbot.chat_session import ChatSession, append_slash_local_message
 from plugin.chatbot.dialogs import query_text as read_query_text, set_model_enabled
 from plugin.chatbot.send_handlers import SendHandlersMixin, dispatch_sidebar_send
-from plugin.chatbot.tool_loop import ToolCallingMixin
+from plugin.chatbot.tool_loop import IMAGE_PASTE_MARKER, ToolCallingMixin
 from plugin.chatbot.tool_loop_actions import assign_send_outcome, abort_turn, running_turn, current_turn, begin_send_turn, clear_pending_audio_wav, drop_turn, send_outcome_terminal_display
 
 from plugin.framework.errors import suppress_disposed, DocumentDisposedError
@@ -126,6 +127,47 @@ def query_enter_triggers_primary_send(key_code: int, modifiers: int) -> bool:
     return bool(key_code == KEY_RETURN and (modifiers & KEY_MODIFIER_SHIFT) == 0)
 
 
+# com.sun.star.awt.Key.V (533; letters start at Key.A=512) and the Ctrl bit
+# (KeyModifier.MOD1=2), both verified against the UNO typelibrary in tests.
+KEY_MODIFIER_CTRL = 2
+KEY_V = 533
+
+
+def is_image_paste_key(key_code: int, modifiers: int) -> bool:
+    """True for Ctrl+V in the Ask field."""
+    return bool(key_code == KEY_V and (modifiers & KEY_MODIFIER_CTRL))
+
+
+def try_paste_image_into_query(send_listener: Any) -> bool:
+    """Attach a clipboard image to the next send; True when consumed.
+
+    Inserts the ``[Image]`` marker at the caret (or appends it) so the box
+    stays non-empty and the attachment is visible. Text clipboards return
+    False and paste normally. The send path consumes ``pending_image`` and
+    strips one marker from the submitted text.
+    """
+    from plugin.chatbot.dialogs import get_control_text, read_clipboard_image, set_control_text
+    from plugin.framework.errors import uno_read
+
+    image = read_clipboard_image(send_listener.ctx)
+    if image is None:
+        return False
+    raw, mime = image
+    send_listener.pending_image = (base64.b64encode(raw).decode("ascii"), mime)
+    query = send_listener.query_control
+    if query is None:
+        return True
+    current = get_control_text(query)
+    pos = uno_read(lambda: int(query.getModel().SelectionStart), -1)
+    if 0 <= pos <= len(current):
+        new_text = current[:pos] + IMAGE_PASTE_MARKER + current[pos:]
+    else:
+        new_text = f"{current.rstrip()} {IMAGE_PASTE_MARKER}" if current.strip() else IMAGE_PASTE_MARKER
+    set_control_text(query, new_text)
+    send_listener.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=True))
+    return True
+
+
 _CHAT_ENTER_SENDS = "chatbot.chat_enter_key_sends_message"
 
 
@@ -144,6 +186,8 @@ class QueryKeyListener(BaseKeyListener):
             return
         skill_popup = self.send_listener.skill_popup
         if skill_popup is not None and skill_popup.handle_key(e.KeyCode, e.Modifiers) is True:
+            return
+        if is_image_paste_key(e.KeyCode, e.Modifiers) and try_paste_image_into_query(self.send_listener):
             return
         if not query_enter_triggers_primary_send(e.KeyCode, e.Modifiers):
             return
@@ -270,6 +314,9 @@ class SendButtonListener(BaseActionListener):
     _acp_backend: Any
     _acp_backend_id: str | None
     _approval_event: Any
+    pending_image: tuple[str, str] | None
+    pending_section_pin: Any
+    _defer_rich_ui: bool
     slash_popup: Any
     skill_popup: Any
     _skip_agent_undo_after: bool
@@ -360,6 +407,8 @@ class SendButtonListener(BaseActionListener):
         # The queue, stripper, and document model live on ``_turn``.
         self._turn = None
         self._last_mcp_turn = {}
+        self.pending_image = None
+        self.pending_section_pin = None
         self._mcp_turn_lock = threading.Lock()
         self._approval_event = None
         self._approval_ui_backup: dict[str, Any] | None = None
@@ -1680,6 +1729,8 @@ class ClearButtonListener(BaseActionListener):
         # send; abort again when it was idle so a worker that outlived
         # the button cannot paint onto the new list.
         abort_turn(sl)
+        sl.pending_image = None
+        sl.pending_section_pin = None
         # Reset mode topic so the next prompt sets a fresh one. Clear
         # wipes session history; leaving _mode_topic lets _do_send reuse
         # the stale topic with an empty history.

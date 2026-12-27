@@ -985,6 +985,138 @@ def test_agent_selector_sync_applies_to_retained_backend_on_send_listener():
     assert mock_sync.call_args.args[1] == backend.agent_modes.return_value
 
 
+def test_element_selector_button_inserts_picked_refs_into_ask():
+    from unittest.mock import MagicMock, patch
+
+    from plugin.chatbot.panel_factory import ElementSelectorButtonListener
+    from plugin.chatbot.send_state import SendEvent, SendEventKind
+    from plugin.doc.element_refs import ElementRef
+
+    query = MagicMock()
+    query.getText.return_value = "Summarize "
+    send_listener = MagicMock()
+    send_listener.query_control = query
+    panel = MagicMock()
+    panel.send_listener = send_listener
+    panel.get_document_model.return_value = MagicMock()
+    panel._doc_type_label = "writer"
+    refs = [ElementRef("heading", "Chapter 1", "Heading 1: Chapter 1"), ElementRef("sheet", "Data", "Sheet: Data"), ElementRef("bookmark", "bm1", "Bookmark: bm1")]
+
+    with patch("plugin.chatbot.panel_factory.list_document_elements", return_value=refs) as mock_list, patch("plugin.chatbot.panel_factory.show_element_selector_dialog", return_value=([0, 2], False)) as mock_show:
+        ElementSelectorButtonListener(panel).on_action_performed(MagicMock())
+
+    mock_list.assert_called_once()
+    assert mock_list.call_args.args[1] == "writer"
+    mock_show.assert_called_once_with(panel.ctx, ["Heading 1: Chapter 1", "Sheet: Data", "Bookmark: bm1"])
+    query.setText.assert_called_once_with("Summarize [heading: Chapter 1] [bookmark: bm1]")
+    sent = send_listener.dispatch.call_args.args[0]
+    assert isinstance(sent, SendEvent)
+    assert sent.kind is SendEventKind.TEXT_UPDATED
+    assert sent.has_text is True
+    query.setFocus.assert_called_once_with()
+
+
+def test_element_selector_pick_mode_accumulates_writer_clicks_and_disarms():
+    from unittest.mock import MagicMock, patch
+
+    from plugin.chatbot.panel_factory import ElementSelectorButtonListener
+    from plugin.doc.element_refs import ElementRef
+
+    class FakeQuery:
+        def __init__(self) -> None:
+            self.text = "Summarize "
+
+        def getText(self) -> str:
+            return self.text
+
+        def setText(self, text: str) -> None:
+            self.text = text
+
+        def setFocus(self) -> None:
+            pass
+
+    query = FakeQuery()
+    send_listener = MagicMock()
+    send_listener.query_control = query
+    controller = MagicMock()
+    panel = MagicMock()
+    panel.send_listener = send_listener
+    panel.get_document_model.return_value = MagicMock()
+    panel._doc_type_label = "writer"
+    panel._released = False
+    panel.xFrame.getController.return_value = controller
+    heading = ElementRef("heading", "Chapter 1", "Heading 1: Chapter 1")
+    bookmark = ElementRef("bookmark", "bm1", "Bookmark: bm1")
+    pick = ElementSelectorButtonListener(panel)
+
+    with patch("plugin.chatbot.panel_factory.refs_for_selection", side_effect=[[heading], [heading], [bookmark]]) as mock_refs, patch("plugin.doc.text_helpers.selection_cursor_snapshot", return_value="picked-pin"):
+        pick._set_pick_armed(True)
+        assert pick._pick_armed is True
+        controller.addSelectionChangeListener.assert_called_once()
+        changed = controller.addSelectionChangeListener.call_args.args[0]
+        changed.on_selection_changed(MagicMock())
+        assert query.text == "Summarize [heading: Chapter 1]"
+        assert panel.pending_section_pin.range == "picked-pin"
+        changed.on_selection_changed(MagicMock())
+        assert query.text == "Summarize [heading: Chapter 1]"
+        changed.on_selection_changed(MagicMock())
+        assert query.text == "Summarize [heading: Chapter 1] [bookmark: bm1]"
+        assert mock_refs.call_count == 3
+        pick.on_action_performed(MagicMock())
+    assert pick._pick_armed is False
+    controller.removeSelectionChangeListener.assert_called_once()
+
+
+def test_ask_selection_watcher_shows_button_only_for_writer_selection():
+    from unittest.mock import MagicMock, patch
+
+    from plugin.chatbot.panel_factory import _AskSelectionWatcher
+
+    panel = MagicMock()
+    panel._doc_type_label = "writer"
+    panel._released = False
+    panel.get_document_model.return_value = MagicMock()
+    button = MagicMock()
+    watcher = _AskSelectionWatcher(panel, button, MagicMock())
+    with patch("plugin.chatbot.panel_factory.selected_text", side_effect=["hello", ""]):
+        watcher.on_selection_changed(MagicMock())
+        watcher.on_selection_changed(MagicMock())
+    assert [c.args[0] for c in button.setVisible.call_args_list] == [True, False]
+
+
+def test_ask_selection_button_inserts_quoted_text():
+    from unittest.mock import MagicMock, patch
+
+    from plugin.chatbot.panel_factory import _AskSelectionButtonListener
+    from plugin.chatbot.send_state import SendEventKind
+
+    class FakeQuery:
+        def __init__(self) -> None:
+            self.text = "Explain this:"
+
+        def getText(self) -> str:
+            return self.text
+
+        def setText(self, text: str) -> None:
+            self.text = text
+
+        def setFocus(self) -> None:
+            pass
+
+    query = FakeQuery()
+    send_listener = MagicMock()
+    send_listener.query_control = query
+    panel = MagicMock()
+    panel.send_listener = send_listener
+    panel.get_document_model.return_value = MagicMock()
+    with patch("plugin.chatbot.panel_factory.selected_text", return_value="line one\nline two"), patch("plugin.doc.text_helpers.selection_cursor_snapshot", return_value="pinned-range"):
+        _AskSelectionButtonListener(panel).on_action_performed(MagicMock())
+    assert query.text == "Explain this:\n> line one\n> line two"
+    assert panel.pending_section_pin.range == "pinned-range"
+    sent = send_listener.dispatch.call_args.args[0]
+    assert sent.kind is SendEventKind.TEXT_UPDATED
+
+
 def test_header_third_button_is_writer_latex_calc_python_else_hidden():
     from unittest.mock import patch
 
