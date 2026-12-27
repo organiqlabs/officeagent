@@ -20,14 +20,15 @@ import logging
 from typing import Any, Literal
 
 from plugin.framework.doc_type import is_impress
-from plugin.draw.bridge import DrawBridge, PageExchangeRollbackError, SlideMoveUnsupportedError, notes_text, page_size, shape_text
+from plugin.doc.compound_undo import WriterCompoundUndo
+from plugin.draw.bridge import DrawBridge, PageExchangeRollbackError, SlideMoveUnsupportedError, notes_text, page_box, page_size, shape_text
 from plugin.draw.base import DRAW_AND_IMPRESS, DRAW_PAGE_PROPERTY, DRAW_REQUIRED_PAGE_PROPERTY
 from plugin.draw.layouts import apply_slide_layout, layout_id, unknown_layout_error
 from plugin.draw.masters import iter_masters
 from plugin.draw.placeholders import slide_title
 from plugin.draw.tables import table_cells_for_shape, table_matrix_to_tsv
 from plugin.draw.tree import is_group, iter_shape_addresses
-from plugin.framework.errors import is_disposal
+from plugin.framework.errors import is_disposal, reraise_if_disposed
 from plugin.framework.tool import ToolBase, ToolContext
 from plugin.framework.tool_schema import page_index_param
 from plugin.framework.uno_context import uno_same
@@ -456,3 +457,93 @@ class RenameSlide(_SlideMutationTool):
             kept = str(page.Name or "")
             return self._tool_error("LibreOffice did not store the name %r (it stores %r instead; names starting with its default slide label such as 'Slide 3', or a slide's own default 'pageN', are not kept). The slide keeps the name %r." % (wanted, stored, kept), code="INVALID_PARAM")
         return {"status": "ok", "message": "Slide renamed", "page": page_idx, "name": wanted, "active_page_index": bridge.get_active_page_index()}
+
+
+class GetSlidePageSetup(ToolBase):
+    """Get one slide's paper size and margins."""
+
+    name: str | None = "slide_get_page_setup"
+    description: str = "Get a slide's page setup: paper width/height and border margins in 1/100 mm, plus landscape. Defaults to the active slide."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"page": DRAW_PAGE_PROPERTY}, "required": []}
+    uno_services: list[str] | None = DRAW_AND_IMPRESS
+    tier: str = "core"
+    is_mutation: bool | None = False
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        bridge = DrawBridge(ctx.doc)
+        page, actual_idx = bridge.resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
+        box = page_box(ctx.doc, page)
+        if box is None:
+            return self._tool_error("Could not read the page setup of slide %d." % actual_idx)
+        return {"status": "ok", "page": actual_idx, **box}
+
+
+class SetSlidePageSetup(_SlideMutationTool):
+    """Set a slide's paper size and/or border margins (all in 1/100 mm)."""
+
+    name: str | None = "slide_set_page_setup"
+    description: str = (
+        "Set a slide's paper width/height and border margins (all 1/100 mm); omitted fields keep their current values. "
+        "LibreOffice accepts any integers, so this tool refuses non-positive sizes, negative borders, and borders that "
+        "would cover the whole page. In Impress the setup lives on the master, so one set changes every slide; in Draw "
+        "each page is independent unless apply_to_all=true sets every page."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "page": DRAW_PAGE_PROPERTY,
+            "width": {"type": "integer", "description": "Paper width in 1/100 mm."},
+            "height": {"type": "integer", "description": "Paper height in 1/100 mm."},
+            "border_left": {"type": "integer", "description": "Left margin in 1/100 mm."},
+            "border_right": {"type": "integer", "description": "Right margin in 1/100 mm."},
+            "border_top": {"type": "integer", "description": "Top margin in 1/100 mm."},
+            "border_bottom": {"type": "integer", "description": "Bottom margin in 1/100 mm."},
+            "apply_to_all": {"type": "boolean", "default": False, "description": "Apply the same values to every page (Draw decks with mixed page sizes)."},
+        },
+        "required": [],
+    }
+    tier: str = "core"
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        fields = (("width", "Width"), ("height", "Height"), ("border_left", "BorderLeft"), ("border_right", "BorderRight"), ("border_top", "BorderTop"), ("border_bottom", "BorderBottom"))
+        changes: dict[str, int] = {}
+        for param, prop in fields:
+            if kwargs.get(param) is not None:
+                try:
+                    changes[prop] = int(kwargs[param])
+                except (TypeError, ValueError):
+                    return self._tool_error("%s must be an integer (1/100 mm)." % param, code="INVALID_PARAM")
+        if not changes:
+            return self._tool_error("Nothing to set: pass at least one of width, height, border_left, border_right, border_top, border_bottom.", code="INVALID_PARAM")
+        bridge = DrawBridge(ctx.doc)
+        page, actual_idx = bridge.resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
+        box = page_box(ctx.doc, page)
+        if box is None:
+            return self._tool_error("Could not read the current page setup of slide %d." % actual_idx)
+        effective: dict[str, int] = {"Width": int(box["paper"]["width"]), "Height": int(box["paper"]["height"]), "BorderLeft": int(box["margins"]["left"]), "BorderRight": int(box["margins"]["right"]), "BorderTop": int(box["margins"]["top"]), "BorderBottom": int(box["margins"]["bottom"])}
+        effective.update(changes)
+        if effective["Width"] <= 0 or effective["Height"] <= 0:
+            return self._tool_error("width and height must be positive (1/100 mm); got width=%d, height=%d." % (effective["Width"], effective["Height"]), code="INVALID_PARAM")
+        for prop in ("BorderLeft", "BorderRight", "BorderTop", "BorderBottom"):
+            if effective[prop] < 0:
+                return self._tool_error("%s must not be negative (got %d)." % (prop, effective[prop]), code="INVALID_PARAM")
+        if effective["BorderLeft"] + effective["BorderRight"] >= effective["Width"]:
+            return self._tool_error("border_left + border_right must stay smaller than width (%d + %d >= %d)." % (effective["BorderLeft"], effective["BorderRight"], effective["Width"]), code="INVALID_PARAM")
+        if effective["BorderTop"] + effective["BorderBottom"] >= effective["Height"]:
+            return self._tool_error("border_top + border_bottom must stay smaller than height (%d + %d >= %d)." % (effective["BorderTop"], effective["BorderBottom"], effective["Height"]), code="INVALID_PARAM")
+
+        pages = bridge.get_pages()
+        targets = [pages.getByIndex(i) for i in range(pages.getCount())] if kwargs.get("apply_to_all") else [page]
+        try:
+            with WriterCompoundUndo(ctx.doc, "OfficeAgent: Set page setup"):
+                for target in targets:
+                    for prop, value in changes.items():
+                        target.setPropertyValue(prop, value)
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error("Could not set the page setup: %s" % exc)
+        readback = page_box(ctx.doc, page)
+        result: dict[str, Any] = {"status": "ok", "message": "Page setup updated", "page": actual_idx, "pages_changed": len(targets)}
+        if readback is not None:
+            result.update(readback)
+        return result

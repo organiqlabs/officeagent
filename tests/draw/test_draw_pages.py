@@ -823,3 +823,62 @@ def test_add_slide_unknown_layout_matches_set_slide_layout_error():
     assert add_out["status"] == "error"
     assert add_out["message"] == "Unknown layout: blnk"
     add_bridge.return_value.create_slide.assert_not_called()
+
+
+class _FakeSetupPage:
+    def __init__(self) -> None:
+        self.props: dict[str, int] = {}
+
+    def setPropertyValue(self, prop: str, value: int) -> None:
+        self.props[prop] = value
+
+
+def _setup_bridge(pages):
+    bridge = MagicMock()
+    bridge.resolve_page.return_value = (pages[0], 0)
+    bridge.get_pages.return_value.getCount.return_value = len(pages)
+    bridge.get_pages.return_value.getByIndex.side_effect = lambda i: pages[i]
+    return bridge
+
+
+def test_slide_get_and_set_page_setup():
+    from plugin.draw.pages import GetSlidePageSetup, SetSlidePageSetup
+
+    page = _FakeSetupPage()
+    before = {"landscape": True, "paper": {"width": 28000, "height": 15750}, "margins": {"left": 1000, "right": 1000, "top": 500, "bottom": 500}}
+    after = {"landscape": True, "paper": {"width": 31000, "height": 15750}, "margins": {"left": 2000, "right": 1000, "top": 500, "bottom": 500}}
+    ctx = _ctx()
+    ctx.active_page_index = 0
+    with patch("plugin.draw.pages.DrawBridge", return_value=_setup_bridge([page])), patch("plugin.draw.pages.page_box", return_value=before):
+        got = GetSlidePageSetup().execute(ctx, page=0)
+    assert got["status"] == "ok" and got["paper"]["width"] == 28000 and got["margins"]["left"] == 1000
+    with patch("plugin.draw.pages.DrawBridge", return_value=_setup_bridge([page])), patch("plugin.draw.pages.page_box", side_effect=[before, after]), patch("plugin.draw.pages.WriterCompoundUndo", lambda _doc, _title: __import__("contextlib").nullcontext()):
+        out = SetSlidePageSetup().execute(ctx, page=0, width=31000, border_left=2000)
+    assert out["status"] == "ok", out
+    assert page.props == {"Width": 31000, "BorderLeft": 2000}
+    assert out["paper"]["width"] == 31000
+    assert out["pages_changed"] == 1
+
+
+def test_slide_set_page_setup_validation_and_apply_all():
+    from plugin.draw.pages import SetSlidePageSetup
+
+    p0, p1 = _FakeSetupPage(), _FakeSetupPage()
+    before = {"landscape": True, "paper": {"width": 28000, "height": 15750}, "margins": {"left": 1000, "right": 1000, "top": 500, "bottom": 500}}
+    ctx = _ctx()
+    ctx.active_page_index = 0
+
+    def run(**kwargs):
+        with patch("plugin.draw.pages.DrawBridge", return_value=_setup_bridge([p0, p1])), patch("plugin.draw.pages.page_box", return_value=before), patch("plugin.draw.pages.WriterCompoundUndo", lambda _doc, _title: __import__("contextlib").nullcontext()):
+            return SetSlidePageSetup().execute(ctx, **kwargs)
+
+    assert run(page=0)["code"] == "INVALID_PARAM"
+    assert run(page=0, width=0)["code"] == "INVALID_PARAM"
+    assert run(page=0, border_left=-100)["code"] == "INVALID_PARAM"
+    assert run(page=0, border_left=27000)["code"] == "INVALID_PARAM"
+    assert run(page=0, border_top=15250)["code"] == "INVALID_PARAM"
+    assert p0.props == {}
+    out = run(page=0, height=21000, apply_to_all=True)
+    assert out["status"] == "ok", out
+    assert out["pages_changed"] == 2
+    assert p0.props == {"Height": 21000} and p1.props == {"Height": 21000}
