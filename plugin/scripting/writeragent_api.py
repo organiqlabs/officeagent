@@ -235,6 +235,8 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                                   'conditional_formatting_remove'],
     'core': [   'document_export',
                 'document_list_open',
+                'document_macro_list',
+                'document_macro_run',
                 'document_open',
                 'document_redo',
                 'document_save',
@@ -486,6 +488,8 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'document_export': ('document', 'export'),
     'document_get_properties': ('document', 'get_properties'),
     'document_list_open': ('document', 'list_open'),
+    'document_macro_list': ('document', 'macro_list'),
+    'document_macro_run': ('document', 'macro_run'),
     'document_open': ('document', 'open'),
     'document_redo': ('document', 'redo'),
     'document_save': ('document', 'save'),
@@ -1258,6 +1262,22 @@ class _DocumentProxy:
     def list_open(self) -> _Item:
         """List all currently open documents in LibreOffice. Returns the path, name, URL, a stable id (uid), document type (writer, calc, draw), whether it is the currently active document, and whether it has unsaved changes (modified). Pass a document's url OR uid as the document_url argument on any tool to target that document; the uid also works for unsaved/untitled documents that have no URL yet. Entries also report read_only. Use document_save to write a document to disk and document_open to open another file. Also returns current_local_datetime with the host's wall clock."""
         return _result(call_host_tool("document_list_open"))
+
+    def macro_list(self) -> _Item:
+        """List the Basic libraries and their modules stored in this document (document_macro_list). A fresh document may have no libraries yet. Python document scripts are not listed."""
+        return _result(call_host_tool("document_macro_list"))
+
+    def macro_run(self, module: str, macro: str, *, library: str = 'Standard', args: list[Any] | None = None, confirm: bool = False) -> _Item:
+        """Run a Basic macro stored in this document (library/module/macro, default library Standard). Requires confirm=true on every call: macros are arbitrary code execution, so without it nothing runs and the error names the script. Args are JSON scalars; ByRef results return in the `args` field. Only document Basic macros run (no application/profile macros, no Python document scripts).
+
+        Args:
+            module (required): Basic module name holding the macro.
+            macro (required): Sub/Function name to run.
+            library (optional): Basic library name (default Standard).
+            args (optional): Positional arguments (strings, numbers, booleans, or null).
+            confirm (optional): Must be true to run the macro; without it the run is refused and nothing executes.
+        """
+        return _result(call_host_tool("document_macro_run", library=library, module=module, macro=macro, args=args, confirm=confirm))
 
     def open(self, path: str, *, as_template: bool = False) -> _Item:
         """Open a document file in LibreOffice from an absolute path or file:// URL. If that file is already open, returns that open document without reloading it. With as_template=true, creates a new untitled document from a copy of the file and leaves the file untouched (template files such as .ott/.ots/.otp always open this way). HTML opens as a Writer document; master documents, formulas and databases are not supported. Returns the document's url and uid; pass one of them as document_url on later tool calls to keep working on it.

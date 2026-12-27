@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any
 
 from plugin.framework.errors import make_tool_error, reraise_if_disposed, uno_read
 from plugin.framework.i18n import _
@@ -71,9 +71,9 @@ def _module_names(lib: Any) -> list[str]:
 class MacroList(ToolBase):
     """List Basic libraries and modules stored in the document."""
 
-    name: str | None = "macro_list"
-    description: str = "List the Basic libraries and their modules stored in this document (macro_list). A fresh document may have no libraries yet. Python document scripts are not listed."
-    parameters: ClassVar[dict[str, Any] | None] = {"type": "object", "properties": {}, "required": []}
+    name: str | None = "document_macro_list"
+    description: str = "List the Basic libraries and their modules stored in this document (document_macro_list). A fresh document may have no libraries yet. Python document scripts are not listed."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
     tier: str = "core"
     is_mutation: bool | None = False
 
@@ -92,14 +92,14 @@ class MacroList(ToolBase):
 class MacroRun(ToolBase):
     """Run one document Basic macro by library/module/name."""
 
-    name: str | None = "macro_run"
+    name: str | None = "document_macro_run"
     description: str = (
         "Run a Basic macro stored in this document (library/module/macro, default library Standard). "
         "Requires confirm=true on every call: macros are arbitrary code execution, so without it nothing runs "
         "and the error names the script. Args are JSON scalars; ByRef results return in the `args` field. "
         "Only document Basic macros run (no application/profile macros, no Python document scripts)."
     )
-    parameters: ClassVar[dict[str, Any] | None] = {
+    parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "library": {"type": "string", "default": "Standard", "description": "Basic library name (default Standard)."},
@@ -129,17 +129,17 @@ class MacroRun(ToolBase):
         uri = f"vnd.sun.star.script:{library}.{module}.{macro}?language=Basic&location=document"
         if kwargs.get("confirm") is not True:
             return make_tool_error(
-                _("Refusing to run macro %s.%s.%s without confirmation. Re-call macro_run with confirm=true only if the user wants this macro executed.") % (library, module, macro),
+                _("Refusing to run macro %s.%s.%s without confirmation. Re-call document_macro_run with confirm=true only if the user wants this macro executed.") % (library, module, macro),
                 code="CONFIRMATION_REQUIRED",
             )
         libs = _basic_libraries(ctx.doc)
         if libs is None:
             return make_tool_error(_("This document does not expose Basic libraries."), code="MACRO_UNAVAILABLE")
         if library not in _library_names(libs):
-            return make_tool_error(_("No Basic library %r in this document (macro_list shows what is stored).") % library, code="MACRO_NOT_FOUND")
+            return make_tool_error(_("No Basic library %r in this document (document_macro_list shows what is stored).") % library, code="MACRO_NOT_FOUND")
         lib = uno_read(lambda: libs.getByName(library), None)
         if lib is None or module not in _module_names(lib):
-            return make_tool_error(_("No Basic module %r in library %r (macro_list shows what is stored).") % (module, library), code="MACRO_NOT_FOUND")
+            return make_tool_error(_("No Basic module %r in library %r (document_macro_list shows what is stored).") % (module, library), code="MACRO_NOT_FOUND")
         provider = _provider(ctx.doc)
         if provider is None:
             return make_tool_error(_("This document does not expose a script provider."), code="MACRO_UNAVAILABLE")
@@ -150,6 +150,6 @@ class MacroRun(ToolBase):
             result, _out_indexes, final_args = script.invoke(tuple(args), [], 0)
         except Exception as exc:
             reraise_if_disposed(exc)
-            log.exception("macro_run failed")
+            log.exception("document_macro_run failed")
             return make_tool_error(_("Macro %s.%s.%s failed: %s") % (library, module, macro, exc), code="MACRO_EXECUTION_FAILED")
         return {"status": "ok", "script": uri, "result": result, "args": list(final_args)}
