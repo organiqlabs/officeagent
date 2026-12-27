@@ -393,3 +393,56 @@ def test_inline_text_box_frame_get_info_reports_shape_anchor_uno(ctx, doc):
     info = FrameGetInfo().execute(tctx, name=frame_name)
     assert info["status"] == "ok", info
     assert info["anchor_type"] == 1, info
+
+
+@native_test
+@with_native_doc("writer")
+def test_frame_insert_positioned_and_set_properties_uno(ctx, doc):
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    text = doc.getText()
+    cur = text.createTextCursor()
+    text.insertString(cur, "Body text for frame anchor.", False)
+
+    ins = FrameInsert().execute(tool_ctx, target="beginning", name="PosFrame", text="positioned", width_mm=50.0, height_mm=20.0, anchor_type=0, x_mm=50.0, y_mm=30.0)
+    assert ins.get("status") == "ok", ins
+
+    frame = doc.getTextFrames().getByName("PosFrame")
+    assert frame.getPropertyValue("HoriOrient") == 0
+    assert abs(frame.getPropertyValue("HoriOrientPosition") - 5000) <= 2
+    assert abs(frame.getPropertyValue("VertOrientPosition") - 3000) <= 2
+
+    info = FrameGetInfo().execute(tool_ctx, name="PosFrame")
+    assert info["status"] == "ok", info
+    assert abs(info["hori_orient_position_mm"] - 50.0) < 0.1
+    assert abs(info["vert_orient_position_mm"] - 30.0) < 0.1
+    assert info["position_protected"] is False
+
+    moved = FrameSetProperties().execute(tool_ctx, name="PosFrame", x_mm=70.0, position_protected=True, size_protected=True)
+    assert moved["status"] == "ok", moved
+    assert abs(frame.getPropertyValue("HoriOrientPosition") - 7000) <= 2
+    assert frame.getPropertyValue("PositionProtected") is True
+    assert frame.getPropertyValue("SizeProtected") is True
+
+    listed = FrameList().execute(tool_ctx)
+    entry = [f for f in listed["frames"] if f["name"] == "PosFrame"][0]
+    assert abs(entry["x_mm"] - 70.0) < 0.1
+    assert abs(entry["y_mm"] - 30.0) < 0.1
+
+
+@native_test
+@with_native_doc("writer")
+def test_frame_insert_page_positioned_and_anchor_validation_uno(ctx, doc):
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    text = doc.getText()
+    cur = text.createTextCursor()
+    text.insertString(cur, "Body text for frame anchor.", False)
+
+    rejected = FrameInsert().execute(tool_ctx, target="beginning", name="InlineFrame", anchor_type=1, x_mm=10.0, width_mm=50.0, height_mm=20.0)
+    assert rejected["status"] == "error"
+    assert rejected["code"] == "INVALID_PARAM"
+
+    ins = FrameInsert().execute(tool_ctx, target="beginning", name="PagePosFrame", anchor_type=2, anchor_page_no=1, x_mm=60.0, y_mm=40.0, width_mm=40.0, height_mm=15.0)
+    assert ins["status"] == "ok", ins
+    frame = doc.getTextFrames().getByName("PagePosFrame")
+    assert frame.getPropertyValue("AnchorPageNo") == 1
+    assert abs(frame.getPropertyValue("HoriOrientPosition") - 6000) <= 2

@@ -299,6 +299,7 @@ class FrameSetProperties(ToolWriterTextFramesBase):
                 return err
 
         effective_anchor = int(anchor_type) if anchor_type is not None else anchor_type_index(frame.getPropertyValue("AnchorType"))
+        assert effective_anchor is not None
         position_err = _position_problem(kwargs, effective_anchor)
         if position_err is not None:
             return position_err
