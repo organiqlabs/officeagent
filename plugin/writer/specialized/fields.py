@@ -304,10 +304,58 @@ class FieldsDelete(ToolWriterFieldBase):
 
 _ARABIC_COUNT_FIELDS = frozenset({"PageCount", "PageCountRange", "WordCount", "CharacterCount", "ParagraphCount", "TableCount", "GraphicObjectCount", "EmbeddedObjectCount"})
 _DATABASE_FIELDS = frozenset({"DatabaseNextSet", "DatabaseNumberOfSet", "DatabaseSetNumber", "DatabaseName"})
+_VARIABLE_MASTER_SERVICES: dict[str, str] = {
+    "User": "com.sun.star.text.fieldmaster.User",
+    "SetExpression": "com.sun.star.text.fieldmaster.SetExpression",
+}
 
 
 def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _take_variable_name(properties: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Consume the variable-name key ('Name' or the SetExpression readback name 'VariableName')."""
+    name = properties.pop("Name", None)
+    variable_name = properties.pop("VariableName", None)
+    if name is not None and variable_name is not None and name != variable_name:
+        return None, "Name and VariableName must match when both are provided."
+    value = name if name is not None else variable_name
+    if value is None:
+        return None, "A variable field needs a variable name in properties.Name or properties.VariableName."
+    if not isinstance(value, str) or not value.strip():
+        return None, "A variable name must be a non-empty string."
+    return value, None
+
+
+def _take_user_master_properties(properties: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
+    master_props: dict[str, Any] = {}
+    for key in ("Content", "Value", "IsExpression"):
+        if key in properties:
+            master_props[key] = properties.pop(key)
+    if "Content" in master_props and "Value" in master_props:
+        return {}, "User field takes properties.Content (text) or properties.Value, not both."
+    if "Content" in master_props and not isinstance(master_props["Content"], str):
+        return {}, "Content must be a string."
+    if "Value" in master_props:
+        value = master_props["Value"]
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return {}, "Value must be a number."
+    if "IsExpression" in master_props and not isinstance(master_props["IsExpression"], bool):
+        return {}, "IsExpression must be true or false."
+    return master_props, None
+
+
+def _get_or_create_field_master(doc: Any, service: str, name: str) -> tuple[Any, bool]:
+    masters = doc.getTextFieldMasters()
+    key = f"{service}.{name}"
+    if masters.hasByName(key):
+        return masters.getByName(key), False
+    master = doc.createInstance(service)
+    if not master:
+        raise ValueError("could not create %s" % service)
+    master.setPropertyValue("Name", name)
+    return master, True
 
 
 def _validate_conditional_properties(properties: dict[str, Any]) -> str | None:
@@ -347,17 +395,21 @@ class FieldsInsert(ToolWriterFieldBase):
         "Insert a text field at the specified target position. "
         "Use target='beginning', 'end', or 'selection' to insert at those positions. "
         "Use target='search' with old_content to find and replace text. "
-        "Supports various field types natively provided by LibreOffice. Common field types include: "
-        "'PageNumber', 'PageCount', 'DateTime', 'Author', 'FileName', 'WordCount', "
-        "'CharacterCount', 'ParagraphCount', 'TableCount', 'GraphicObjectCount', "
-        "'EmbeddedObjectCount', and 'Annotation'. Specify optional properties "
-        "to configure the field."
+        "Supports native LibreOffice field types: 'PageNumber', 'PageCount', 'DateTime', 'Author', 'FileName', 'WordCount', "
+        "'CharacterCount', 'ParagraphCount', 'TableCount', 'GraphicObjectCount', 'EmbeddedObjectCount', 'Annotation', "
+        "'ConditionalText' (Condition, TrueContent, FalseContent), "
+        "'SetExpression' (VariableName + Content; creates or reuses the variable master), "
+        "'GetExpression' (Content names an existing SetExpression variable), "
+        "'User' (Name + Content, or IsExpression/Value; creates or reuses the fieldmaster.User), "
+        "'DatabaseNextSet', 'DatabaseNumberOfSet', 'DatabaseSetNumber', 'DatabaseName' "
+        "(DataBaseName/DataTableName/DataCommandType plus Condition or SetNumber). "
+        "Database merge fields use mail_merge_insert_field."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "field": {"type": "string", "description": ("The exact name of the text field service to create, excluding the 'com.sun.star.text.textfield.' prefix. Examples: 'PageNumber', 'PageCount', 'DateTime', 'Author', 'FileName', 'WordCount'.")},
-            "properties": {"type": "object", "description": ("Optional dictionary of UNO properties to apply to the field. Example: {'NumberingType': 4} for Arabic numbering, or {'IsDate': true} to force a date display on a DateTime field."), "default": {}},
+            "field": {"type": "string", "description": ("The exact name of the text field service to create, excluding the 'com.sun.star.text.textfield.' prefix. Examples: 'PageNumber', 'ConditionalText', 'SetExpression', 'GetExpression', 'User', 'DatabaseSetNumber'.")},
+            "properties": {"type": "object", "description": ("Optional dictionary of UNO properties to apply to the field. Example: {'NumberingType': 4} for Arabic numbering, {'Condition': '1 == 1', 'TrueContent': 'Yes', 'FalseContent': 'No'} for ConditionalText, {'VariableName': 'total', 'Content': '5'} for SetExpression, or {'Name': 'Client', 'Content': 'Acme'} for User."), "default": {}},
             **target_params("the field"),
         },
         "required": ["field"],
@@ -384,6 +436,12 @@ class FieldsInsert(ToolWriterFieldBase):
             err = _validate_database_field_properties(properties)
             if err is not None:
                 return self._tool_error(err, code="INVALID_PARAM")
+        if field_type == "GetExpression":
+            variable = properties.get("Content")
+            if not isinstance(variable, str) or not variable.strip():
+                return self._tool_error("GetExpression requires properties.Content (the variable name to show).", code="INVALID_PARAM")
+            if not doc.getTextFieldMasters().hasByName("com.sun.star.text.fieldmaster.SetExpression." + variable):
+                return self._tool_error(f"Variable '{variable}' is not defined. Insert a SetExpression field first.", code="VARIABLE_NOT_FOUND")
         if field_type == "PageNumber" or field_type in _ARABIC_COUNT_FIELDS or field_type == "DatabaseSetNumber":
             # Bare UNO PageNumber/DocStat count/DatabaseSetNumber fields default to
             # NumberingType=0 (CHARS_UPPER_LETTER); PageNumber also defaults to
@@ -392,11 +450,87 @@ class FieldsInsert(ToolWriterFieldBase):
         if field_type == "PageNumber" and "SubType" not in properties:
             properties["SubType"] = uno.Enum("com.sun.star.text.PageNumberType", "CURRENT")
 
+        applied = dict(properties)
+        master = None
+        post_insert_properties: dict[str, Any] = {}
+        if field_type in _VARIABLE_MASTER_SERVICES:
+            variable_name, err_msg = _take_variable_name(properties)
+            if err_msg is not None:
+                return self._tool_error(err_msg, code="INVALID_PARAM")
+            assert variable_name is not None
+            master_props: dict[str, Any] = {}
+            if field_type == "SetExpression":
+                content = properties.get("Content")
+                if not isinstance(content, str) or not content.strip():
+                    return self._tool_error("SetExpression requires properties.Content (the variable value/expression).", code="INVALID_PARAM")
+                if "SubType" in properties and not _is_int(properties["SubType"]):
+                    return self._tool_error("SubType must be an integer.", code="INVALID_PARAM")
+            else:
+                master_props, err_msg = _take_user_master_properties(properties)
+                if err_msg is not None:
+                    return self._tool_error(err_msg, code="INVALID_PARAM")
+                if "IsVisible" in properties:
+                    visible = properties.pop("IsVisible")
+                    if not isinstance(visible, bool):
+                        return self._tool_error("IsVisible must be true or false.", code="INVALID_PARAM")
+                    # SwXTextField::attach inverts a pre-attach User IsVisible; apply it after insert.
+                    post_insert_properties["IsVisible"] = visible
+                if "Content" not in master_props and "Value" not in master_props:
+                    master_key = f"{_VARIABLE_MASTER_SERVICES['User']}.{variable_name}"
+                    if not doc.getTextFieldMasters().hasByName(master_key):
+                        return self._tool_error("User field requires properties.Content (text) or properties.Value for a new variable.", code="INVALID_PARAM")
+            try:
+                master, created = _get_or_create_field_master(doc, _VARIABLE_MASTER_SERVICES[field_type], variable_name)
+            except Exception as e:
+                if is_disposal(e):
+                    raise
+                return self._tool_error(f"Failed to configure variable '{variable_name}': {e}")
+            if field_type == "SetExpression":
+                if created and "SubType" in properties:
+                    try:
+                        master.setPropertyValue("SubType", properties["SubType"])
+                    except Exception as e:
+                        if is_disposal(e):
+                            raise
+                        return self._tool_error(f"Failed to set master property 'SubType' to '{properties['SubType']}': {e}")
+            else:
+                desired_expr = master_props.get("IsExpression")
+                if desired_expr is None and "Value" in master_props:
+                    desired_expr = True
+                if desired_expr is not None:
+                    try:
+                        master.setPropertyValue("IsExpression", bool(desired_expr))
+                    except Exception as e:
+                        if is_disposal(e):
+                            raise
+                        return self._tool_error(f"Failed to set master property 'IsExpression' to '{desired_expr}': {e}")
+                if "Value" in master_props:
+                    try:
+                        master.setPropertyValue("Value", float(master_props["Value"]))
+                    except Exception as e:
+                        if is_disposal(e):
+                            raise
+                        return self._tool_error(f"Failed to set master property 'Value' to '{master_props['Value']}': {e}")
+                elif "Content" in master_props:
+                    try:
+                        master.setPropertyValue("Content", master_props["Content"])
+                    except Exception as e:
+                        if is_disposal(e):
+                            raise
+                        return self._tool_error(f"Failed to set master property 'Content' to '{master_props['Content']}': {e}")
+
         full_service_name = f"com.sun.star.text.textfield.{field_type}"
 
         field = doc.createInstance(full_service_name)
         if not field:
             return self._tool_error(f"Failed to create field of type '{field_type}'.")
+        if master is not None:
+            try:
+                field.attachTextFieldMaster(master)
+            except Exception as e:
+                if is_disposal(e):
+                    raise
+                return self._tool_error(f"Failed to attach the variable master: {e}")
 
         # Apply properties
         for key, value in properties.items():
@@ -408,14 +542,22 @@ class FieldsInsert(ToolWriterFieldBase):
                     raise
                 return self._tool_error(f"Failed to set property '{key}' to '{value}': {e}")
 
-        def insert(cursor: Any) -> None:
+        def insert(cursor: Any) -> dict[str, Any] | None:
             insert_recorded_content(doc, cursor.getText(), cursor, field)
+            for key, value in post_insert_properties.items():
+                try:
+                    field.setPropertyValue(key, value)
+                except Exception as e:
+                    if is_disposal(e):
+                        raise
+                    return self._tool_error(f"Failed to set property '{key}' to '{value}': {e}")
+            return None
 
         err, recorded = insert_at_target(ctx, kwargs, insert, what="the field")
         if err is not None:
             return err
 
-        result: dict[str, Any] = {"status": "ok", "message": f"Successfully inserted {field_type} field.", "applied_properties": properties}
+        result: dict[str, Any] = {"status": "ok", "message": f"Successfully inserted {field_type} field.", "applied_properties": applied}
         if recorded:
             flag_tracked(result)
         return result

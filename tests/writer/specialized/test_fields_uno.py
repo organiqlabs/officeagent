@@ -371,6 +371,104 @@ def test_field_insert_conditional_database_validation_and_defaults_uno(ctx, doc)
 
 
 @native_test
+@with_native_doc("writer", reuse=False)
+def test_field_insert_set_and_get_expression_variables_uno(ctx, doc):
+    """SetExpression creates/reuses a variable master; GetExpression shows its value."""
+    from plugin.writer.specialized.fields import FieldsList
+
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    masters = doc.getTextFieldMasters()
+    before_fields = _count_text_fields(doc)
+
+    res = FieldsInsert().execute(tool_ctx, field="GetExpression", properties={"Content": "Total"}, target="end")
+    assert res["status"] == "error" and res["code"] == "VARIABLE_NOT_FOUND", res
+    assert _count_text_fields(doc) == before_fields
+
+    res = FieldsInsert().execute(tool_ctx, field="SetExpression", properties={"VariableName": "Total", "Content": "40+2"}, target="end")
+    assert res["status"] == "ok", res
+    assert masters.hasByName("com.sun.star.text.fieldmaster.SetExpression.Total")
+    res = FieldsInsert().execute(tool_ctx, field="GetExpression", properties={"Content": "Total"}, target="end")
+    assert res["status"] == "ok", res
+
+    fields = list(doc.getTextFields().createEnumeration())
+    set_fields = [f for f in fields if f.supportsService("com.sun.star.text.textfield.SetExpression")]
+    get_fields = [f for f in fields if f.supportsService("com.sun.star.text.textfield.GetExpression")]
+    assert len(set_fields) == 1 and len(get_fields) == 1
+    assert set_fields[0].getPropertyValue("VariableName") == "Total"
+    assert set_fields[0].getPresentation(False) == "42"
+    assert get_fields[0].getPresentation(False) == "42"
+    assert set_fields[0].getTextFieldMaster().getPropertyValue("Name") == "Total"
+
+    res = FieldsInsert().execute(tool_ctx, field="SetExpression", properties={"Name": "Total", "Content": "7"}, target="end")
+    assert res["status"] == "ok", res
+    res = FieldsInsert().execute(tool_ctx, field="GetExpression", properties={"Content": "Total"}, target="end")
+    assert res["status"] == "ok", res
+    fields = list(doc.getTextFields().createEnumeration())
+    set_vals = sorted(f.getPresentation(False) for f in fields if f.supportsService("com.sun.star.text.textfield.SetExpression"))
+    get_vals = sorted(f.getPresentation(False) for f in fields if f.supportsService("com.sun.star.text.textfield.GetExpression"))
+    assert set_vals == ["42", "7"], set_vals
+    assert get_vals == ["42", "7"], get_vals
+    assert list(masters.getElementNames()).count("com.sun.star.text.fieldmaster.SetExpression.Total") == 1
+
+    rows = FieldsList().execute(tool_ctx)["fields"]
+    set_rows = [r for r in rows if r["service"] == "com.sun.star.text.textfield.SetExpression"]
+    assert len(set_rows) == 2
+    assert all(r["master"] == {"Name": "Total", "SubType": 0} for r in set_rows)
+    assert all(r["properties"]["VariableName"] == "Total" for r in set_rows)
+    get_rows = [r for r in rows if r["service"] == "com.sun.star.text.textfield.GetExpression"]
+    assert len(get_rows) == 2 and all(r["properties"]["Content"] == "Total" for r in get_rows)
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_field_insert_user_field_uno(ctx, doc):
+    """User fields create/reuse a fieldmaster.User, support text/expression values, and hide post-insert."""
+    from plugin.writer.specialized.fields import FieldsList
+
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    masters = doc.getTextFieldMasters()
+
+    res = FieldsInsert().execute(tool_ctx, field="User", properties={"Name": "Client", "Content": "Acme"}, target="end")
+    assert res["status"] == "ok", res
+    assert masters.hasByName("com.sun.star.text.fieldmaster.User.Client")
+    user_fields = [f for f in doc.getTextFields().createEnumeration() if f.supportsService("com.sun.star.text.textfield.User")]
+    assert len(user_fields) == 1
+    assert user_fields[0].getPresentation(False) == "Acme"
+    assert user_fields[0].getTextFieldMaster().getPropertyValue("Content") == "Acme"
+
+    res = FieldsInsert().execute(tool_ctx, field="User", properties={"Name": "Score", "IsExpression": True, "Value": 12.5}, target="end")
+    assert res["status"] == "ok", res
+    score_fields = [f for f in doc.getTextFields().createEnumeration() if f.supportsService("com.sun.star.text.textfield.User") and f.getTextFieldMaster().getPropertyValue("Name") == "Score"]
+    assert len(score_fields) == 1
+    assert score_fields[0].getPresentation(False) == "12.5"
+    score_master = score_fields[0].getTextFieldMaster()
+    assert score_master.getPropertyValue("IsExpression") is True
+    assert score_master.getPropertyValue("Value") == 12.5
+
+    res = FieldsInsert().execute(tool_ctx, field="User", properties={"Name": "Client", "Content": "Bob"}, target="end")
+    assert res["status"] == "ok", res
+    res = FieldsInsert().execute(tool_ctx, field="User", properties={"Name": "Client", "IsVisible": False}, target="end")
+    assert res["status"] == "ok", res
+    client_fields = [f for f in doc.getTextFields().createEnumeration() if f.supportsService("com.sun.star.text.textfield.User") and f.getTextFieldMaster().getPropertyValue("Name") == "Client"]
+    assert len(client_fields) == 3
+    assert sorted(f.getPresentation(False) for f in client_fields) == ["", "Bob", "Bob"]
+    hidden = [f for f in client_fields if f.getPropertyValue("IsVisible") is False]
+    assert len(hidden) == 1 and hidden[0].getPresentation(False) == ""
+    assert list(masters.getElementNames()).count("com.sun.star.text.fieldmaster.User.Client") == 1
+
+    before_fields = _count_text_fields(doc)
+    res = FieldsInsert().execute(tool_ctx, field="User", properties={"Name": "NewVar"}, target="end")
+    assert res["status"] == "error" and res["code"] == "INVALID_PARAM", res
+    assert not masters.hasByName("com.sun.star.text.fieldmaster.User.NewVar")
+    assert _count_text_fields(doc) == before_fields
+
+    rows = FieldsList().execute(tool_ctx)["fields"]
+    client_rows = [r for r in rows if r["service"] == "com.sun.star.text.textfield.User" and r.get("master", {}).get("Name") == "Client"]
+    assert len(client_rows) == 3
+    assert all(r["master"] == {"Name": "Client", "Content": "Bob", "Value": 0.0, "IsExpression": False} for r in client_rows)
+
+
+@native_test
 @with_native_doc("writer")
 def test_field_insert_bare_count_fields_arabic_uno(ctx, doc):
     """Bare PageCount and WordCount from field_insert default to Arabic digits, not letters."""

@@ -272,6 +272,155 @@ def test_fields_insert_database_set_number_defaults_and_properties(mock_ctx):
     assert res2["applied_properties"]["NumberingType"] == 1
 
 
+def _variable_mocks(doc):
+    masters = MagicMock()
+    masters.hasByName.return_value = False
+    doc.getTextFieldMasters.return_value = masters
+    master = MagicMock()
+    field = MagicMock()
+    doc.createInstance.side_effect = lambda svc: master if svc.startswith("com.sun.star.text.fieldmaster.") else field
+    return masters, master, field
+
+
+def test_fields_insert_set_expression_creates_master_and_attaches(mock_ctx):
+    doc = mock_ctx.doc
+    masters, master, field = _variable_mocks(doc)
+
+    res = FieldsInsert().execute(mock_ctx, field="SetExpression", properties={"VariableName": "total", "Content": "40+2", "SubType": 0}, target="selection")
+
+    assert res["status"] == "ok", res
+    assert res["applied_properties"] == {"VariableName": "total", "Content": "40+2", "SubType": 0}
+    master.setPropertyValue.assert_any_call("Name", "total")
+    master.setPropertyValue.assert_any_call("SubType", 0)
+    field.attachTextFieldMaster.assert_called_once_with(master)
+    field.setPropertyValue.assert_any_call("Content", "40+2")
+    field.setPropertyValue.assert_any_call("SubType", 0)
+    for call in field.setPropertyValue.call_args_list:
+        assert call.args[0] != "VariableName"
+    assert not masters.getByName.called
+
+
+def test_fields_insert_set_expression_reuses_existing_master(mock_ctx):
+    doc = mock_ctx.doc
+    masters, master, field = _variable_mocks(doc)
+    masters.hasByName.return_value = True
+    masters.getByName.return_value = master
+
+    res = FieldsInsert().execute(mock_ctx, field="SetExpression", properties={"Name": "total", "Content": "7"}, target="selection")
+
+    assert res["status"] == "ok", res
+    masters.hasByName.assert_called_once_with("com.sun.star.text.fieldmaster.SetExpression.total")
+    masters.getByName.assert_called_once_with("com.sun.star.text.fieldmaster.SetExpression.total")
+    master.setPropertyValue.assert_not_called()
+    field.attachTextFieldMaster.assert_called_once_with(master)
+    field.setPropertyValue.assert_called_once_with("Content", "7")
+
+
+def test_fields_insert_set_expression_validation(mock_ctx):
+    tool = FieldsInsert()
+    for props, needle in (
+        ({"Content": "5"}, "variable name"),
+        ({"VariableName": "  ", "Content": "5"}, "variable name"),
+        ({"Name": "a", "VariableName": "b", "Content": "5"}, "match"),
+        ({"VariableName": "v"}, "Content"),
+        ({"VariableName": "v", "Content": ""}, "Content"),
+        ({"VariableName": "v", "Content": 5}, "Content"),
+        ({"VariableName": "v", "Content": "5", "SubType": "variable"}, "SubType"),
+    ):
+        res = tool.execute(mock_ctx, field="SetExpression", properties=props, target="selection")
+        assert res["status"] == "error", (props, res)
+        assert res["code"] == "INVALID_PARAM"
+        assert needle in res["message"], (props, res)
+    mock_ctx.doc.createInstance.assert_not_called()
+    mock_ctx.doc.getTextFieldMasters.assert_not_called()
+
+
+def test_fields_insert_get_expression_validates_existing_variable(mock_ctx):
+    doc = mock_ctx.doc
+    masters = MagicMock()
+    masters.hasByName.return_value = False
+    doc.getTextFieldMasters.return_value = masters
+    tool = FieldsInsert()
+
+    for props, needle in (
+        ({}, "Content"),
+        ({"Content": "   "}, "Content"),
+        ({"Content": 5}, "Content"),
+    ):
+        res = tool.execute(mock_ctx, field="GetExpression", properties=props, target="selection")
+        assert res["status"] == "error", (props, res)
+        assert res["code"] == "INVALID_PARAM"
+        assert needle in res["message"]
+    res = tool.execute(mock_ctx, field="GetExpression", properties={"Content": "missing"}, target="selection")
+    assert res["status"] == "error"
+    assert res["code"] == "VARIABLE_NOT_FOUND"
+    assert "missing" in res["message"]
+    doc.createInstance.assert_not_called()
+
+    masters.hasByName.return_value = True
+    field = MagicMock()
+    doc.createInstance.return_value = field
+    res = tool.execute(mock_ctx, field="GetExpression", properties={"Content": "Total"}, target="selection")
+    assert res["status"] == "ok", res
+    masters.hasByName.assert_called_with("com.sun.star.text.fieldmaster.SetExpression.Total")
+    field.setPropertyValue.assert_called_once_with("Content", "Total")
+
+
+def test_fields_insert_user_field_master_content_and_post_visibility(mock_ctx):
+    doc = mock_ctx.doc
+    masters, master, field = _variable_mocks(doc)
+
+    res = FieldsInsert().execute(mock_ctx, field="User", properties={"Name": "Client", "Content": "Acme", "IsVisible": False}, target="selection")
+
+    assert res["status"] == "ok", res
+    assert res["applied_properties"]["Name"] == "Client"
+    assert res["applied_properties"]["Content"] == "Acme"
+    assert res["applied_properties"]["IsVisible"] is False
+    master.setPropertyValue.assert_any_call("Name", "Client")
+    master.setPropertyValue.assert_any_call("Content", "Acme")
+    field.attachTextFieldMaster.assert_called_once_with(master)
+    field.setPropertyValue.assert_called_once_with("IsVisible", False)
+
+
+def test_fields_insert_user_field_expression_and_validation(mock_ctx):
+    doc = mock_ctx.doc
+    tool = FieldsInsert()
+
+    masters, master, field = _variable_mocks(doc)
+    res = tool.execute(mock_ctx, field="User", properties={"VariableName": "Score", "Value": 12.5}, target="selection")
+    assert res["status"] == "ok", res
+    master.setPropertyValue.assert_any_call("Name", "Score")
+    master.setPropertyValue.assert_any_call("IsExpression", True)
+    master.setPropertyValue.assert_any_call("Value", 12.5)
+    field.attachTextFieldMaster.assert_called_once_with(master)
+
+    doc.reset_mock()
+    masters, master, field = _variable_mocks(doc)
+    masters.hasByName.return_value = True
+    masters.getByName.return_value = master
+    res = tool.execute(mock_ctx, field="User", properties={"Name": "Client"}, target="selection")
+    assert res["status"] == "ok", res
+    master.setPropertyValue.assert_not_called()
+    field.attachTextFieldMaster.assert_called_once_with(master)
+
+    for props, needle in (
+        ({"Name": "V", "Content": "x", "Value": 1}, "not both"),
+        ({"Name": "V", "Content": 5}, "Content"),
+        ({"Name": "V", "Value": "5"}, "Value"),
+        ({"Name": "V", "Value": True}, "Value"),
+        ({"Name": "V", "Content": "x", "IsExpression": "yes"}, "IsExpression"),
+        ({"Name": "V", "Content": "x", "IsVisible": 1}, "IsVisible"),
+        ({"Name": "V"}, "Content"),
+    ):
+        doc.reset_mock()
+        _variable_mocks(doc)
+        res = tool.execute(mock_ctx, field="User", properties=props, target="selection")
+        assert res["status"] == "error", (props, res)
+        assert res["code"] == "INVALID_PARAM"
+        assert needle in res["message"], (props, res)
+        assert not doc.createInstance.called
+
+
 def test_fields_delete_validation_and_missing_ids(mock_ctx):
     tool = FieldsDelete()
 
