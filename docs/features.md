@@ -73,15 +73,15 @@ Contracts and RPC: [calc/analysis-tools.md](calc/analysis-tools.md).
 
 ## Cross-document & intelligence
 
-| Topic            | Docs                                                                 |
-| ---------------- | -------------------------------------------------------------------- |
-| LO-DOM           | [writer/lo-dom-semantic-tree.md](writer/lo-dom-semantic-tree.md)     |
-| Embeddings / FTS | [embeddings.md](embeddings.md)                                       |
-| Multi-document   | [chat/multi-document-dev-plan.md](chat/multi-document-dev-plan.md)   |
-| Memory           | [archive/hermes-agent-patterns.md](archive/hermes-agent-patterns.md) |
-| Document macros | `macro_list` / `macro_run` (`plugin/doc/macro_tools.py`): list document Basic libraries/modules and run a macro only with explicit `confirm=true`; document-scope Basic scripts only, scalar args, no application/Python document scripts |
-| Librarian        | [chat/librarian-onboarding.md](chat/librarian-onboarding.md)         |
-| Localization     | [framework/localization.md](framework/localization.md)               |
+| Topic            | Docs                                                                                                                                                                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LO-DOM           | [writer/lo-dom-semantic-tree.md](writer/lo-dom-semantic-tree.md)                                                                                                                                                                          |
+| Embeddings / FTS | [embeddings.md](embeddings.md)                                                                                                                                                                                                            |
+| Multi-document   | [chat/multi-document-dev-plan.md](chat/multi-document-dev-plan.md)                                                                                                                                                                        |
+| Memory           | [archive/hermes-agent-patterns.md](archive/hermes-agent-patterns.md)                                                                                                                                                                      |
+| Document macros  | `macro_list` / `macro_run` (`plugin/doc/macro_tools.py`): list document Basic libraries/modules and run a macro only with explicit `confirm=true`; document-scope Basic scripts only, scalar args, no application/Python document scripts |
+| Librarian        | [chat/librarian-onboarding.md](chat/librarian-onboarding.md)                                                                                                                                                                              |
+| Localization     | [framework/localization.md](framework/localization.md)                                                                                                                                                                                    |
 
 ## Draw / Impress
 

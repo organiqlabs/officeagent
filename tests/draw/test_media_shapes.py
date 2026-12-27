@@ -6,12 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from plugin.draw.media_shapes import (
-    MediaShapeDelete,
-    MediaShapeGet,
-    MediaShapeInsert,
-    MediaShapeUpdate,
-)
+from plugin.draw.media_shapes import MediaShapeDelete, MediaShapeGet, MediaShapeInsert, MediaShapeUpdate
 
 
 class FakeMediaShape:

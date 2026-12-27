@@ -149,11 +149,7 @@ def _enum_member_name(value: Any) -> str:
 
 def _background_fields(section: Any) -> dict[str, Any]:
     back_color = uno_read(lambda: section.getPropertyValue("BackColor"), None)
-    fields: dict[str, Any] = {
-        "back_color": back_color if type(back_color) is int else None,
-        "back_transparent": uno_read(lambda: section.getPropertyValue("BackTransparent"), None),
-        "has_back_graphic": uno_read(lambda: section.getPropertyValue("BackGraphic") is not None, False),
-    }
+    fields: dict[str, Any] = {"back_color": back_color if type(back_color) is int else None, "back_transparent": uno_read(lambda: section.getPropertyValue("BackTransparent"), None), "has_back_graphic": uno_read(lambda: section.getPropertyValue("BackGraphic") is not None, False)}
     location = _enum_member_name(uno_read(lambda: section.getPropertyValue("BackGraphicLocation"), None))
     if location:
         fields["back_graphic_location"] = location
@@ -765,8 +761,7 @@ class SectionSetLink(ToolWriterSectionBase):
             return self._tool_error("Nothing to set: pass file_path/file_url, DDE parameters, or clear_link=true.", code="INVALID_PARAM")
         if kwargs.get("confirm") is not True:
             return make_tool_error(
-                "Refusing to change the link of section '%s' without confirmation: linking replaces the section content from the external source when LibreOffice updates links. Re-call section_set_link with confirm=true only if the user wants this linked." % name,
-                code="CONFIRMATION_REQUIRED",
+                "Refusing to change the link of section '%s' without confirmation: linking replaces the section content from the external source when LibreOffice updates links. Re-call section_set_link with confirm=true only if the user wants this linked." % name, code="CONFIRMATION_REQUIRED"
             )
 
         section = _section_or_error(self, ctx, name)
@@ -810,23 +805,13 @@ def _numbering_changes(kwargs: dict[str, Any]) -> tuple[dict[str, Any], dict[str
     """Validated (property -> value) numbering changes for both note kinds."""
     changes: dict[str, Any] = {}
     for prefix, param_prefix in (("Footnote", "footnote"), ("Endnote", "endnote")):
-        for param, prop in (
-            (f"{param_prefix}_collect_at_text_end", f"{prefix}IsCollectAtTextEnd"),
-            (f"{param_prefix}_own_numbering", f"{prefix}IsOwnNumbering"),
-            (f"{param_prefix}_restart_numbering", f"{prefix}IsRestartNumbering"),
-        ):
+        for param, prop in ((f"{param_prefix}_collect_at_text_end", f"{prefix}IsCollectAtTextEnd"), (f"{param_prefix}_own_numbering", f"{prefix}IsOwnNumbering"), (f"{param_prefix}_restart_numbering", f"{prefix}IsRestartNumbering")):
             if kwargs.get(param) is not None:
                 changes[prop] = bool(kwargs[param])
-        for param, prop in (
-            (f"{param_prefix}_prefix", f"{prefix}NumberingPrefix"),
-            (f"{param_prefix}_suffix", f"{prefix}NumberingSuffix"),
-        ):
+        for param, prop in ((f"{param_prefix}_prefix", f"{prefix}NumberingPrefix"), (f"{param_prefix}_suffix", f"{prefix}NumberingSuffix")):
             if kwargs.get(param) is not None:
                 changes[prop] = str(kwargs[param])
-        for param, prop in (
-            (f"{param_prefix}_numbering_type", f"{prefix}NumberingType"),
-            (f"{param_prefix}_restart_at", f"{prefix}RestartNumberingAt"),
-        ):
+        for param, prop in ((f"{param_prefix}_numbering_type", f"{prefix}NumberingType"), (f"{param_prefix}_restart_at", f"{prefix}RestartNumberingAt")):
             if kwargs.get(param) is not None:
                 value = kwargs[param]
                 if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -884,10 +869,5 @@ class SectionSetNumbering(ToolWriterSectionBase):
                 section.setPropertyValue(prop, value)
 
         return _commit(
-            ctx,
-            _("OfficeAgent: Set section numbering"),
-            "set section numbering",
-            "SET_SECTION_NUMBERING_FAILED",
-            mutate,
-            lambda: {"status": "ok", "section_name": name, "footnote_numbering": _numbering_fields(section, "Footnote"), "endnote_numbering": _numbering_fields(section, "Endnote")},
+            ctx, _("OfficeAgent: Set section numbering"), "set section numbering", "SET_SECTION_NUMBERING_FAILED", mutate, lambda: {"status": "ok", "section_name": name, "footnote_numbering": _numbering_fields(section, "Footnote"), "endnote_numbering": _numbering_fields(section, "Endnote")}
         )

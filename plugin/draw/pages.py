@@ -209,7 +209,9 @@ def page_entries(pages: Any) -> list[dict[str, Any]]:
 
 class ListPages(ToolBase):
     name: str | None = "slide_list"
-    description: str = "Lists pages (slides) in deck order as {index, name, title}; index is 0-based (the user's slide 2 is index 1). Unnamed slides have LibreOffice's positional default 'pageN' (N = 1-based position) and include default_name: true. Impress entries also carry visible: true/false (hidden slides)."
+    description: str = (
+        "Lists pages (slides) in deck order as {index, name, title}; index is 0-based (the user's slide 2 is index 1). Unnamed slides have LibreOffice's positional default 'pageN' (N = 1-based position) and include default_name: true. Impress entries also carry visible: true/false (hidden slides)."
+    )
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
     uno_services: list[str] | None = DRAW_AND_IMPRESS
     doc_types: list[str] | None = ["draw", "impress"]
@@ -727,13 +729,7 @@ class SlideshowStart(ToolBase):
         "headless documents abort LibreOffice on start, so the tool refuses when no top window is active. Configure "
         "playback with slideshow_configure first. Fails when a show is already running."
     )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "first_page": {"type": "integer", "description": "0-based index of the slide to start from; omitted starts at the first slide."},
-        },
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"first_page": {"type": "integer", "description": "0-based index of the slide to start from; omitted starts at the first slide."}}, "required": []}
     uno_services: list[str] | None = [IMPRESS_DOCUMENT_SERVICE]
     tier: str = "core"
     is_mutation: bool | None = True
@@ -810,23 +806,12 @@ def _describe_background(page: Any) -> dict[str, Any]:
                 "angle_deg": uno_read(lambda: int(grad.Angle) / 100, 0),
                 "border_pct": uno_read(lambda: int(grad.Border), 0),
                 "steps": uno_read(lambda: int(grad.StepCount), 0),
-                "stops": [
-                    {
-                        "offset": uno_read(lambda s=stop: float(s.StopOffset), 0.0),
-                        "color": uno_read(lambda s=stop: (int(s.StopColor.Red * 255) << 16) | (int(s.StopColor.Green * 255) << 8) | int(s.StopColor.Blue * 255), 0),
-                    }
-                    for stop in uno_read(lambda: list(grad.ColorStops), [])
-                ],
+                "stops": [{"offset": uno_read(lambda s=stop: float(s.StopOffset), 0.0), "color": uno_read(lambda s=stop: (int(s.StopColor.Red * 255) << 16) | (int(s.StopColor.Green * 255) << 8) | int(s.StopColor.Blue * 255), 0)} for stop in uno_read(lambda: list(grad.ColorStops), [])],
             }
     elif style == "hatch":
         hatch = uno_read(lambda: bg.getPropertyValue("FillHatch"), None)
         if hatch is not None:
-            described["hatch"] = {
-                "style": str(getattr(hatch.Style, "value", hatch.Style)),
-                "color": uno_read(lambda: int(hatch.Color), 0),
-                "distance": uno_read(lambda: int(hatch.Distance), 0),
-                "angle_deg": uno_read(lambda: int(hatch.Angle) / 100, 0),
-            }
+            described["hatch"] = {"style": str(getattr(hatch.Style, "value", hatch.Style)), "color": uno_read(lambda: int(hatch.Color), 0), "distance": uno_read(lambda: int(hatch.Distance), 0), "angle_deg": uno_read(lambda: int(hatch.Angle) / 100, 0)}
     elif style == "bitmap":
         described["bitmap_name"] = uno_read(lambda: str(bg.getPropertyValue("FillBitmapName") or ""), "")
         described["has_bitmap"] = uno_read(lambda: bg.getPropertyValue("FillBitmapURL") is not None, False)
@@ -987,11 +972,7 @@ def _handout_page(doc: Any) -> Any | None:
 
 def _handout_shape_entry(index: int, shape: Any) -> dict[str, Any]:
     shape_type = uno_read(lambda: str(shape.getShapeType()), "")
-    entry: dict[str, Any] = {
-        "index": index,
-        "type": shape_type.rsplit(".", 1)[-1],
-        "name": uno_read(lambda: str(shape.getPropertyValue("Name") or ""), ""),
-    }
+    entry: dict[str, Any] = {"index": index, "type": shape_type.rsplit(".", 1)[-1], "name": uno_read(lambda: str(shape.getPropertyValue("Name") or ""), "")}
     position = uno_read(lambda: shape.getPosition(), None)
     if position is not None:
         entry["position"] = [int(position.X), int(position.Y)]
@@ -1055,14 +1036,7 @@ class HandoutMasterSetSetup(_SlideMutationTool):
         box = page_box(ctx.doc, page)
         if box is None:
             return self._tool_error("Could not read the handout master page setup.")
-        effective: dict[str, int] = {
-            "Width": int(box["paper"]["width"]),
-            "Height": int(box["paper"]["height"]),
-            "BorderLeft": int(box["margins"]["left"]),
-            "BorderRight": int(box["margins"]["right"]),
-            "BorderTop": int(box["margins"]["top"]),
-            "BorderBottom": int(box["margins"]["bottom"]),
-        }
+        effective: dict[str, int] = {"Width": int(box["paper"]["width"]), "Height": int(box["paper"]["height"]), "BorderLeft": int(box["margins"]["left"]), "BorderRight": int(box["margins"]["right"]), "BorderTop": int(box["margins"]["top"]), "BorderBottom": int(box["margins"]["bottom"])}
         effective.update(changes)
         problem = _setup_problem(effective)
         if problem is not None:
@@ -1189,11 +1163,7 @@ class HandoutMasterRemoveShape(_SlideMutationTool):
 
     name: str | None = "handout_master_remove_shape"
     description: str = "Remove the handout master shape at `index` (see handout_master_get). LibreOffice may refuse removing built-in placeholders."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {"index": {"type": "integer", "description": "0-based shape index on the handout master page."}},
-        "required": ["index"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"index": {"type": "integer", "description": "0-based shape index on the handout master page."}}, "required": ["index"]}
     tier: str = "core"
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -1219,14 +1189,7 @@ class SetSlideVisible(_SlideMutationTool):
 
     name: str | None = "slide_set_visible"
     description: str = "Hide or show a slide (visible=false hides it from the show and the slide pane normal view). Defaults to the active slide. Impress only: Draw pages have no Visible property."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "page": DRAW_PAGE_PROPERTY,
-            "visible": {"type": "boolean", "description": "true shows the slide, false hides it."},
-        },
-        "required": ["visible"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"page": DRAW_PAGE_PROPERTY, "visible": {"type": "boolean", "description": "true shows the slide, false hides it."}}, "required": ["visible"]}
     uno_services: list[str] | None = [IMPRESS_DOCUMENT_SERVICE]
     tier: str = "core"
 

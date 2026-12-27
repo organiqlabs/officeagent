@@ -57,10 +57,7 @@ def _ctx(doc: Any) -> Any:
 
 def _doc() -> tuple[Any, FakeProvider]:
     provider = FakeProvider()
-    doc = SimpleNamespace(
-        BasicLibraries=FakeLibs({"Standard": FakeLib(["WaProbe"])}),
-        getScriptProvider=lambda: provider,
-    )
+    doc = SimpleNamespace(BasicLibraries=FakeLibs({"Standard": FakeLib(["WaProbe"])}), getScriptProvider=lambda: provider)
     return doc, provider
 
 

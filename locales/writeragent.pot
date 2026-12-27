@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 16:25+0100\n"
+"POT-Creation-Date: 2026-12-27 17:57+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -348,7 +348,8 @@ msgid "No sheet named %r. Available sheets: %s"
 msgstr ""
 
 #: plugin/calc/data_tables.py plugin/draw/custom_presentations.py
-#: plugin/draw/layers.py plugin/writer/specialized/autotext.py
+#: plugin/draw/graphic_styles.py plugin/draw/layers.py
+#: plugin/draw/media_shapes.py plugin/writer/specialized/autotext.py
 msgid "(none)"
 msgstr ""
 
@@ -2414,6 +2415,59 @@ msgid ""
 "LibreOffice's Expert Configuration to at least 1."
 msgstr ""
 
+#: plugin/doc/macro_tools.py
+msgid "This document does not expose Basic libraries."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid "%s %r is not a valid Basic identifier."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+msgid "args must be an array of scalars (string, number, boolean, or null)."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid "args must be scalars (string, number, boolean, or null); got %s."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid ""
+"Refusing to run macro %s.%s.%s without confirmation. Re-call "
+"document_macro_run with confirm=true only if the user wants this macro "
+"executed."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid ""
+"No Basic library %r in this document (document_macro_list shows what is "
+"stored)."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid ""
+"No Basic module %r in library %r (document_macro_list shows what is stored)."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+msgid "This document does not expose a script provider."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid "Could not load script %s."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid "Macro %s.%s.%s failed: %s"
+msgstr ""
+
 #: plugin/doc/specialized_base.py
 msgid ""
 "Local OCR requires Settings → Python venv with Docling or PaddleOCR "
@@ -2457,6 +2511,41 @@ msgstr ""
 msgid ""
 "Image '{name}' not found. Use image_list or leave image_name empty and "
 "select the graphic."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "This page does not expose animation nodes (XAnimationNodeSupplier)."
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "effect must be one of: %s."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "duration_s must be a number of seconds."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "duration_s must be positive."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "OfficeAgent: Add animation"
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "Could not add the animation: %s"
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "OfficeAgent: Clear animations"
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "Could not clear the animations: %s"
 msgstr ""
 
 #: plugin/draw/bridge.py
@@ -2545,6 +2634,146 @@ msgstr ""
 msgid "Could not register undo for this edit. The change was not applied."
 msgstr ""
 
+#: plugin/draw/gluepoints.py
+msgid "This shape does not expose glue points (XGluePointsSupplier)."
+msgstr ""
+
+#: plugin/draw/gluepoints.py
+msgid ""
+"position must be an [x, y] pair of integers (1/100 mm, relative to the shape"
+" center)."
+msgstr ""
+
+#: plugin/draw/gluepoints.py
+msgid "position must contain only integers (1/100 mm)."
+msgstr ""
+
+#: plugin/draw/gluepoints.py
+#, python-format
+msgid "%s must be one of: %s."
+msgstr ""
+
+#: plugin/draw/gluepoints.py
+#, python-format
+msgid "Index %d is out of range; the shape has %d glue point(s)."
+msgstr ""
+
+#: plugin/draw/gluepoints.py
+msgid "OfficeAgent: Add glue point"
+msgstr ""
+
+#: plugin/draw/gluepoints.py
+#, python-format
+msgid "Could not add the glue point: %s"
+msgstr ""
+
+#: plugin/draw/gluepoints.py
+#, python-format
+msgid "Glue index %d is out of range; the shape has %d glue point(s)."
+msgstr ""
+
+#: plugin/draw/gluepoints.py
+msgid ""
+"Nothing to update: pass position and/or alignment, escape, is_relative."
+msgstr ""
+
+#: plugin/draw/gluepoints.py
+msgid "OfficeAgent: Update glue point"
+msgstr ""
+
+#: plugin/draw/gluepoints.py
+#, python-format
+msgid "Could not update glue point %d: %s"
+msgstr ""
+
+#: plugin/draw/gluepoints.py
+msgid "OfficeAgent: Remove glue point"
+msgstr ""
+
+#: plugin/draw/gluepoints.py
+#, python-format
+msgid "Could not remove glue point %d: %s"
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+msgid "This document has no 'graphics' style family."
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+msgid ""
+"fill_style must be 'solid' or 'none' for graphic styles "
+"(hatch/bitmap/gradient fills stay per-shape)."
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+#, python-format
+msgid "%s is not a recognizable color (hex, name, or RGB integer)."
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+msgid "line_width must be a non-negative integer (1/100 mm)."
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+#, python-format
+msgid "No graphic style %r. Available styles: %s"
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+msgid "Style name is required."
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+#, python-format
+msgid "Graphic style %r already exists."
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+msgid "OfficeAgent: Create graphic style"
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+msgid "Could not create a graphic style."
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+#, python-format
+msgid "Could not create graphic style %r: %s"
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+msgid ""
+"Nothing to update: pass fill_style, fill_color, line_color, line_width, "
+"and/or shadow."
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+msgid "OfficeAgent: Update graphic style"
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+#, python-format
+msgid "Could not update graphic style %r: %s"
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+msgid "OfficeAgent: Apply graphic style"
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+#, python-format
+msgid "Could not apply graphic style %r: %s"
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+msgid "OfficeAgent: Delete graphic style"
+msgstr ""
+
+#: plugin/draw/graphic_styles.py
+#, python-format
+msgid "Could not delete graphic style %r: %s"
+msgstr ""
+
 #: plugin/draw/layers.py
 msgid "Layer management is not available in this document type."
 msgstr ""
@@ -2605,6 +2834,195 @@ msgstr ""
 msgid "Could not delete layer %r: %s"
 msgstr ""
 
+#: plugin/draw/measure_shapes.py plugin/draw/shapes3d.py
+#, python-format
+msgid "kind must be one of: %s."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+#, python-format
+msgid "unit must be one of: %s."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+msgid "decimal_places must be an integer between 0 and 9."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+msgid ""
+"text_auto_angle_view must be an integer between 0 and 35999 (hundredths of a"
+" degree)."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+msgid ""
+"text_fixed_angle must be an integer between 0 and 35999 (hundredths of a "
+"degree)."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+#, python-format
+msgid "text_horizontal_position must be one of: %s."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+#, python-format
+msgid "text_vertical_position must be one of: %s."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+#, python-format
+msgid "%s must be a non-negative integer (1/100 mm)."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+#, python-format
+msgid "Shape %r is not a measure shape (type %s)."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py plugin/draw/media_shapes.py
+#: plugin/draw/ole_shapes.py
+msgid "unknown"
+msgstr ""
+
+#: plugin/draw/measure_shapes.py plugin/draw/media_shapes.py
+#: plugin/draw/ole_shapes.py
+msgid "x, y, width, and height must be integers (1/100 mm)."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py plugin/draw/media_shapes.py
+#: plugin/draw/ole_shapes.py
+msgid "width and height must be positive (1/100 mm)."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py plugin/draw/media_shapes.py
+#: plugin/draw/ole_shapes.py
+#, python-format
+msgid "A shape named %r already exists on this page; choose another name."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+msgid "OfficeAgent: Insert measure shape"
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+msgid "Could not create a measure shape."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+#, python-format
+msgid "Could not insert the measure shape: %s"
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+msgid "Nothing to update: pass at least one measure field or text."
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+msgid "OfficeAgent: Update measure shape"
+msgstr ""
+
+#: plugin/draw/measure_shapes.py
+#, python-format
+msgid "Could not update the measure shape: %s"
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid "Pass only one of media_path and media_url."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+#, python-format
+msgid "Media file not found: %s"
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+#, python-format
+msgid ""
+"Only local files are supported: media_url must be a file:// URL (or use "
+"media_path); got scheme %r."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid "volume_db must be a number."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid "volume_db must be between -100 and 0 (decibels)."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+#, python-format
+msgid "Shape %r is not a media shape (type %s)."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid "Pass media_path or media_url for the media file."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid "OfficeAgent: Insert media shape"
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid "Could not create a media shape."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+#, python-format
+msgid ""
+"Could not insert the media shape (is the file a supported audio/video "
+"format?): %s"
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid ""
+"Nothing to update: pass media_path/media_url and/or loop, mute, volume_db."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid "OfficeAgent: Update media shape"
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+#, python-format
+msgid "Could not update the media shape: %s"
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid "OfficeAgent: Delete media shape"
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+#, python-format
+msgid "Could not delete the media shape: %s"
+msgstr ""
+
+#: plugin/draw/ole_shapes.py
+msgid ""
+"clsid must be 'chart', 'math', or a GUID like "
+"12DCAE26-281F-416F-A234-C3086127382E."
+msgstr ""
+
+#: plugin/draw/ole_shapes.py
+msgid "OfficeAgent: Insert OLE object"
+msgstr ""
+
+#: plugin/draw/ole_shapes.py
+msgid "Could not create an OLE shape."
+msgstr ""
+
+#: plugin/draw/ole_shapes.py
+#, python-format
+msgid ""
+"Could not insert the embedded OLE object (unknown or unusable CLSID?): %s"
+msgstr ""
+
+#: plugin/draw/ole_shapes.py
+#, python-format
+msgid "Shape %r is not an OLE shape (type %s)."
+msgstr ""
+
 #: plugin/draw/shapes.py
 msgid ""
 "This shape was inserted directly and is not tracked (Ctrl+Z undoes it). Tell"
@@ -2652,6 +3070,88 @@ msgstr ""
 
 #: plugin/draw/shapes.py
 msgid "OfficeAgent: Delete shapes"
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+#, python-format
+msgid "%s must be a [x, y, z] list of three integers (1/100 mm)."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+#, python-format
+msgid "%s must contain only integers (1/100 mm)."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+msgid "polygon needs at least 3 points."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+#, python-format
+msgid "Each polygon point must be %s integers (1/100 mm)."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+msgid "Polygon points must be numbers (1/100 mm)."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+#, python-format
+msgid "Shape %r on this page is not a 3D scene."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+#, python-format
+msgid "No shape named %r on this page to use as the scene."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+#, python-format
+msgid "size only applies to cube/sphere, not %s."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+#, python-format
+msgid "position only applies to cube/sphere, not %s."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+msgid "depth only applies to extrude."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+#, python-format
+msgid "polygon only applies to extrude/lathe/polygon, not %s."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+msgid "end_angle only applies to lathe."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+msgid "segment counts only apply to sphere/lathe."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+msgid "A scene cannot be placed into another scene."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+msgid "size components must be positive (1/100 mm)."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+msgid "OfficeAgent: Create 3D shape"
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+#, python-format
+msgid "Could not create %s shape."
+msgstr ""
+
+#: plugin/draw/shapes3d.py
+#, python-format
+msgid "Could not create 3D %s shape: %s"
 msgstr ""
 
 #: plugin/draw/tables.py
@@ -5021,6 +5521,18 @@ msgstr ""
 
 #: plugin/writer/specialized/sections.py
 msgid "OfficeAgent: Set section margins"
+msgstr ""
+
+#: plugin/writer/specialized/sections.py
+msgid "OfficeAgent: Set section background"
+msgstr ""
+
+#: plugin/writer/specialized/sections.py
+msgid "OfficeAgent: Set section link"
+msgstr ""
+
+#: plugin/writer/specialized/sections.py
+msgid "OfficeAgent: Set section numbering"
 msgstr ""
 
 #: plugin/writer/specialized/tables.py

@@ -26,23 +26,13 @@ def test_slide_background_styles(ctx, doc):
     assert res["background"]["style"] == "solid"
     assert res["background"]["color"] == 0x336699
 
-    res = _exec(
-        doc,
-        ctx,
-        "slide_set_background",
-        {"page": 0, "style": "gradient", "gradient_start_color": "#FF0000", "gradient_end_color": "#0000FF", "gradient_angle": 45},
-    )
+    res = _exec(doc, ctx, "slide_set_background", {"page": 0, "style": "gradient", "gradient_start_color": "#FF0000", "gradient_end_color": "#0000FF", "gradient_angle": 45})
     assert res["status"] == "ok", res
     grad = res["background"]["gradient"]
     assert grad["angle_deg"] == 45.0
     assert [s["color"] for s in grad["stops"]] == [0xFF0000, 0x0000FF]
 
-    res = _exec(
-        doc,
-        ctx,
-        "slide_set_background",
-        {"page": 0, "style": "hatch", "hatch_color": "#00FF00", "hatch_distance": 200, "hatch_angle": 90},
-    )
+    res = _exec(doc, ctx, "slide_set_background", {"page": 0, "style": "hatch", "hatch_color": "#00FF00", "hatch_distance": 200, "hatch_angle": 90})
     assert res["status"] == "ok", res
     assert res["background"]["hatch"]["color"] == 0x00FF00
     assert res["background"]["hatch"]["distance"] == 200

@@ -128,10 +128,7 @@ class MacroRun(ToolBase):
                 return _invalid(_("args must be scalars (string, number, boolean, or null); got %s.") % type(arg).__name__)
         uri = f"vnd.sun.star.script:{library}.{module}.{macro}?language=Basic&location=document"
         if kwargs.get("confirm") is not True:
-            return make_tool_error(
-                _("Refusing to run macro %s.%s.%s without confirmation. Re-call document_macro_run with confirm=true only if the user wants this macro executed.") % (library, module, macro),
-                code="CONFIRMATION_REQUIRED",
-            )
+            return make_tool_error(_("Refusing to run macro %s.%s.%s without confirmation. Re-call document_macro_run with confirm=true only if the user wants this macro executed.") % (library, module, macro), code="CONFIRMATION_REQUIRED")
         libs = _basic_libraries(ctx.doc)
         if libs is None:
             return make_tool_error(_("This document does not expose Basic libraries."), code="MACRO_UNAVAILABLE")

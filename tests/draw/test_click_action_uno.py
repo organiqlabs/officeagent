@@ -18,22 +18,7 @@ def test_shape_click_action_lifecycle(ctx, doc):
     pages = doc.getDrawPages()
     pages.insertNewByIndex(1)
     pages.getByIndex(1).Name = "TargetSlide"
-    created = _exec(
-        doc,
-        ctx,
-        "shape_upsert",
-        {
-            "action": "create",
-            "shape_type": "rectangle",
-            "x": 1000,
-            "y": 1000,
-            "width": 3000,
-            "height": 2000,
-            "name": "ClickBox",
-            "click_action": "bookmark",
-            "click_target": "TargetSlide",
-        },
-    )
+    created = _exec(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "x": 1000, "y": 1000, "width": 3000, "height": 2000, "name": "ClickBox", "click_action": "bookmark", "click_target": "TargetSlide"})
     assert created["status"] == "ok", created
 
     page = pages.getByIndex(0)

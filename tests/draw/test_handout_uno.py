@@ -26,12 +26,7 @@ def test_handout_master_lifecycle(ctx, doc):
     assert setup["paper"] == {"width": 21000, "height": 29700}
     assert setup["margins"]["top"] == 1000
 
-    added = _exec(
-        doc,
-        ctx,
-        "handout_master_add_shape",
-        {"kind": "rectangle", "x": 1000, "y": 2000, "width": 3000, "height": 2000, "name": "WaHandoutBox"},
-    )
+    added = _exec(doc, ctx, "handout_master_add_shape", {"kind": "rectangle", "x": 1000, "y": 2000, "width": 3000, "height": 2000, "name": "WaHandoutBox"})
     assert added["status"] == "ok", added
     index = added["index"]
 

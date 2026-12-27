@@ -226,21 +226,7 @@ def _apply_enhanced_custom_shape_type(shape: Any, custom_shape_type: str, adjust
 
 # MeasureUnit short values as read back from live MeasureShapes (the
 # rendered suffixes 80.44 mm / 8.04 cm / 3.17" ... identify each value).
-_MEASURE_UNITS: dict[str, int] = {
-    "locale_default": 0,
-    "mm": 1,
-    "cm": 2,
-    "m": 3,
-    "km": 4,
-    "twip": 5,
-    "pt": 6,
-    "pica": 7,
-    "inch": 8,
-    "ft": 9,
-    "mile": 10,
-    "unitless": 11,
-    "percent": 12,
-}
+_MEASURE_UNITS: dict[str, int] = {"locale_default": 0, "mm": 1, "cm": 2, "m": 3, "km": 4, "twip": 5, "pt": 6, "pica": 7, "inch": 8, "ft": 9, "mile": 10, "unitless": 11, "percent": 12}
 _MEASURE_UNIT_NAMES = {value: name for name, value in _MEASURE_UNITS.items()}
 
 
@@ -334,10 +320,7 @@ class GetDrawSummary(_AnyDocumentShapeTool):
                 info["text"] = text
             if shape_type.endswith("MeasureShape"):
                 unit_value = uno_read(lambda: s.getPropertyValue("MeasureUnit"), None)
-                measure: dict[str, Any] = {
-                    "kind": _enum_member_name(uno_read(lambda: s.getPropertyValue("MeasureKind"), None)).lower(),
-                    "unit": _MEASURE_UNIT_NAMES.get(unit_value if type(unit_value) is int else -1, "locale_default"),
-                }
+                measure: dict[str, Any] = {"kind": _enum_member_name(uno_read(lambda: s.getPropertyValue("MeasureKind"), None)).lower(), "unit": _MEASURE_UNIT_NAMES.get(unit_value if type(unit_value) is int else -1, "locale_default")}
                 if text:
                     measure["text"] = text
                 info["measure"] = measure
@@ -345,12 +328,7 @@ class GetDrawSummary(_AnyDocumentShapeTool):
             if fill_kind == "hatch":
                 hatch = uno_read(lambda: s.getPropertyValue("FillHatch"), None)
                 if hatch is not None:
-                    info["hatch"] = {
-                        "style": _enum_member_name(getattr(hatch, "Style", None)).lower(),
-                        "color": uno_read(lambda: int(hatch.Color), 0),
-                        "distance": uno_read(lambda: int(hatch.Distance), 0),
-                        "angle_deg": uno_read(lambda: int(hatch.Angle) / 100, 0),
-                    }
+                    info["hatch"] = {"style": _enum_member_name(getattr(hatch, "Style", None)).lower(), "color": uno_read(lambda: int(hatch.Color), 0), "distance": uno_read(lambda: int(hatch.Distance), 0), "angle_deg": uno_read(lambda: int(hatch.Angle) / 100, 0)}
             elif fill_kind == "bitmap":
                 bitmap_name = uno_read(lambda: str(s.getPropertyValue("FillBitmapName") or ""), "")
                 if bitmap_name:
@@ -1074,7 +1052,11 @@ class UpsertShape(_AnyDocumentShapeTool):
             "shadow_blur": {"type": "integer", "description": "Shadow blur radius, 1/100 mm (0 = hard shadow)."},
             "shadow_transparence": {"type": "integer", "description": "Shadow transparency in percent (0 opaque, 100 invisible). Default 0."},
             "soft_edge_radius": {"type": "integer", "description": "Soft-edge (feathered edge) radius, 1/100 mm. LibreOffice applies it on rectangles/custom shapes and silently ignores it elsewhere."},
-            "click_action": {"type": "string", "enum": ["none", "bookmark", "document", "program", "macro", "vanish"], "description": "Mouse-click action (OnClick). 'bookmark' jumps to the slide named by click_target, 'document' opens click_target as a URL, 'program' runs click_target as a command, 'macro' runs the macro named by click_target, 'vanish' hides the shape on click, 'none' clears the action."},
+            "click_action": {
+                "type": "string",
+                "enum": ["none", "bookmark", "document", "program", "macro", "vanish"],
+                "description": "Mouse-click action (OnClick). 'bookmark' jumps to the slide named by click_target, 'document' opens click_target as a URL, 'program' runs click_target as a command, 'macro' runs the macro named by click_target, 'vanish' hides the shape on click, 'none' clears the action.",
+            },
             "click_target": {"type": "string", "description": "Target for click_action: slide name (bookmark), URL (document), program command (program), or macro name Library.Module.Macro (macro). Required for those four actions; not allowed for none/vanish."},
             "rotation_angle": {"type": "number", "description": "Rotation in degrees, counter-clockwise on screen, about rotation_origin."},
             "rotation_origin": {

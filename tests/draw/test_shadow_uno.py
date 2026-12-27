@@ -15,25 +15,7 @@ def _exec(doc, ctx, name, args):
 @native_test
 @with_native_doc("draw", reuse=False)
 def test_shape_shadow_create_edit_and_report(ctx, doc):
-    created = _exec(
-        doc,
-        ctx,
-        "shape_upsert",
-        {
-            "action": "create",
-            "shape_type": "rectangle",
-            "x": 1000,
-            "y": 1000,
-            "width": 3000,
-            "height": 2000,
-            "name": "ShadowBox",
-            "shadow": True,
-            "shadow_color": "#123456",
-            "shadow_blur": 500,
-            "shadow_transparence": 40,
-            "soft_edge_radius": 300,
-        },
-    )
+    created = _exec(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "x": 1000, "y": 1000, "width": 3000, "height": 2000, "name": "ShadowBox", "shadow": True, "shadow_color": "#123456", "shadow_blur": 500, "shadow_transparence": 40, "soft_edge_radius": 300})
     assert created["status"] == "ok", created
     assert "shadow" not in str(created.get("warnings", "")), created
 

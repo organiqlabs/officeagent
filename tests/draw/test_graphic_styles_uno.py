@@ -24,12 +24,7 @@ def test_graphic_style_lifecycle(ctx, doc):
     assert created["status"] == "ok", created
     assert created["style"]["fill_color"] == 0x00FF00
 
-    shape_res = _exec(
-        doc,
-        ctx,
-        "shape_upsert",
-        {"action": "create", "shape_type": "rectangle", "x": 1000, "y": 1000, "width": 3000, "height": 2000, "name": "StyledBox"},
-    )
+    shape_res = _exec(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "x": 1000, "y": 1000, "width": 3000, "height": 2000, "name": "StyledBox"})
     assert shape_res["status"] == "ok", shape_res
 
     applied = _exec(doc, ctx, "graphic_style_apply", {"style": "WaBrand", "shape": "StyledBox", "page": 0})

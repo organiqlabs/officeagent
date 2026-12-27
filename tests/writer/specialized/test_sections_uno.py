@@ -9,7 +9,7 @@ import uno
 
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
-from plugin.writer.specialized.sections import SectionCreate, SectionDelete, SectionGetInfo, SectionRename, SectionSetColumns, SectionSetMargins, SectionSetPassword, SectionSetProtection, SectionSetVisibility
+from plugin.writer.specialized.sections import SectionCreate, SectionDelete, SectionGetInfo, SectionRename, SectionSetBackground, SectionSetColumns, SectionSetLink, SectionSetMargins, SectionSetNumbering, SectionSetPassword, SectionSetProtection, SectionSetVisibility
 from tests.writer.doc_builders import body_paragraphs, body_texts
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
 
@@ -601,3 +601,66 @@ def test_section_set_columns_omitted_spacing_same_count_preserves_custom_layout_
     assert res["status"] == "ok", res
     actual = [(c.Width, c.LeftMargin, c.RightMargin) for c in sec.getPropertyValue("TextColumns").getColumns()]
     assert actual == expected
+
+
+@native_test
+@with_native_doc("writer")
+def test_section_background_link_numbering_roundtrip_uno(ctx, doc):
+    import base64
+
+    _fill_paragraphs(doc, count=3)
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    created = SectionCreate().execute(tctx, name="PropsSec", locator="paragraph:1", end_locator="paragraph:2")
+    assert created["status"] == "ok", created
+    section = doc.getTextSections().getByName("PropsSec")
+
+    # Background: color, then graphic, then clear.
+    res = SectionSetBackground().execute(tctx, name="PropsSec", color="#FF0000")
+    assert res["status"] == "ok", res
+    assert section.getPropertyValue("BackColor") == 0xFF0000
+    assert section.getPropertyValue("BackTransparent") is False
+
+    png_path = os.path.join(tempfile.mkdtemp(), "secbg.png")
+    with open(png_path, "wb") as fh:
+        fh.write(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
+    res = SectionSetBackground().execute(tctx, name="PropsSec", graphic_path=png_path)
+    assert res["status"] == "ok", res
+    assert section.getPropertyValue("BackGraphic") is not None
+
+    res = SectionSetBackground().execute(tctx, name="PropsSec", clear=True)
+    assert res["status"] == "ok", res
+    assert section.getPropertyValue("BackColor") == -1
+    assert section.getPropertyValue("BackTransparent") is True
+    assert section.getPropertyValue("BackGraphic") is None
+
+    # Link: refused without confirm, then file link, then DDE, then clear.
+    link_path = os.path.join(tempfile.mkdtemp(), "linked.txt")
+    with open(link_path, "w", encoding="utf-8") as fh:
+        fh.write("linked body\n")
+    refused = SectionSetLink().execute(tctx, name="PropsSec", file_path=link_path)
+    assert refused["code"] == "CONFIRMATION_REQUIRED", refused
+    linked = SectionSetLink().execute(tctx, name="PropsSec", file_path=link_path, confirm=True)
+    assert linked["status"] == "ok", linked
+    assert section.getPropertyValue("FileLink").FileURL.endswith("/linked.txt")
+
+    dde = SectionSetLink().execute(tctx, name="PropsSec", dde_command_type="p", dde_command_file="server", dde_command_element="item1", confirm=True)
+    assert dde["status"] == "ok", dde
+    assert section.getPropertyValue("DDECommandType") == "p"
+    assert section.getPropertyValue("DDECommandFile") == "server"
+    assert section.getPropertyValue("FileLink").FileURL == ""
+
+    cleared = SectionSetLink().execute(tctx, name="PropsSec", clear_link=True, confirm=True)
+    assert cleared["status"] == "ok", cleared
+    assert section.getPropertyValue("DDECommandType") == ""
+
+    # Numbering scope.
+    numbered = SectionSetNumbering().execute(tctx, name="PropsSec", footnote_own_numbering=True, footnote_prefix="[", footnote_suffix="]", footnote_restart_at=5, endnote_collect_at_text_end=True)
+    assert numbered["status"] == "ok", numbered
+    assert section.getPropertyValue("FootnoteNumberingPrefix") == "["
+    assert section.getPropertyValue("FootnoteRestartNumberingAt") == 5
+    assert section.getPropertyValue("EndnoteIsCollectAtTextEnd") is True
+
+    info = SectionGetInfo().execute(tctx, name="PropsSec")
+    assert info["background"]["back_color"] == -1
+    assert info["footnote_numbering"]["prefix"] == "["
+    assert info["link"]["dde_command_type"] == ""

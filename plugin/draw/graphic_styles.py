@@ -54,10 +54,7 @@ def _family(doc: Any) -> tuple[Any | None, dict[str, Any] | None]:
 
 
 def _describe_style(style: Any) -> dict[str, Any]:
-    described: dict[str, Any] = {
-        "display_name": uno_read(lambda: str(style.getPropertyValue("DisplayName") or ""), ""),
-        "fill_style": fill_style_kind(uno_read(lambda: style.getPropertyValue("FillStyle"), None)),
-    }
+    described: dict[str, Any] = {"display_name": uno_read(lambda: str(style.getPropertyValue("DisplayName") or ""), ""), "fill_style": fill_style_kind(uno_read(lambda: style.getPropertyValue("FillStyle"), None))}
     fill_color = uno_read(lambda: style.getPropertyValue("FillColor"), None)
     if type(fill_color) is int:
         described["fill_color"] = fill_color
@@ -104,10 +101,7 @@ def _style_changes(kwargs: Any) -> tuple[dict[str, Any], dict[str, Any] | None]:
 def _named_style(family: Any, name: str) -> tuple[Any | None, dict[str, Any] | None]:
     if not uno_read(lambda: family.hasByName(name), False):
         available = ", ".join(str(n) for n in uno_read(lambda: list(family.getElementNames()), []))
-        return None, make_tool_error(
-            _("No graphic style %r. Available styles: %s") % (name, available or _("(none)")),
-            code="GRAPHIC_STYLE_NOT_FOUND",
-        )
+        return None, make_tool_error(_("No graphic style %r. Available styles: %s") % (name, available or _("(none)")), code="GRAPHIC_STYLE_NOT_FOUND")
     return uno_read(lambda: family.getByName(name), None), None
 
 
@@ -137,11 +131,7 @@ class GraphicStyleGet(ToolDrawGraphicStyleBase):
 
     name: str | None = "graphic_style_get"
     description: str = "Get one named graphic style's display name, fill style/color, line style/color/width, and shadow flag."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {"name": {"type": "string", "description": "Graphic style name (see graphic_style_list)."}},
-        "required": ["name"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Graphic style name (see graphic_style_list)."}}, "required": ["name"]}
     is_mutation: bool | None = False
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -160,10 +150,7 @@ class GraphicStyleCreate(ToolDrawGraphicStyleBase):
     """Create a named graphic style."""
 
     name: str | None = "graphic_style_create"
-    description: str = (
-        "Create a named graphic style, optionally preset with fill_style (solid/none), fill_color, line_color, "
-        "line_width (1/100 mm), and shadow. Fails when the name already exists. Apply it with graphic_style_apply."
-    )
+    description: str = "Create a named graphic style, optionally preset with fill_style (solid/none), fill_color, line_color, line_width (1/100 mm), and shadow. Fails when the name already exists. Apply it with graphic_style_apply."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -256,15 +243,7 @@ class GraphicStyleApply(ToolDrawGraphicStyleBase):
 
     name: str | None = "graphic_style_apply"
     description: str = "Apply a named graphic style to a shape (the shape then follows the style). Returns the style and the shape's resulting fill color."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "style": {"type": "string", "description": "Graphic style name."},
-            "shape": {"type": ["integer", "string"], "description": "Index or Name of the target shape."},
-            "page": DRAW_PAGE_PROPERTY,
-        },
-        "required": ["style", "shape"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"style": {"type": "string", "description": "Graphic style name."}, "shape": {"type": ["integer", "string"], "description": "Index or Name of the target shape."}, "page": DRAW_PAGE_PROPERTY}, "required": ["style", "shape"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -289,13 +268,7 @@ class GraphicStyleApply(ToolDrawGraphicStyleBase):
             reraise_if_disposed(exc)
             log.exception("graphic_style_apply failed")
             return self._tool_error(_("Could not apply graphic style %r: %s") % (style_name, exc), code="GRAPHIC_STYLE_APPLY_FAILED")
-        return {
-            "status": "ok",
-            "page": actual_idx,
-            "style_name": style_name,
-            "shape_name": uno_read(lambda: str(shape.Name or ""), ""),
-            "fill_color": uno_read(lambda: shape.getPropertyValue("FillColor"), None),
-        }
+        return {"status": "ok", "page": actual_idx, "style_name": style_name, "shape_name": uno_read(lambda: str(shape.Name or ""), ""), "fill_color": uno_read(lambda: shape.getPropertyValue("FillColor"), None)}
 
 
 class GraphicStyleDelete(ToolDrawGraphicStyleBase):
@@ -303,11 +276,7 @@ class GraphicStyleDelete(ToolDrawGraphicStyleBase):
 
     name: str | None = "graphic_style_delete"
     description: str = "Delete a named graphic style. LibreOffice may refuse deleting built-in styles or styles still in use."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {"name": {"type": "string", "description": "Graphic style name to delete."}},
-        "required": ["name"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Graphic style name to delete."}}, "required": ["name"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:

@@ -1119,10 +1119,7 @@ def _handout_ctx(page: _FakeHandoutPage, created: list[_FakeHandoutShape]):
 
 
 def _handout_patches():
-    return (
-        patch("plugin.draw.pages.WriterCompoundUndo", lambda _doc, _title: __import__("contextlib").nullcontext()),
-        patch("plugin.draw.pages.page_shape_names", return_value=[]),
-    )
+    return (patch("plugin.draw.pages.WriterCompoundUndo", lambda _doc, _title: __import__("contextlib").nullcontext()), patch("plugin.draw.pages.page_shape_names", return_value=[]))
 
 
 def test_handout_master_get_describes_shapes():

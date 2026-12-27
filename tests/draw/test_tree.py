@@ -609,11 +609,7 @@ def test_shape_geometry_rotation_cases():
 
 
 def test_build_shape_tree_reports_shadow_in_style():
-    shadowed = _Shape(
-        "com.sun.star.drawing.RectangleShape",
-        name="Box",
-        props={"Shadow": True, "ShadowColor": 0x123456, "ShadowBlur": 500, "ShadowTransparence": 40, "SoftEdgeRadius": 300},
-    )
+    shadowed = _Shape("com.sun.star.drawing.RectangleShape", name="Box", props={"Shadow": True, "ShadowColor": 0x123456, "ShadowBlur": 500, "ShadowTransparence": 40, "SoftEdgeRadius": 300})
     plain = _Shape("com.sun.star.drawing.RectangleShape", name="Plain", props={"Shadow": False, "ShadowBlur": 500, "SoftEdgeRadius": 0})
     tree = build_shape_tree(_Shapes([shadowed, plain]))
     style = tree[0]["style"]
@@ -629,11 +625,7 @@ def test_build_shape_tree_reports_shadow_in_style():
 
 
 def test_build_shape_tree_reports_click_action_in_style():
-    linked = _Shape(
-        "com.sun.star.drawing.RectangleShape",
-        name="Link",
-        props={"OnClick": SimpleNamespace(value="DOCUMENT"), "Hyperlink": "https://example.com", "Bookmark": ""},
-    )
+    linked = _Shape("com.sun.star.drawing.RectangleShape", name="Link", props={"OnClick": SimpleNamespace(value="DOCUMENT"), "Hyperlink": "https://example.com", "Bookmark": ""})
     plain = _Shape("com.sun.star.drawing.RectangleShape", name="Plain", props={"OnClick": SimpleNamespace(value="NONE"), "Bookmark": "leftover"})
     tree = build_shape_tree(_Shapes([linked, plain]))
     style = tree[0]["style"]
@@ -646,16 +638,8 @@ def test_build_shape_tree_reports_click_action_in_style():
 
 
 def test_build_shape_tree_bitmap_name_only_for_bitmap_fill():
-    bitmap_shape = _Shape(
-        "com.sun.star.drawing.RectangleShape",
-        name="Bmp",
-        props={"FillStyle": SimpleNamespace(value="BITMAP"), "FillBitmapName": "Bitmap 1"},
-    )
-    solid_shape = _Shape(
-        "com.sun.star.drawing.RectangleShape",
-        name="Solid",
-        props={"FillStyle": SimpleNamespace(value="SOLID"), "FillBitmapName": "Bitmap 1"},
-    )
+    bitmap_shape = _Shape("com.sun.star.drawing.RectangleShape", name="Bmp", props={"FillStyle": SimpleNamespace(value="BITMAP"), "FillBitmapName": "Bitmap 1"})
+    solid_shape = _Shape("com.sun.star.drawing.RectangleShape", name="Solid", props={"FillStyle": SimpleNamespace(value="SOLID"), "FillBitmapName": "Bitmap 1"})
     tree = build_shape_tree(_Shapes([bitmap_shape, solid_shape]))
     assert tree[0]["style"]["FillBitmapName"] == "Bitmap 1"
     assert "FillBitmapName" not in tree[1].get("style", {})

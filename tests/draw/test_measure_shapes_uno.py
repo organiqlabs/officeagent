@@ -15,12 +15,7 @@ def _exec(doc, ctx, name, args):
 @native_test
 @with_native_doc("draw", reuse=False)
 def test_measure_shape_lifecycle(ctx, doc):
-    inserted = _exec(
-        doc,
-        ctx,
-        "measure_shape_insert",
-        {"page": 0, "x": 1000, "y": 2000, "width": 8000, "height": 3000, "unit": "mm", "decimal_places": 1, "name": "DimLine"},
-    )
+    inserted = _exec(doc, ctx, "measure_shape_insert", {"page": 0, "x": 1000, "y": 2000, "width": 8000, "height": 3000, "unit": "mm", "decimal_places": 1, "name": "DimLine"})
     assert inserted["status"] == "ok", inserted
     measure = inserted["measure_shape"]
     assert measure["unit"] == "mm"

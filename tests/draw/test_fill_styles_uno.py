@@ -20,25 +20,7 @@ def _exec(doc, ctx, name, args):
 @native_test
 @with_native_doc("draw", reuse=False)
 def test_shape_hatch_and_bitmap_fills(ctx, doc):
-    hatched = _exec(
-        doc,
-        ctx,
-        "shape_upsert",
-        {
-            "action": "create",
-            "shape_type": "rectangle",
-            "x": 1000,
-            "y": 1000,
-            "width": 3000,
-            "height": 2000,
-            "name": "HatchBox",
-            "fill_style": "hatch",
-            "hatch_color": "#00FF00",
-            "hatch_distance": 150,
-            "hatch_angle": 45,
-            "hatch_style": "double",
-        },
-    )
+    hatched = _exec(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "x": 1000, "y": 1000, "width": 3000, "height": 2000, "name": "HatchBox", "fill_style": "hatch", "hatch_color": "#00FF00", "hatch_distance": 150, "hatch_angle": 45, "hatch_style": "double"})
     assert hatched["status"] == "ok", hatched
     page = doc.getDrawPages().getByIndex(0)
     shape = page.getByIndex(0)
@@ -54,22 +36,7 @@ def test_shape_hatch_and_bitmap_fills(ctx, doc):
     with tempfile.TemporaryDirectory() as tmp:
         image = Path(tmp) / "fill.png"
         image.write_bytes(_PNG)
-        bitmap = _exec(
-            doc,
-            ctx,
-            "shape_upsert",
-            {
-                "action": "create",
-                "shape_type": "rectangle",
-                "x": 1000,
-                "y": 4000,
-                "width": 3000,
-                "height": 2000,
-                "name": "BitmapBox",
-                "fill_style": "bitmap",
-                "bitmap_path": str(image),
-            },
-        )
+        bitmap = _exec(doc, ctx, "shape_upsert", {"action": "create", "shape_type": "rectangle", "x": 1000, "y": 4000, "width": 3000, "height": 2000, "name": "BitmapBox", "fill_style": "bitmap", "bitmap_path": str(image)})
         assert bitmap["status"] == "ok", bitmap
         bshape = page.getByIndex(1)
         assert str(bshape.getPropertyValue("FillStyle").value) == "BITMAP"

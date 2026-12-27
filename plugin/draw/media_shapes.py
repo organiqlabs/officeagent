@@ -129,11 +129,7 @@ class MediaShapeInsert(ToolDrawShapeBase):
     """Insert a media (audio/video) shape linked to a local media file."""
 
     name: str | None = "media_shape_insert"
-    description: str = (
-        "Insert a media shape on a Draw/Impress page (x/y/width/height in 1/100 mm) linked to a local media file: "
-        "pass media_path (must exist) or a file:// media_url. Optional loop, mute, and volume_db (-100..0). "
-        "Creation does not play the media; playback needs a visible window."
-    )
+    description: str = "Insert a media shape on a Draw/Impress page (x/y/width/height in 1/100 mm) linked to a local media file: pass media_path (must exist) or a file:// media_url. Optional loop, mute, and volume_db (-100..0). Creation does not play the media; playback needs a visible window."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -204,14 +200,7 @@ class MediaShapeGet(ToolDrawShapeBase):
 
     name: str | None = "media_shape_get"
     description: str = "Get a media shape's name, media URL and MIME type, loop/mute/volume_db, position, and size."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "shape": {"type": ["integer", "string"], "description": "Index or Name of the media shape."},
-            "page": DRAW_PAGE_PROPERTY,
-        },
-        "required": ["shape"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"shape": {"type": ["integer", "string"], "description": "Index or Name of the media shape."}, "page": DRAW_PAGE_PROPERTY}, "required": ["shape"]}
     is_mutation: bool | None = False
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -225,10 +214,7 @@ class MediaShapeUpdate(ToolDrawShapeBase):
     """Change a media shape's file or playback properties."""
 
     name: str | None = "media_shape_update"
-    description: str = (
-        "Update a media shape: replace the media file (media_path or file:// media_url, must exist) and/or set loop, "
-        "mute, volume_db (-100..0). The URL is applied before volume, which LibreOffice only accepts once media is loaded."
-    )
+    description: str = "Update a media shape: replace the media file (media_path or file:// media_url, must exist) and/or set loop, mute, volume_db (-100..0). The URL is applied before volume, which LibreOffice only accepts once media is loaded."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -279,14 +265,7 @@ class MediaShapeDelete(ToolDrawShapeBase):
 
     name: str | None = "media_shape_delete"
     description: str = "Delete a media shape from its page. The linked media file is not touched."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "shape": {"type": ["integer", "string"], "description": "Index or Name of the media shape."},
-            "page": DRAW_PAGE_PROPERTY,
-        },
-        "required": ["shape"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"shape": {"type": ["integer", "string"], "description": "Index or Name of the media shape."}, "page": DRAW_PAGE_PROPERTY}, "required": ["shape"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:

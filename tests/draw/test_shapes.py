@@ -2352,10 +2352,7 @@ def test_get_draw_summary_omits_text_when_get_string_fails():
 def test_apply_shape_properties_shadow_and_soft_edge() -> None:
     shape = MagicMock()
     shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
-    failed = _apply_shape_properties(
-        shape,
-        {"shadow": True, "shadow_color": "#123456", "shadow_blur": 500, "shadow_transparence": 40, "soft_edge_radius": 300},
-    )
+    failed = _apply_shape_properties(shape, {"shadow": True, "shadow_color": "#123456", "shadow_blur": 500, "shadow_transparence": 40, "soft_edge_radius": 300})
     assert failed == []
     calls = [c.args for c in shape.setPropertyValue.call_args_list]
     assert ("Shadow", True) in calls
@@ -2469,13 +2466,7 @@ def test_upsert_validate_click_action_targets() -> None:
     assert ok, err
     ok, err = tool.validate({**base, "click_action": "vanish"})
     assert ok, err
-    for bad in (
-        {"click_action": "bookmark"},
-        {"click_action": "document", "click_target": "  "},
-        {"click_action": "none", "click_target": "Slide2"},
-        {"click_target": "Slide2"},
-        {"click_action": "spin"},
-    ):
+    for bad in ({"click_action": "bookmark"}, {"click_action": "document", "click_target": "  "}, {"click_action": "none", "click_target": "Slide2"}, {"click_target": "Slide2"}, {"click_action": "spin"}):
         ok, err = tool.validate({**base, **bad})
         assert not ok, bad
         assert err
@@ -2533,10 +2524,7 @@ def test_apply_shape_properties_hatch_fill() -> None:
     shape.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
     hatch = SimpleNamespace(Color=0, Distance=0, Angle=0, Style="SINGLE")
     shape.getPropertyValue.side_effect = lambda name: hatch if name == "FillHatch" else MagicMock()
-    failed = _apply_shape_properties(
-        shape,
-        {"fill_style": "hatch", "hatch_color": "#00FF00", "hatch_distance": 150, "hatch_angle": 45, "hatch_style": "double"},
-    )
+    failed = _apply_shape_properties(shape, {"fill_style": "hatch", "hatch_color": "#00FF00", "hatch_distance": 150, "hatch_angle": 45, "hatch_style": "double"})
     assert failed == [], failed
     assert hatch.Color == 0x00FF00
     assert hatch.Distance == 150
@@ -2592,10 +2580,7 @@ def test_summary_reports_hatch_and_bitmap_fills() -> None:
     hatch_shape.getPosition.return_value = SimpleNamespace(X=0, Y=0)
     hatch_shape.getSize.return_value = SimpleNamespace(Width=1000, Height=1000)
     hatch_shape.getString.return_value = ""
-    hatch_props = {
-        "FillStyle": SimpleNamespace(value="HATCH"),
-        "FillHatch": SimpleNamespace(Style=SimpleNamespace(value="DOUBLE"), Color=0x00FF00, Distance=150, Angle=4500),
-    }
+    hatch_props = {"FillStyle": SimpleNamespace(value="HATCH"), "FillHatch": SimpleNamespace(Style=SimpleNamespace(value="DOUBLE"), Color=0x00FF00, Distance=150, Angle=4500)}
     hatch_shape.getPropertyValue.side_effect = lambda name: hatch_props[name]
 
     bitmap_shape = MagicMock()

@@ -70,11 +70,7 @@ def _setup() -> tuple[Any, FakeNode, FakeShape, list[FakeNode]]:
     component_ctx = SimpleNamespace(getServiceManager=lambda: smgr)
     ctx = SimpleNamespace(doc=object(), ctx=component_ctx, active_page_index=0)
     bridge = SimpleNamespace(resolve_page=lambda _page, active_page_index=None: (page, 0))
-    patches = (
-        patch("plugin.draw.animations.DrawBridge", return_value=bridge),
-        patch("plugin.draw.animations._lookup_ref", return_value=(0, shape, None, None)),
-        patch("plugin.draw.animations.WriterCompoundUndo", lambda _doc, _title: nullcontext()),
-    )
+    patches = (patch("plugin.draw.animations.DrawBridge", return_value=bridge), patch("plugin.draw.animations._lookup_ref", return_value=(0, shape, None, None)), patch("plugin.draw.animations.WriterCompoundUndo", lambda _doc, _title: nullcontext()))
     return ctx, root, shape, created, patches
 
 

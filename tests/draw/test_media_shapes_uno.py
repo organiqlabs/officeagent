@@ -28,12 +28,7 @@ def test_media_shape_lifecycle(ctx, doc):
         wav = Path(tmp) / "tone.wav"
         _write_wav(wav)
 
-        inserted = _exec(
-            doc,
-            ctx,
-            "media_shape_insert",
-            {"page": 0, "x": 1000, "y": 1000, "width": 4000, "height": 3000, "media_path": str(wav), "loop": True, "volume_db": -6.0, "name": "WaTone"},
-        )
+        inserted = _exec(doc, ctx, "media_shape_insert", {"page": 0, "x": 1000, "y": 1000, "width": 4000, "height": 3000, "media_path": str(wav), "loop": True, "volume_db": -6.0, "name": "WaTone"})
         assert inserted["status"] == "ok", inserted
         media = inserted["media_shape"]
         assert media["name"] == "WaTone"

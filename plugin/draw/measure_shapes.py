@@ -44,29 +44,9 @@ _KINDS = ("standard", "radius")
 _HORZ_POSITIONS = ("auto", "left_outside", "inside", "right_outside")
 _VERT_POSITIONS = ("auto", "east", "breakedline", "west")
 
-_LENGTH_PARAMS = (
-    "help_line_1_length",
-    "help_line_2_length",
-    "help_line_distance",
-    "help_line_overhang",
-    "line_distance",
-    "overhang",
-)
-_LENGTH_PROPS = {
-    "help_line_1_length": "MeasureHelpLine1Length",
-    "help_line_2_length": "MeasureHelpLine2Length",
-    "help_line_distance": "MeasureHelpLineDistance",
-    "help_line_overhang": "MeasureHelpLineOverhang",
-    "line_distance": "MeasureLineDistance",
-    "overhang": "MeasureOverhang",
-}
-_BOOL_PARAMS = {
-    "text_auto_angle": "MeasureTextAutoAngle",
-    "text_rotate90": "MeasureTextRotate90",
-    "text_upside_down": "MeasureTextUpsideDown",
-    "show_unit": "MeasureShowUnit",
-    "below_reference_edge": "MeasureBelowReferenceEdge",
-}
+_LENGTH_PARAMS = ("help_line_1_length", "help_line_2_length", "help_line_distance", "help_line_overhang", "line_distance", "overhang")
+_LENGTH_PROPS = {"help_line_1_length": "MeasureHelpLine1Length", "help_line_2_length": "MeasureHelpLine2Length", "help_line_distance": "MeasureHelpLineDistance", "help_line_overhang": "MeasureHelpLineOverhang", "line_distance": "MeasureLineDistance", "overhang": "MeasureOverhang"}
+_BOOL_PARAMS = {"text_auto_angle": "MeasureTextAutoAngle", "text_rotate90": "MeasureTextRotate90", "text_upside_down": "MeasureTextUpsideDown", "show_unit": "MeasureShowUnit", "below_reference_edge": "MeasureBelowReferenceEdge"}
 
 
 def _invalid(message: str) -> dict[str, Any]:
@@ -268,14 +248,7 @@ class MeasureShapeGet(ToolDrawShapeBase):
 
     name: str | None = "measure_shape_get"
     description: str = "Get a measure shape's kind, unit, decimal places, label placement, help-line lengths, measured text, position, and size."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "shape": {"type": ["integer", "string"], "description": "Index or Name of the measure shape."},
-            "page": DRAW_PAGE_PROPERTY,
-        },
-        "required": ["shape"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"shape": {"type": ["integer", "string"], "description": "Index or Name of the measure shape."}, "page": DRAW_PAGE_PROPERTY}, "required": ["shape"]}
     is_mutation: bool | None = False
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -292,12 +265,7 @@ class MeasureShapeUpdate(ToolDrawShapeBase):
     description: str = "Update a measure shape's kind, unit, decimal places, label placement, help-line lengths, and/or custom text. At least one change field is required. Delete with shape_delete."
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "shape": {"type": ["integer", "string"], "description": "Index or Name of the measure shape."},
-            "page": DRAW_PAGE_PROPERTY,
-            "text": {"type": "string", "description": "Custom label text instead of the measured value."},
-            **_measure_parameters(),
-        },
+        "properties": {"shape": {"type": ["integer", "string"], "description": "Index or Name of the measure shape."}, "page": DRAW_PAGE_PROPERTY, "text": {"type": "string", "description": "Custom label text instead of the measured value."}, **_measure_parameters()},
         "required": ["shape"],
     }
     is_mutation: bool | None = True

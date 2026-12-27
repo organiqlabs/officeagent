@@ -479,16 +479,7 @@ def test_section_set_numbering_and_get_info_fields() -> None:
 
     section = _FakeSection()
     ctx = _section_ctx(section)
-    res = SectionSetNumbering().execute(
-        ctx,
-        name="S",
-        footnote_own_numbering=True,
-        footnote_prefix="(",
-        footnote_suffix=")",
-        footnote_numbering_type=1,
-        footnote_restart_at=5,
-        endnote_collect_at_text_end=True,
-    )
+    res = SectionSetNumbering().execute(ctx, name="S", footnote_own_numbering=True, footnote_prefix="(", footnote_suffix=")", footnote_numbering_type=1, footnote_restart_at=5, endnote_collect_at_text_end=True)
     assert res["status"] == "ok", res
     assert section.props["FootnoteIsOwnNumbering"] is True
     assert section.props["FootnoteNumberingPrefix"] == "("

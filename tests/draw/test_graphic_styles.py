@@ -6,27 +6,12 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from plugin.draw.graphic_styles import (
-    GraphicStyleApply,
-    GraphicStyleCreate,
-    GraphicStyleDelete,
-    GraphicStyleGet,
-    GraphicStyleList,
-    GraphicStyleUpdate,
-)
+from plugin.draw.graphic_styles import GraphicStyleApply, GraphicStyleCreate, GraphicStyleDelete, GraphicStyleGet, GraphicStyleList, GraphicStyleUpdate
 
 
 class FakeStyle:
     def __init__(self) -> None:
-        self.props: dict[str, Any] = {
-            "DisplayName": "",
-            "FillStyle": SimpleNamespace(value="SOLID"),
-            "FillColor": 0x112233,
-            "LineStyle": SimpleNamespace(value="SOLID"),
-            "LineColor": 0x445566,
-            "LineWidth": 10,
-            "Shadow": False,
-        }
+        self.props: dict[str, Any] = {"DisplayName": "", "FillStyle": SimpleNamespace(value="SOLID"), "FillColor": 0x112233, "LineStyle": SimpleNamespace(value="SOLID"), "LineColor": 0x445566, "LineWidth": 10, "Shadow": False}
 
     def getPropertyValue(self, prop: str) -> Any:
         return self.props[prop]

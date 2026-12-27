@@ -73,10 +73,7 @@ def _resolve_clsid(raw: Any) -> tuple[str | None, dict[str, Any] | None]:
 
 
 def _describe_ole(shape: Any) -> dict[str, Any]:
-    described: dict[str, Any] = {
-        "name": uno_read(lambda: str(shape.Name or ""), ""),
-        "clsid": uno_read(lambda: str(shape.CLSID or ""), ""),
-    }
+    described: dict[str, Any] = {"name": uno_read(lambda: str(shape.Name or ""), ""), "clsid": uno_read(lambda: str(shape.CLSID or ""), "")}
     position = uno_read(lambda: shape.getPosition(), None)
     if position is not None:
         described["position"] = [int(position.X), int(position.Y)]
@@ -159,14 +156,7 @@ class OleShapeGet(ToolDrawShapeBase):
 
     name: str | None = "ole_shape_get"
     description: str = "Get an OLE shape's CLSID, embedded model implementation name (when one is loaded), name, position, and size."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "shape": {"type": ["integer", "string"], "description": "Index or Name of the OLE shape."},
-            "page": DRAW_PAGE_PROPERTY,
-        },
-        "required": ["shape"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"shape": {"type": ["integer", "string"], "description": "Index or Name of the OLE shape."}, "page": DRAW_PAGE_PROPERTY}, "required": ["shape"]}
     is_mutation: bool | None = False
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
