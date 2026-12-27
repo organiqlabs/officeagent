@@ -543,3 +543,37 @@ def test_document_save_own_path_keeps_password_uno(ctx):
                 assert b"encryption-data" in zf.read("META-INF/manifest.xml")
         finally:
             TestingFactory.close_doc(doc)
+
+
+@native_test
+def test_document_export_impress_image_formats_uno(ctx):
+    with tempfile.TemporaryDirectory(prefix="wa_impress_img_") as tmp_dir:
+        doc = TestingFactory.create_native_doc(ctx, "impress")
+        tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="impress")
+        try:
+            pages = doc.getDrawPages()
+            pages.insertNewByIndex(1)
+            bridge_page_before = doc.getCurrentController().getCurrentPage()
+
+            png_path = os.path.join(tmp_dir, "slide.png")
+            res = DocumentExport().execute(tool_ctx, path=png_path, page=1)
+            assert res["status"] == "ok", res
+            assert res["page"] == 1
+            with open(png_path, "rb") as fh:
+                assert fh.read(8) == b"\x89PNG\r\n\x1a\n"
+
+            # The view is restored to the slide that was current before.
+            from plugin.framework.uno_context import uno_same
+
+            assert uno_same(doc.getCurrentController().getCurrentPage(), bridge_page_before)
+
+            for ext in ("jpg", "gif", "svg"):
+                out_path = os.path.join(tmp_dir, f"slide.{ext}")
+                res = DocumentExport().execute(tool_ctx, path=out_path)
+                assert res["status"] == "ok", res
+                assert os.path.getsize(out_path) > 0
+
+            rejected = DocumentExport().execute(tool_ctx, path=os.path.join(tmp_dir, "deck.pdf"), page=1)
+            assert rejected["code"] == "PAGE_NOT_SUPPORTED", rejected
+        finally:
+            TestingFactory.close_doc(doc)
