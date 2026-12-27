@@ -7,7 +7,7 @@ from com.sun.star.beans import PropertyValue
 from plugin.framework.uno_context import get_runtime_uid
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
-from plugin.writer.specialized.document_management import DocumentCompare, DocumentMerge, DocumentVersionCreate, DocumentVersionList, DocumentVersionOpen
+from plugin.writer.specialized.document_management import DocumentCompare, DocumentCreateMaster, DocumentInsertFile, DocumentMerge, DocumentVersionCreate, DocumentVersionList, DocumentVersionOpen
 
 
 def _pv(name, value):
@@ -191,6 +191,59 @@ def test_merge_tracked_source_uno(ctx, doc):
         assert "tracked-add" in own.getText().getString()
     finally:
         own.close(True)
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_insert_file_at_end_uno(ctx, doc):
+    desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+    tmp = tempfile.mkdtemp(prefix="wa_insert_")
+    sub_path = _save_hidden(desktop, tmp, "inner.odt", "INNER TEXT")
+    doc.getText().setString("START")
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    res = DocumentInsertFile().execute(tctx, file_path=sub_path)
+    assert res["status"] == "ok", res
+    assert doc.getText().getString() == "STARTINNER TEXT"
+
+    missing = DocumentInsertFile().execute(tctx, file_path=os.path.join(tmp, "nope.odt"))
+    assert missing["status"] == "error" and missing["code"] == "FILE_NOT_FOUND"
+    assert doc.getText().getString() == "STARTINNER TEXT"
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_create_master_uno(ctx, doc):
+    import zipfile
+
+    desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+    tmp = tempfile.mkdtemp(prefix="wa_master_")
+    sub1 = _save_hidden(desktop, tmp, "subone.odt", "SUB ONE")
+    sub2 = _save_hidden(desktop, tmp, "subtwo.odt", "SUB TWO")
+    master_path = os.path.join(tmp, "book.odm")
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    res = DocumentCreateMaster().execute(tctx, path=master_path, subdocuments=[sub1, sub2], title="MASTER TITLE")
+    assert res["status"] == "ok", res
+    assert [s["section_name"] for s in res["subdocuments"]] == ["SubDoc1", "SubDoc2"]
+    assert os.path.isfile(master_path)
+    with zipfile.ZipFile(master_path) as zf:
+        assert zf.read("mimetype") == b"application/vnd.oasis.opendocument.text-master"
+
+    again = DocumentCreateMaster().execute(tctx, path=master_path, subdocuments=[sub1])
+    assert again["status"] == "error" and again["code"] == "FILE_EXISTS"
+
+    master_url = uno.systemPathToFileUrl(master_path)
+    reloaded = desktop.loadComponentFromURL(master_url, "_blank", 0, (_pv("Hidden", True),))
+    try:
+        assert "com.sun.star.text.GlobalDocument" in reloaded.getSupportedServiceNames()
+        sections = reloaded.getTextSections()
+        assert list(sections.getElementNames()) == ["SubDoc1", "SubDoc2"]
+        first = sections.getByName("SubDoc1")
+        assert first.getPropertyValue("FileLink").FileURL.endswith("subone.odt")
+        assert first.getPropertyValue("IsProtected") is True
+        second = sections.getByName("SubDoc2")
+        assert second.getPropertyValue("FileLink").FileURL.endswith("subtwo.odt")
+    finally:
+        reloaded.close(True)
 
 
 @native_test

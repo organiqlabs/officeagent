@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from plugin.tests.testing_utils import TestingFactory
-from plugin.writer.specialized.document_management import DocumentCompare, DocumentMerge, DocumentVersionCreate, DocumentVersionList, DocumentVersionOpen, _main_text_without_insertions
+from plugin.writer.specialized.document_management import DocumentCompare, DocumentCreateMaster, DocumentInsertFile, DocumentMerge, DocumentVersionCreate, DocumentVersionList, DocumentVersionOpen, _main_text_without_insertions
 
 
 def _tag(identifier="Version1", author="Alice", comment="first", stamp=(2026, 12, 27, 20, 17, 45)):
@@ -301,3 +301,117 @@ def test_merge_refuses_different_main_text(tmp_path):
     assert res["status"] == "error"
     assert res["code"] == "TEXT_DIFFERS"
     disp.assert_not_called()
+
+
+def test_insert_file_moves_cursor_to_end_and_dispatches(tmp_path):
+    sub = tmp_path / "sub.odt"
+    sub.write_bytes(b"x")
+    ctx, doc = _writer_ctx()
+    doc.getText.return_value.getString.side_effect = ["START", "STARTINNER"]
+    view_cursor = MagicMock()
+    doc.getCurrentController.return_value.getViewCursor.return_value = view_cursor
+    source = MagicMock()
+    source.supportsService.return_value = True
+    fake_res = SimpleNamespace(State=1, Result=True)
+    with patch("plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(source, "writer")), patch(
+        "plugin.writer.specialized.document_management.execute_dispatch", return_value=fake_res
+    ) as disp:
+        res = DocumentInsertFile().execute(ctx, file_path=str(sub))
+    assert res["status"] == "ok"
+    assert res["position"] == "end"
+    view_cursor.gotoEnd.assert_called_once_with(False)
+    args = disp.call_args.args[3]
+    by_name = {pv.Name: pv.Value for pv in args}
+    assert str(sub) in by_name["Name"]
+
+
+def test_insert_file_reports_inserting_nothing(tmp_path):
+    sub = tmp_path / "sub.odt"
+    sub.write_bytes(b"x")
+    ctx, doc = _writer_ctx()
+    doc.getText.return_value.getString.return_value = "START"
+    source = MagicMock()
+    source.supportsService.return_value = True
+    fake_res = SimpleNamespace(State=1, Result=True)
+    with patch("plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(source, "writer")), patch(
+        "plugin.writer.specialized.document_management.execute_dispatch", return_value=fake_res
+    ):
+        res = DocumentInsertFile().execute(ctx, file_path=str(sub))
+    assert res["status"] == "error"
+    assert res["code"] == "INSERT_FAILED"
+
+
+def _master_mocks():
+    master = MagicMock()
+    text = MagicMock()
+    master.getText.return_value = text
+    cursor = MagicMock()
+    text.createTextCursor.return_value = cursor
+    sections = MagicMock()
+    sections.hasByName.return_value = False
+    master.getTextSections.return_value = sections
+    made_sections = []
+
+    def make_section(*_args):
+        sec = MagicMock()
+        made_sections.append(sec)
+        return sec
+
+    master.createInstance.side_effect = make_section
+    return master, text, cursor, made_sections
+
+
+def _url_to_path(url):
+    import uno
+
+    return uno.fileUrlToSystemPath(url)
+
+
+def test_create_master_links_protected_sections(tmp_path):
+    sub1 = tmp_path / "one.odt"
+    sub1.write_bytes(b"x")
+    sub2 = tmp_path / "two.docx"
+    sub2.write_bytes(b"x")
+    target = tmp_path / "book.odm"
+    ctx, _doc = _writer_ctx()
+    master, text, _cursor, made_sections = _master_mocks()
+
+    def store(url, args):
+        assert {pv.Name: pv.Value for pv in args}["FilterName"] == "writerglobal8"
+        target.write_bytes(b"odm")
+
+    master.storeToURL.side_effect = store
+    desktop = MagicMock()
+    desktop.loadComponentFromURL.return_value = master
+    with patch("plugin.writer.specialized.document_management.get_desktop", return_value=desktop), patch(
+        "plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(None, None)
+    ), patch("plugin.writer.specialized.document_management.close_scratch_document"):
+        res = DocumentCreateMaster().execute(ctx, path=str(target), subdocuments=[str(sub1), str(sub2)], title="My Book")
+    assert res["status"] == "ok", res
+    assert [s["section_name"] for s in res["subdocuments"]] == ["SubDoc1", "SubDoc2"]
+    assert target.is_file()
+    props_by_section = []
+    for sec in made_sections:
+        props = {}
+        for call in sec.setPropertyValue.call_args_list:
+            props[call.args[0]] = call.args[1]
+        props_by_section.append(props)
+    assert props_by_section[0]["IsProtected"] is True
+    assert props_by_section[0]["FileLink"].FileURL.endswith("one.odt")
+    assert props_by_section[0]["FileLink"].FilterName == "writer8"
+    assert props_by_section[1]["FileLink"].FilterName == "MS Word 2007 XML"
+    text.insertString.assert_called_once()
+
+
+def test_create_master_refuses_existing_target_and_non_odm(tmp_path):
+    sub = tmp_path / "one.odt"
+    sub.write_bytes(b"x")
+    target = tmp_path / "book.odm"
+    target.write_bytes(b"old")
+    ctx, _doc = _writer_ctx()
+    with patch("plugin.writer.specialized.document_management.resolve_document_by_url", return_value=(None, None)):
+        exists = DocumentCreateMaster().execute(ctx, path=str(target), subdocuments=[str(sub)])
+        wrong_ext = DocumentCreateMaster().execute(ctx, path=str(tmp_path / "book.odt"), subdocuments=[str(sub)])
+    assert exists["code"] == "FILE_EXISTS"
+    assert wrong_ext["code"] == "INVALID_PARAM"
+    assert target.read_bytes() == b"old"

@@ -30,15 +30,18 @@ import logging
 import os
 from typing import TYPE_CHECKING, Any
 
+import uno
+
 from plugin.doc.document_file_tools import AbortPrompts
 from plugin.doc.document_research import document_entry, resolve_file_target
 from plugin.doc.text_helpers import held_redlines, iter_elements, redline_endpoints
+from plugin.framework.constants import HTML_WRITER_FILTER
 from plugin.framework.doc_type import is_writer
 from plugin.framework.errors import is_disposal, make_tool_error, uno_read
 from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
 from plugin.framework.uno_context import create_property_value, execute_dispatch, get_desktop, resolve_document_by_url, uno_same
 
-from ..specialized_base import ToolWriterDocumentManagementBase
+from ..specialized_base import ToolWriterDocumentManagementBase, enum_param
 
 if TYPE_CHECKING:
     from plugin.framework.tool import ToolContext
@@ -517,3 +520,219 @@ class DocumentMerge(ToolWriterDocumentManagementBase):
             "new_changes": after - before,
             "merged_entries": result,
         }
+
+
+class DocumentInsertFile(ToolWriterDocumentManagementBase):
+    """Insert another Writer file's content at the end, beginning, or selection."""
+
+    name: str | None = "document_insert_file"
+    description: str = (
+        "Insert the content of another Writer file into the current document (LibreOffice Insert > Text from File): "
+        "at the end by default, at the beginning, or replacing the current selection. The inserted content becomes part "
+        "of this document (no link). One undo step removes the insertion."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "file_path": {"type": "string", "description": "Absolute path of the Writer file to insert."},
+            "file_url": {"type": "string", "description": "file:// URL of the Writer file (alternative to file_path)."},
+            "position": enum_param(["end", "beginning", "selection"], "Where to insert: document end (default), beginning, or at the current selection/caret.", default="end"),
+        },
+        "required": [],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        err = _check_writer(self, ctx)
+        if err is not None:
+            return err
+        doc = ctx.doc
+        if uno_read(lambda: doc.isReadonly(), False):
+            return self._tool_error("Document is read-only, and inserting a file would change it.", code="READ_ONLY")
+        target = _existing_file(self, kwargs)
+        if isinstance(target, dict):
+            return target
+        path, url = target
+        position = kwargs.get("position") or "end"
+
+        # Type-check the source without disturbing a copy the user already has open.
+        existing, _existing_type = resolve_document_by_url(ctx.ctx, url)
+        if existing is not None and uno_same(existing, doc):
+            return self._tool_error("The source file is the current document itself; inserting it would duplicate its own content.", code="SOURCE_IS_CURRENT")
+        source = existing
+        opened_here = False
+        try:
+            if source is None:
+                source = load_scratch_document(get_desktop(ctx.ctx), url, props=(create_property_value("ReadOnly", True),))
+                opened_here = source is not None
+            if source is None:
+                return self._tool_error("LibreOffice returned no document for %s." % path, code="OPEN_FAILED")
+            if not is_writer(source):
+                return self._tool_error("Source %s is not a Writer document, so it cannot be inserted as text." % path, code="UNSUPPORTED_DOC_TYPE")
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            log.exception("document_insert_file source check failed")
+            return self._tool_error("Could not inspect the source document: %s" % exc, code="OPEN_FAILED")
+        finally:
+            if opened_here and source is not None:
+                try:
+                    close_scratch_document(source)
+                except Exception:
+                    log.exception("document_insert_file: could not close the scratch source document")
+
+        controller = uno_read(lambda: doc.getCurrentController(), None)
+        if controller is None:
+            return self._tool_error("This document has no visible Writer window to insert into. Open it in LibreOffice first.", code="NO_CONTROLLER")
+        try:
+            view_cursor = controller.getViewCursor()
+            if position == "end":
+                view_cursor.gotoEnd(False)
+            elif position == "beginning":
+                view_cursor.gotoStart(False)
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            log.exception("document_insert_file: could not move the view cursor")
+            return self._tool_error("Could not position the cursor for insertion: %s" % exc, code="INSERT_FAILED")
+
+        before_len = uno_read(lambda: len(doc.getText().getString()), -1)
+        outcome, err = _run_dispatch(self, ctx, ".uno:InsertDoc", (create_property_value("Name", url),))
+        if err is not None:
+            return err
+        assert outcome is not None
+        state, result = outcome
+        after_len = uno_read(lambda: len(doc.getText().getString()), -1)
+        if state != 1 or result is False or (before_len >= 0 and after_len == before_len):
+            return self._tool_error(
+                "LibreOffice inserted nothing from %s (dispatch state %r, result %r)." % (path, state, result),
+                code="INSERT_FAILED",
+                text_length_before=before_len,
+                text_length_after=after_len,
+            )
+        return {
+            "status": "ok",
+            "source": {"path": path, "url": url},
+            "position": position,
+            "text_length_before": before_len,
+            "text_length_after": after_len,
+        }
+
+
+# Import filter for a linked subdocument, by extension. An unknown extension
+# leaves the filter empty and LibreOffice guesses from the file on update.
+_SUB_FILTERS: dict[str, str] = {
+    ".odt": "writer8",
+    ".ott": "writer8_template",
+    ".docx": "MS Word 2007 XML",
+    ".doc": "MS Word 97",
+    ".rtf": "Rich Text Format",
+    ".txt": "Text",
+    ".html": HTML_WRITER_FILTER,
+    ".htm": HTML_WRITER_FILTER,
+}
+
+
+class DocumentCreateMaster(ToolWriterDocumentManagementBase):
+    """Assemble a new master document (.odm) linking existing subdocuments."""
+
+    name: str | None = "document_create_master"
+    description: str = (
+        "Create a new master document (.odm) at path that links the given subdocuments as protected sections, in order. "
+        "The subdocuments stay separate files; open the .odm in LibreOffice to edit the assembly in the Navigator. "
+        "An existing target file is refused unless overwrite=true."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string", "description": "Absolute .odm path (or file:// URL) for the new master document."},
+            "subdocuments": {"type": "array", "items": {"type": "string"}, "description": "Existing Writer files to link, in assembly order."},
+            "title": {"type": "string", "description": "Optional title paragraph at the start of the master document."},
+            "overwrite": {"type": "boolean", "default": False, "description": "Replace an existing file at path."},
+        },
+        "required": ["path", "subdocuments"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        err = _check_writer(self, ctx)
+        if err is not None:
+            return err
+        subs_raw = kwargs.get("subdocuments")
+        if not isinstance(subs_raw, list) or not subs_raw or any(not isinstance(s, str) for s in subs_raw):
+            return self._tool_error("subdocuments must be a non-empty array of file paths.", code="INVALID_PARAM", parameter="subdocuments")
+        subs: list[tuple[str, str]] = []
+        for raw in subs_raw:
+            resolved = resolve_file_target(raw)
+            if resolved is None:
+                return self._tool_error("Subdocument path must be an absolute file path or file:// URL: %r" % raw, code="INVALID_PATH", parameter="subdocuments")
+            sub_path, sub_url = resolved
+            if not os.path.isfile(sub_path):
+                return self._tool_error("Subdocument not found: %s" % sub_path, code="FILE_NOT_FOUND", parameter="subdocuments")
+            subs.append((sub_path, sub_url))
+        target = resolve_file_target(str(kwargs.get("path") or ""))
+        if target is None:
+            return self._tool_error("Path must be an absolute file path or file:// URL.", code="INVALID_PATH", parameter="path")
+        path, url = target
+        if not path.lower().endswith(".odm"):
+            return self._tool_error("Master document path must end in .odm: %s" % path, code="INVALID_PARAM", parameter="path")
+        parent = os.path.dirname(path)
+        if not os.path.isdir(parent):
+            return self._tool_error("Target folder does not exist: %s" % parent, code="DIRECTORY_NOT_FOUND")
+        if os.path.exists(path) and kwargs.get("overwrite") is not True:
+            return self._tool_error("%s already exists; pass overwrite=true to replace it, or pick a new path." % path, code="FILE_EXISTS")
+        if resolve_document_by_url(ctx.ctx, url)[0] is not None:
+            return self._tool_error("%s is open in LibreOffice; save the master to a different path." % path, code="PATH_IS_OPEN")
+
+        desktop = get_desktop(ctx.ctx)
+        master = desktop.loadComponentFromURL(
+            "private:factory/swriter/GlobalDocument", "_blank", 0, (create_property_value("Hidden", True),)
+        )
+        if master is None:
+            return self._tool_error("LibreOffice returned no master document.", code="MASTER_CREATE_FAILED")
+        made: list[dict[str, Any]] = []
+        try:
+            text = master.getText()
+            cursor = text.createTextCursor()
+            title = str(kwargs.get("title") or "")
+            if title:
+                text.insertString(cursor, title, False)
+            sections = master.getTextSections()
+            for number, (sub_path, sub_url) in enumerate(subs, 1):
+                cursor.gotoEnd(False)
+                if number > 1 or title:
+                    text.insertControlCharacter(cursor, 0, False)
+                section = master.createInstance("com.sun.star.text.TextSection")
+                name = "SubDoc%d" % number
+                suffix = 2
+                while sections.hasByName(name):
+                    name = "SubDoc%d_%d" % (number, suffix)
+                    suffix += 1
+                section.setName(name)
+                text.insertTextContent(cursor, section, False)
+                link = uno.createUnoStruct("com.sun.star.text.SectionFileLink")
+                setattr(link, "FileURL", sub_url)
+                setattr(link, "FilterName", _SUB_FILTERS.get(os.path.splitext(sub_path)[1].lower(), ""))
+                section.setPropertyValue("FileLink", link)
+                section.setPropertyValue("IsProtected", True)
+                made.append({"path": sub_path, "url": sub_url, "section_name": name})
+            master.storeToURL(
+                url,
+                (
+                    create_property_value("FilterName", "writerglobal8"),
+                    create_property_value("InteractionHandler", AbortPrompts()),
+                ),
+            )
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            log.exception("document_create_master failed")
+            return self._tool_error("Could not create the master document: %s" % exc, code="MASTER_CREATE_FAILED")
+        finally:
+            try:
+                close_scratch_document(master)
+            except Exception:
+                log.exception("document_create_master: could not close the hidden master document")
+        if not os.path.isfile(path):
+            return self._tool_error("LibreOffice wrote no file at %s." % path, code="MASTER_CREATE_FAILED")
+        return {"status": "ok", "master_path": path, "master_url": url, "subdocuments": made, "sections": len(made)}
