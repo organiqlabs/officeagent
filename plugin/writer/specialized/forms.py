@@ -306,15 +306,16 @@ def _apply_control_binding(model: Any, binding: dict[str, Any]) -> None:
     form = _control_parent_form(model)
     if form is None:
         raise ToolExecutionError("Could not resolve the form component that owns this control.", code="FORM_NOT_FOUND")
+    clearing_source = "data_source_name" in binding and binding["data_source_name"] == ""
     try:
         if "data_source_name" in binding:
             form.setPropertyValue("DataSourceName", binding["data_source_name"])
-        if "command" in binding:
-            form.setPropertyValue("Command", binding["command"])
-        if "command_type" in binding:
-            form.setPropertyValue("CommandType", _BINDING_COMMAND_TYPES[binding["command_type"]])
-        if "data_field" in binding:
-            model.setPropertyValue("DataField", binding["data_field"])
+        if "command" in binding or clearing_source:
+            form.setPropertyValue("Command", binding.get("command", ""))
+        if "command_type" in binding or clearing_source:
+            form.setPropertyValue("CommandType", _BINDING_COMMAND_TYPES[binding.get("command_type", "table")])
+        if "data_field" in binding or clearing_source:
+            model.setPropertyValue("DataField", binding.get("data_field", ""))
     except Exception as exc:
         if is_disposal(exc):
             raise
@@ -995,7 +996,9 @@ class FormEditControl(ToolWriterFormBase):
         "(YYYY-MM-DD or DD.MM.YYYY). For a list box, text is the label of the one item to select, or its "
         "0-based index. Blank text clears either. Writer/Calc/Draw/Impress. "
         "When index is omitted, name looks up the control; use new_name to rename. "
-        "When index is passed, name still renames (older callers)."
+        "When index is passed, name still renames (older callers). "
+        "Writer database binding: set data_source_name/command/command_type (shared parent form) and data_field (this control); "
+        "empty strings clear (empty data_source_name also clears command/command_type and data_field unless passed)."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
@@ -1013,6 +1016,7 @@ class FormEditControl(ToolWriterFormBase):
             "width": {"type": "integer"},
             "height": {"type": "integer"},
             "page": _PAGE_PROPERTY,
+            **_BINDING_PROPERTIES,
         },
         "required": [],
     }
@@ -1034,6 +1038,15 @@ class FormEditControl(ToolWriterFormBase):
             return self._tool_error(f"{ctrl_type} control has no text.")
         if "items" in kwargs and not hasattr(model, "StringItemList"):
             return self._tool_error(f"{ctrl_type} control has no items.")
+
+        binding, binding_err = _parse_binding_args(ctx.doc, kwargs, require_source=False)
+        if binding_err:
+            return binding_err
+        if binding is not None:
+            if "data_field" in binding and not hasattr(model, "DataField"):
+                return self._tool_error(f"{ctrl_type} control has no data_field.")
+            if _control_parent_form(model) is None:
+                return self._tool_error("Could not resolve the form component that owns this control.", code="FORM_NOT_FOUND")
 
         coerced_items, items_err = _items_or_error(kwargs)
         if items_err:
@@ -1104,6 +1117,9 @@ class FormEditControl(ToolWriterFormBase):
                 sz = shape.getSize()
                 shape.setSize(Size(kwargs.get("width", sz.Width), kwargs.get("height", sz.Height)))
 
+            if binding is not None:
+                _apply_control_binding(model, binding)
+
         batch_err = commit_or_rollback_mutation(ctx.doc, _("OfficeAgent: Edit form control"), mutate, "this form control edit", "Could not edit form control")
         if batch_err is not None:
             return batch_err
@@ -1116,6 +1132,10 @@ class FormEditControl(ToolWriterFormBase):
             values["selected_labels"] = [snap["items"][i] for i in snap["selected"] if i < len(snap["items"])]
         ctrl_name = _preferred_control_name(shape)
         out: dict[str, Any] = {"status": "ok", "message": f"Updated form control at index {idx}", "control_name": ctrl_name, "index": idx, **values}
+        if binding is not None:
+            binding_info = _binding_readback(model)
+            if _has_binding(binding_info):
+                out["binding"] = binding_info
         if is_radio:
             out["group_name"] = model.Name
         return out

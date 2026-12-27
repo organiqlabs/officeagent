@@ -628,6 +628,8 @@ def test_form_binding_keys_are_in_create_schemas():
     assert prep_one.error is None, prep_one.error
     prep_batch = prepare_tool_call(FormCreate(), ctx, "form_create", {"fields": [{"control": "text", "name": "f1", "data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Identifier"}]})
     assert prep_batch.error is None, prep_batch.error
+    prep_edit = prepare_tool_call(FormEditControl(), ctx, "form_edit_control", {"name": "f1", "data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Identifier"})
+    assert prep_edit.error is None, prep_edit.error
     bad = prepare_tool_call(FormCreateControl(), ctx, "form_create_control", {"control": "text", "name": "f1", "command_type": "sql"})
     assert bad.error is not None
 
@@ -1189,6 +1191,78 @@ def test_form_list_controls_reports_stored_date_not_view_text():
         control = _run_on_control(FormListControls(), model)["controls"][0]
         assert "date" not in control
         assert "text" not in control
+
+
+def _bound_fake_control(DataField=""):
+    form_props = {"DataSourceName": "", "Command": "", "CommandType": 0}
+    form = SimpleNamespace(
+        props=form_props,
+        getPropertyValue=lambda name: form_props.get(name),
+        setPropertyValue=lambda name, value: form_props.__setitem__(name, value),
+    )
+    model = _FakeControl("TextField", DataField=DataField)
+    model.getParent = lambda: form
+    return model, form_props
+
+
+def test_form_edit_control_database_binding_and_clear():
+    model, form_props = _bound_fake_control()
+    with patch("plugin.writer.specialized.forms.is_writer", return_value=True):
+        res = _run_on_control(FormEditControl(), model, name="ctrl", data_source_name="Bibliography", command="biblio", command_type="query", data_field="Identifier")
+        assert res["status"] == "ok", res
+        assert form_props == {"DataSourceName": "Bibliography", "Command": "biblio", "CommandType": 1}
+        assert model.DataField == "Identifier"
+        assert res["binding"] == {"data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Identifier"}
+
+        res2 = _run_on_control(FormEditControl(), model, name="ctrl", data_field="Title")
+        assert res2["status"] == "ok", res2
+        assert res2["binding"]["data_field"] == "Title"
+        assert form_props["DataSourceName"] == "Bibliography"
+
+        res3 = _run_on_control(FormEditControl(), model, name="ctrl", data_source_name="")
+        assert res3["status"] == "ok", res3
+        assert "binding" not in res3
+        assert form_props == {"DataSourceName": "", "Command": "", "CommandType": 0}
+        assert model.DataField == ""
+
+
+def test_form_edit_control_binding_validation():
+    from com.sun.star.awt import Point, Size
+
+    doc = MagicMock()
+    doc.getUndoManager.return_value.isLocked.return_value = False
+    dp = MagicMock()
+    shape = MagicMock()
+    shape.getShapeType.return_value = "com.sun.star.drawing.ControlShape"
+    shape.Name = "ctrl"
+    shape.getPosition.return_value = Point(10, 20)
+    shape.getSize.return_value = Size(100, 200)
+    model = MagicMock()
+    model.Name = "ctrl"
+    model.supportsService.return_value = False
+    shape.Control = model
+    dp.getCount.return_value = 1
+    dp.getByIndex.return_value = shape
+    ctx = SimpleNamespace(doc=doc)
+
+    with patch("plugin.writer.specialized.forms._resolve_form_page", return_value=dp), patch("plugin.writer.specialized.forms.is_writer", return_value=True):
+        res = FormEditControl().execute(ctx, name="ctrl", command_type="sql")
+        assert res["status"] == "error" and res["code"] == "INVALID_PARAM", res
+
+        res = FormEditControl().execute(ctx, name="ctrl", data_source_name=5)
+        assert res["status"] == "error" and res["code"] == "INVALID_PARAM", res
+
+        model_missing = MagicMock(spec=["Name", "Label", "Text", "supportsService"])
+        model_missing.Name = "ctrl"
+        model_missing.supportsService.return_value = False
+        shape.Control = model_missing
+        res = FormEditControl().execute(ctx, name="ctrl", data_field="Identifier")
+        assert res["status"] == "error" and "no data_field" in res["message"], res
+
+        shape.Control = model
+        with patch("plugin.writer.specialized.forms.is_writer", return_value=False):
+            res = FormEditControl().execute(ctx, name="ctrl", data_source_name="Bibliography")
+            assert res["status"] == "error" and res["code"] == "UNSUPPORTED_DOC_TYPE", res
 
 
 def test_form_list_controls_reports_database_binding():

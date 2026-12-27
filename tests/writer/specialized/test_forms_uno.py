@@ -347,6 +347,76 @@ def test_form_create_database_binding_uno(ctx, doc):
 
 
 @native_test
+@with_native_doc("writer", reuse=False)
+def test_form_edit_database_binding_and_reload_uno(ctx, doc):
+    import os
+    import tempfile
+
+    from com.sun.star.beans import PropertyValue
+
+    _clear_doc(doc)
+    registry = get_tools()
+    mock_ctx = MockCtx(doc)
+    res = registry.get("form_create_control").execute(mock_ctx, control="text", name="edit_bound", label="Bound")
+    assert res["status"] == "ok", res
+
+    edit = registry.get("form_edit_control").execute(
+        mock_ctx,
+        name="edit_bound",
+        data_source_name="Bibliography",
+        command="biblio",
+        command_type="query",
+        data_field="Identifier",
+    )
+    assert edit["status"] == "ok", edit
+    assert edit["binding"] == {"data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Identifier"}
+
+    dp = doc.getDrawPage()
+    shape = next(dp.getByIndex(i) for i in range(dp.getCount()) if getattr(dp.getByIndex(i), "Name", "") == "edit_bound")
+    model = shape.Control
+    form = model.getParent()
+    assert form.getPropertyValue("DataSourceName") == "Bibliography"
+    assert form.getPropertyValue("Command") == "biblio"
+    assert form.getPropertyValue("CommandType") == 1
+    assert model.getPropertyValue("DataField") == "Identifier"
+
+    tmp = tempfile.mkdtemp(prefix="formdb_")
+    path = os.path.join(tmp, "bound.odt")
+    url = uno.systemPathToFileUrl(path)
+    doc.storeToURL(url, (PropertyValue("FilterName", 0, "writer8", 0),))
+    desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+    loaded = desktop.loadComponentFromURL(url, "_blank", 0, (PropertyValue("Hidden", 0, True, 0),))
+    try:
+        ldp = loaded.getDrawPage()
+        lshape = next(ldp.getByIndex(i) for i in range(ldp.getCount()) if getattr(ldp.getByIndex(i), "Name", "") == "edit_bound")
+        lmodel = lshape.Control
+        lform = lmodel.getParent()
+        assert lform.getPropertyValue("DataSourceName") == "Bibliography"
+        assert lform.getPropertyValue("Command") == "biblio"
+        assert lform.getPropertyValue("CommandType") == 1
+        assert lmodel.getPropertyValue("DataField") == "Identifier"
+    finally:
+        loaded.close(True)
+
+    partial = registry.get("form_edit_control").execute(mock_ctx, name="edit_bound", data_field="Title")
+    assert partial["status"] == "ok", partial
+    assert partial["binding"]["data_field"] == "Title"
+    assert form.getPropertyValue("DataSourceName") == "Bibliography"
+    assert form.getPropertyValue("CommandType") == 1
+
+    cleared = registry.get("form_edit_control").execute(mock_ctx, name="edit_bound", data_source_name="")
+    assert cleared["status"] == "ok", cleared
+    assert "binding" not in cleared
+    assert form.getPropertyValue("DataSourceName") == ""
+    assert form.getPropertyValue("Command") == ""
+    assert form.getPropertyValue("CommandType") == 0
+    assert model.getPropertyValue("DataField") == ""
+    listed = registry.get("form_list_controls").execute(mock_ctx)
+    row = next(c for c in listed["controls"] if c["name"] == "edit_bound")
+    assert "binding" not in row
+
+
+@native_test
 @with_native_doc("writer")
 def test_forms_button(ctx, doc):
     _clear_doc(doc)
