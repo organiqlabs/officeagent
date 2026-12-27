@@ -2937,3 +2937,32 @@ def test_new_session_button_defers_reset_to_background_while_busy():
     assert len(deferred) == 1
     deferred[0]()
     backend.reset_session.assert_called_once_with()
+
+
+def test_try_paste_files_inserts_paths_at_caret() -> None:
+    from plugin.chatbot.panel import try_paste_files_into_query
+
+    send_listener = _paste_listener()
+    with patch("plugin.chatbot.dialogs.read_clipboard_file_paths", return_value=["/tmp/a.txt", "/tmp/b.txt"]):
+        assert try_paste_files_into_query(send_listener) is True
+    assert send_listener.query_control.text == "Describe /tmp/a.txt\n/tmp/b.txt"
+
+
+def test_try_paste_files_without_uris_leaves_text_paste_alone() -> None:
+    from plugin.chatbot.panel import try_paste_files_into_query
+
+    send_listener = _paste_listener()
+    with patch("plugin.chatbot.dialogs.read_clipboard_file_paths", return_value=[]):
+        assert try_paste_files_into_query(send_listener) is False
+    assert send_listener.query_control.text == "Describe "
+
+
+def test_ctrl_v_key_consumes_file_paste_when_no_image() -> None:
+    send_listener = _paste_listener()
+    send_listener._button_action = ButtonAction.SEND
+    listener = QueryKeyListener(send_listener)
+    event = type("KeyEvent", (), {"KeyCode": 533, "Modifiers": 2})()
+    with patch("plugin.chatbot.dialogs.read_clipboard_image", return_value=None), patch("plugin.chatbot.dialogs.read_clipboard_file_paths", return_value=["/tmp/a.txt"]):
+        listener.on_key_pressed(event)
+    assert send_listener.query_control.text == "Describe /tmp/a.txt"
+    send_listener.on_action_performed.assert_not_called()

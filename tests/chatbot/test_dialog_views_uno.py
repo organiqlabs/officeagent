@@ -304,7 +304,7 @@ def test_clipboard_image_roundtrip_and_key_constants(ctx):
     from com.sun.star.awt import KeyModifier
     from com.sun.star.datatransfer import DataFlavor, XTransferable
 
-    from plugin.chatbot.dialogs import copy_to_clipboard, read_clipboard_image
+    from plugin.chatbot.dialogs import copy_to_clipboard, read_clipboard_file_paths, read_clipboard_image
     from plugin.chatbot.panel import KEY_MODIFIER_CTRL, KEY_V
 
     assert KEY_V == AwtKey.V
@@ -324,10 +324,27 @@ def test_clipboard_image_roundtrip_and_key_constants(ctx):
         def isDataFlavorSupported(self, flavor):
             return flavor.MimeType == "image/png"
 
+    class _UriListTransferable(unohelper.Base, XTransferable):
+        def getTransferData(self, flavor):
+            return "file:///tmp/one.txt\r\nfile:///tmp/two%20words.txt\r\n"
+
+        def getTransferDataFlavors(self):
+            flavor = DataFlavor()
+            flavor.MimeType = "text/uri-list"
+            flavor.HumanPresentableName = "URI List"
+            flavor.DataType = uno.getTypeByName("string")
+            return (flavor,)
+
+        def isDataFlavorSupported(self, flavor):
+            return flavor.MimeType == "text/uri-list"
+
     smgr = ctx.getServiceManager()
     clip = smgr.createInstanceWithContext("com.sun.star.datatransfer.clipboard.SystemClipboard", ctx)
     try:
         clip.setContents(_ImageTransferable(), None)
         assert read_clipboard_image(ctx) == (b"PNGDATA", "image/png")
+        clip.setContents(_UriListTransferable(), None)
+        assert read_clipboard_file_paths(ctx) == ["/tmp/one.txt", "/tmp/two words.txt"]
+        assert read_clipboard_image(ctx) is None
     finally:
         copy_to_clipboard(ctx, "")

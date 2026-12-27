@@ -51,6 +51,7 @@ from __future__ import annotations
 import logging
 import os
 from typing import TYPE_CHECKING, Any, Callable, Sequence
+from urllib.parse import unquote, urlparse
 import uno
 import unohelper
 from com.sun.star.datatransfer import DataFlavor, XTransferable
@@ -415,6 +416,66 @@ def read_clipboard_image(ctx: Any) -> tuple[bytes, str] | None:
         return None
 
     return uno_read(_read, None)
+
+
+def _uri_to_display(uri: str) -> str:
+    """Local path for a ``file://`` URI; any other URI stays as written."""
+    parsed = urlparse(uri)
+    if parsed.scheme == "file":
+        return unquote(parsed.path)
+    return uri
+
+
+def parse_uri_list_data(data: Any) -> list[str]:
+    """Display strings from a ``text/uri-list`` clipboard payload.
+
+    Accepts the shapes clipboard wrappers hand back: one string with
+    CRLF-separated URIs (``#`` comment lines are dropped, per the
+    uri-list format), bytes decoded as UTF-8, or a sequence of strings.
+    ``file://`` URIs become local paths; other URIs stay verbatim.
+    """
+    lines: list[str] = []
+    if isinstance(data, str):
+        lines = data.splitlines()
+    elif isinstance(data, (bytes, bytearray)):
+        lines = bytes(data).decode("utf-8", "replace").splitlines()
+    elif isinstance(data, (list, tuple)):
+        for item in data:
+            if isinstance(item, str):
+                lines.extend(item.splitlines())
+            elif isinstance(item, (bytes, bytearray)):
+                lines.extend(bytes(item).decode("utf-8", "replace").splitlines())
+    uris: list[str] = []
+    for line in lines:
+        uri = line.strip()
+        if uri and not uri.startswith("#"):
+            uris.append(_uri_to_display(uri))
+    return uris
+
+
+def read_clipboard_file_paths(ctx: Any) -> list[str]:
+    """File paths / URIs on the system clipboard, or an empty list.
+
+    Reads the ``text/uri-list`` flavor file managers put on the clipboard
+    when files are copied. Text-only clipboards return an empty list so
+    ordinary text paste proceeds untouched.
+    """
+
+    def _read() -> list[str]:
+        smgr = ctx.ServiceManager
+        clip = smgr.createInstanceWithContext("com.sun.star.datatransfer.clipboard.SystemClipboard", ctx)
+        transferable = clip.getContents()
+        if transferable is None:
+            return []
+        for flavor in transferable.getTransferDataFlavors():
+            if flavor.MimeType.split(";")[0].strip() != "text/uri-list":
+                continue
+            paths = parse_uri_list_data(transferable.getTransferData(flavor))
+            if paths:
+                return paths
+        return []
+
+    return uno_read(_read, [])
 
 
 class CopyListener(BaseActionListener):

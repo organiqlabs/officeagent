@@ -138,6 +138,24 @@ def is_image_paste_key(key_code: int, modifiers: int) -> bool:
     return bool(key_code == KEY_V and (modifiers & KEY_MODIFIER_CTRL))
 
 
+def _insert_text_into_query_at_caret(send_listener: Any, inserted: str) -> None:
+    """Insert *inserted* at the Ask caret (append when no caret position)."""
+    from plugin.chatbot.dialogs import get_control_text, set_control_text
+    from plugin.framework.errors import uno_read
+
+    query = send_listener.query_control
+    if query is None:
+        return
+    current = get_control_text(query)
+    pos = uno_read(lambda: int(query.getModel().SelectionStart), -1)
+    if 0 <= pos <= len(current):
+        new_text = current[:pos] + inserted + current[pos:]
+    else:
+        new_text = f"{current.rstrip()} {inserted}" if current.strip() else inserted
+    set_control_text(query, new_text)
+    send_listener.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=True))
+
+
 def try_paste_image_into_query(send_listener: Any) -> bool:
     """Attach a clipboard image to the next send; True when consumed.
 
@@ -146,25 +164,30 @@ def try_paste_image_into_query(send_listener: Any) -> bool:
     False and paste normally. The send path consumes ``pending_image`` and
     strips one marker from the submitted text.
     """
-    from plugin.chatbot.dialogs import get_control_text, read_clipboard_image, set_control_text
-    from plugin.framework.errors import uno_read
+    from plugin.chatbot.dialogs import read_clipboard_image
 
     image = read_clipboard_image(send_listener.ctx)
     if image is None:
         return False
     raw, mime = image
     send_listener.pending_image = (base64.b64encode(raw).decode("ascii"), mime)
-    query = send_listener.query_control
-    if query is None:
-        return True
-    current = get_control_text(query)
-    pos = uno_read(lambda: int(query.getModel().SelectionStart), -1)
-    if 0 <= pos <= len(current):
-        new_text = current[:pos] + IMAGE_PASTE_MARKER + current[pos:]
-    else:
-        new_text = f"{current.rstrip()} {IMAGE_PASTE_MARKER}" if current.strip() else IMAGE_PASTE_MARKER
-    set_control_text(query, new_text)
-    send_listener.dispatch(SendEvent(SendEventKind.TEXT_UPDATED, has_text=True))
+    _insert_text_into_query_at_caret(send_listener, IMAGE_PASTE_MARKER)
+    return True
+
+
+def try_paste_files_into_query(send_listener: Any) -> bool:
+    """Insert copied file paths/URIs at the Ask caret; True when consumed.
+
+    Handles the ``text/uri-list`` flavor file managers produce, which the
+    plain edit control cannot paste. One path per line; other clipboards
+    return False and paste normally.
+    """
+    from plugin.chatbot.dialogs import read_clipboard_file_paths
+
+    paths = read_clipboard_file_paths(send_listener.ctx)
+    if not paths:
+        return False
+    _insert_text_into_query_at_caret(send_listener, "\n".join(paths))
     return True
 
 
@@ -187,7 +210,7 @@ class QueryKeyListener(BaseKeyListener):
         skill_popup = self.send_listener.skill_popup
         if skill_popup is not None and skill_popup.handle_key(e.KeyCode, e.Modifiers) is True:
             return
-        if is_image_paste_key(e.KeyCode, e.Modifiers) and try_paste_image_into_query(self.send_listener):
+        if is_image_paste_key(e.KeyCode, e.Modifiers) and (try_paste_image_into_query(self.send_listener) or try_paste_files_into_query(self.send_listener)):
             return
         if not query_enter_triggers_primary_send(e.KeyCode, e.Modifiers):
             return

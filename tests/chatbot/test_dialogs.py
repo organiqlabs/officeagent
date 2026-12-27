@@ -778,3 +778,19 @@ def test_close_modeless_dialog(toolkit_teardown: bool, hide_error: Exception | N
         dlg.dispose.assert_called_once_with()
     else:
         dlg.dispose.assert_not_called()
+
+
+def test_parse_uri_list_data_string_becomes_paths():
+    from plugin.chatbot.dialogs import parse_uri_list_data
+
+    data = "file:///home/user/my%20file.txt\r\nfile:///tmp/other.txt\r\n# comment\r\nhttps://example.com/page\r\n"
+    assert parse_uri_list_data(data) == ["/home/user/my file.txt", "/tmp/other.txt", "https://example.com/page"]
+
+
+def test_parse_uri_list_data_sequence_and_bytes():
+    from plugin.chatbot.dialogs import parse_uri_list_data
+
+    assert parse_uri_list_data(["file:///a.txt", "file:///b.txt"]) == ["/a.txt", "/b.txt"]
+    assert parse_uri_list_data(b"file:///a.txt\n") == ["/a.txt"]
+    assert parse_uri_list_data(None) == []
+    assert parse_uri_list_data("") == []
