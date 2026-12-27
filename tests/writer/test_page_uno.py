@@ -1679,9 +1679,7 @@ def test_page_style_background_graphics_uno(ctx, doc):
     png_path = Path(tempfile.mkdtemp()) / "pagebg.png"
     png_path.write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
 
-    res = PageSetStyleProperties().execute(
-        tctx, style=style_name, back_graphic_path=str(png_path), back_graphic_location="left_top", header_is_on=True, header_back_graphic_path=str(png_path)
-    )
+    res = PageSetStyleProperties().execute(tctx, style=style_name, back_graphic_path=str(png_path), back_graphic_location="left_top", header_is_on=True, header_back_graphic_path=str(png_path))
     assert res.get("status") == "ok", res
     assert "back_graphic_url" in res["updated"]
     assert "header_back_graphic_url" in res["updated"]

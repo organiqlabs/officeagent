@@ -97,11 +97,7 @@ def _position_problem(kwargs: dict[str, Any], anchor_type: int) -> dict[str, Any
     has_y = kwargs.get("y_mm") is not None
     if (has_x or has_y) and anchor_type not in _POSITION_ANCHORS:
         param = "x_mm" if has_x else "y_mm"
-        return make_tool_error(
-            "%s positioning is only supported for paragraph (anchor_type=0) and page (anchor_type=2) anchors; this frame is anchored as %d." % (param, anchor_type),
-            code="INVALID_PARAM",
-            parameter=param,
-        )
+        return make_tool_error("%s positioning is only supported for paragraph (anchor_type=0) and page (anchor_type=2) anchors; this frame is anchored as %d." % (param, anchor_type), code="INVALID_PARAM", parameter=param)
     for param in ("x_mm", "y_mm"):
         val = kwargs.get(param)
         if val is not None and (isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val)):
@@ -219,18 +215,11 @@ class FrameGetInfo(ToolWriterTextFramesBase):
         if owner is not None:
             result["shape_index"] = owner[0]
             result["shape_name"] = owner[1].getName()
-        for prop, key in (
-            ("HoriOrientPosition", "hori_orient_position_mm"),
-            ("VertOrientPosition", "vert_orient_position_mm"),
-        ):
+        for prop, key in (("HoriOrientPosition", "hori_orient_position_mm"), ("VertOrientPosition", "vert_orient_position_mm")):
             pos_val = uno_read(lambda p=prop: anchored.getPropertyValue(p), None)
             if type(pos_val) is int:
                 result[key] = pos_val / 100
-        for prop, key in (
-            ("HoriOrientRelation", "hori_orient_relation"),
-            ("VertOrientRelation", "vert_orient_relation"),
-            ("AnchorPageNo", "anchor_page_no"),
-        ):
+        for prop, key in (("HoriOrientRelation", "hori_orient_relation"), ("VertOrientRelation", "vert_orient_relation"), ("AnchorPageNo", "anchor_page_no")):
             rel_val = uno_read(lambda p=prop: anchored.getPropertyValue(p), None)
             if type(rel_val) is int:
                 result[key] = rel_val

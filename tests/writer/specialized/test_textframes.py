@@ -393,17 +393,7 @@ def test_frame_set_properties_anchor_page_no_for_page_anchor():
 def test_frame_get_info_reports_position_fields(monkeypatch):
     monkeypatch.setattr(textframes, "_frame_text", lambda frame, deletions, limit=None: "body")
     frame = FakeFrame()
-    frame.props.update(
-        {
-            "HoriOrientPosition": 5000,
-            "VertOrientPosition": 3000,
-            "HoriOrientRelation": 1,
-            "VertOrientRelation": 8,
-            "AnchorPageNo": 2,
-            "PositionProtected": True,
-            "SizeProtected": False,
-        }
-    )
+    frame.props.update({"HoriOrientPosition": 5000, "VertOrientPosition": 3000, "HoriOrientRelation": 1, "VertOrientRelation": 8, "AnchorPageNo": 2, "PositionProtected": True, "SizeProtected": False})
     ctx = _ctx_for_frame(frame)
     res = FrameGetInfo().execute(ctx, name="Box")
     assert res["status"] == "ok", res

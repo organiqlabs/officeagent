@@ -852,12 +852,7 @@ def test_style_update_typography_properties():
     fam = _style_family({"MyStyle": style})
     ctx = _ctx_with_families(ParagraphStyles=fam)
 
-    res = StyleUpdate().execute(
-        ctx,
-        style="MyStyle",
-        family="ParagraphStyles",
-        property_updates={"CharKerning": 20, "CharAutoKerning": False, "CharRelief": 2, "CharEscapement": 33, "CharEscapementHeight": 58, "ParaWordSpacingMaximum": 200, "ParaLetterSpacingMinimum": 50},
-    )
+    res = StyleUpdate().execute(ctx, style="MyStyle", family="ParagraphStyles", property_updates={"CharKerning": 20, "CharAutoKerning": False, "CharRelief": 2, "CharEscapement": 33, "CharEscapementHeight": 58, "ParaWordSpacingMaximum": 200, "ParaLetterSpacingMinimum": 50})
     assert res["status"] == "ok", res
     for prop, val in (("CharKerning", 20), ("CharAutoKerning", False), ("CharRelief", 2), ("CharEscapement", 33), ("CharEscapementHeight", 58), ("ParaWordSpacingMaximum", 200), ("ParaLetterSpacingMinimum", 50)):
         style.setPropertyValue.assert_any_call(prop, val)

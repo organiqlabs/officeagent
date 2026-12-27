@@ -1492,19 +1492,7 @@ def test_index_create_richer_toc_and_get_update_uno(ctx, doc):
     _add_heading2(text, "Beta section")
     tctx = native_writer_tool_context(doc, ctx)
 
-    created = IndexesCreate().execute(
-        tctx,
-        kind="toc",
-        title="Contents",
-        target="beginning",
-        level=1,
-        create_from_outline=True,
-        create_from_marks=False,
-        level_styles=["Contents 1"],
-        is_protected=False,
-        back_color="#FF0000",
-        back_transparent=False,
-    )
+    created = IndexesCreate().execute(tctx, kind="toc", title="Contents", target="beginning", level=1, create_from_outline=True, create_from_marks=False, level_styles=["Contents 1"], is_protected=False, back_color="#FF0000", back_transparent=False)
     assert created.get("status") == "ok", created
     meta = created["index"]
     assert meta["level"] == 1, meta

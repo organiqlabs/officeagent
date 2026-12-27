@@ -325,7 +325,14 @@ def _read_toc_metadata(doc: Any, idx: Any, position: int | None) -> dict[str, An
     level = uno_read(lambda: idx.getPropertyValue("Level"), None)
     if type(level) is int:
         meta["level"] = level
-    for param, prop in (("create_from_outline", "CreateFromOutline"), ("create_from_marks", "CreateFromMarks"), ("create_from_level_paragraph_styles", "CreateFromLevelParagraphStyles"), ("create_from_chapter", "CreateFromChapter"), ("is_protected", "IsProtected"), ("back_transparent", "BackTransparent")):
+    for param, prop in (
+        ("create_from_outline", "CreateFromOutline"),
+        ("create_from_marks", "CreateFromMarks"),
+        ("create_from_level_paragraph_styles", "CreateFromLevelParagraphStyles"),
+        ("create_from_chapter", "CreateFromChapter"),
+        ("is_protected", "IsProtected"),
+        ("back_transparent", "BackTransparent"),
+    ):
         val = uno_read(lambda p=prop: idx.getPropertyValue(p), None)
         if type(val) is bool:
             meta[param] = val
@@ -1337,13 +1344,7 @@ class IndexesGet(ToolWriterIndexBase):
         "The index parameter is the position from index_list; omit it when the document has exactly one TOC. "
         "For the TOC rows themselves use index_list_toc_entries."
     )
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "index": {"type": "integer", "minimum": 0, "description": "Document index position from index_list. Omit when the document has exactly one TOC."},
-        },
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"index": {"type": "integer", "minimum": 0, "description": "Document index position from index_list. Omit when the document has exactly one TOC."}}, "required": []}
     is_mutation: bool | None = False
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:

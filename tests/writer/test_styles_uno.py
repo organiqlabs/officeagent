@@ -375,12 +375,7 @@ def test_style_create_and_get_info_typography_uno(ctx, doc):
     if para_styles.hasByName("WaTypo"):
         para_styles.removeByName("WaTypo")
     try:
-        created = StyleCreate().execute(
-            tool_ctx,
-            style="WaTypo",
-            family="ParagraphStyles",
-            property_updates={"CharKerning": 20, "CharAutoKerning": False, "CharRelief": 2, "CharEscapement": 33, "CharEscapementHeight": 58, "ParaWordSpacingMaximum": 200, "ParaLetterSpacingMinimum": 50},
-        )
+        created = StyleCreate().execute(tool_ctx, style="WaTypo", family="ParagraphStyles", property_updates={"CharKerning": 20, "CharAutoKerning": False, "CharRelief": 2, "CharEscapement": 33, "CharEscapementHeight": 58, "ParaWordSpacingMaximum": 200, "ParaLetterSpacingMinimum": 50})
         assert created["status"] == "ok", created
 
         info = StyleGetInfo().execute(tool_ctx, style="WaTypo", family="ParagraphStyles")

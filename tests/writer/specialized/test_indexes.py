@@ -1246,7 +1246,19 @@ def _doc_with_one_toc(idx):
 
 
 def _toc_props(**over):
-    props = {"Title": "Table of Contents", "Level": 10, "CreateFromOutline": True, "CreateFromMarks": True, "CreateFromLevelParagraphStyles": False, "CreateFromChapter": False, "IsProtected": True, "BackTransparent": True, "BackColor": -1, "ParaStyleHeading": "Contents Heading", "ContentSection": MagicMock()}
+    props = {
+        "Title": "Table of Contents",
+        "Level": 10,
+        "CreateFromOutline": True,
+        "CreateFromMarks": True,
+        "CreateFromLevelParagraphStyles": False,
+        "CreateFromChapter": False,
+        "IsProtected": True,
+        "BackTransparent": True,
+        "BackColor": -1,
+        "ParaStyleHeading": "Contents Heading",
+        "ContentSection": MagicMock(),
+    }
     props["ContentSection"].getName.return_value = "Table of Contents1"
     for i in range(1, 11):
         props[f"ParaStyleLevel{i}"] = f"Contents {i}"
@@ -1283,7 +1295,12 @@ def test_index_update_applies_and_is_idempotent():
     doc = _doc_with_one_toc(idx)
     ctx = MagicMock()
     ctx.doc = doc
-    with patch("plugin.writer.specialized.indexes.toc_entry_rows", return_value=[]), patch("plugin.writer.specialized.indexes.range_has_redline", return_value=False), patch("plugin.writer.specialized.indexes.document_has_tracked_insert_or_delete", return_value=False), patch("plugin.writer.specialized.indexes.WriterCompoundUndo", return_value=nullcontext()):
+    with (
+        patch("plugin.writer.specialized.indexes.toc_entry_rows", return_value=[]),
+        patch("plugin.writer.specialized.indexes.range_has_redline", return_value=False),
+        patch("plugin.writer.specialized.indexes.document_has_tracked_insert_or_delete", return_value=False),
+        patch("plugin.writer.specialized.indexes.WriterCompoundUndo", return_value=nullcontext()),
+    ):
         res = IndexesUpdate().execute(ctx, level=3, title="My Contents", back_color="#FF0000")
         assert res["status"] == "ok", res
         assert res["level"] == 3

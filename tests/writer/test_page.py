@@ -1587,14 +1587,7 @@ def test_page_set_background_graphic_applies_after_specs(tmp_path):
     image = tmp_path / "bg.png"
     image.write_bytes(b"\x89PNG")
     doc, style = _page_style_mock_doc()
-    res = PageSetStyleProperties().execute(
-        TestingFactory.create_context(doc=doc, doc_type="writer"),
-        style="Standard",
-        back_graphic_path=str(image),
-        back_graphic_location="left_top",
-        header_is_on=True,
-        header_back_graphic_path=str(image),
-    )
+    res = PageSetStyleProperties().execute(TestingFactory.create_context(doc=doc, doc_type="writer"), style="Standard", back_graphic_path=str(image), back_graphic_location="left_top", header_is_on=True, header_back_graphic_path=str(image))
     assert res["status"] == "ok", res
     calls = [c.args for c in style.setPropertyValue.call_args_list]
     assert any(c[0] == "BackGraphicURL" and str(c[1]).endswith("/bg.png") for c in calls)
