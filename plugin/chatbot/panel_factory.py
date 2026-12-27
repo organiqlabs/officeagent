@@ -54,7 +54,7 @@ from plugin.framework.uno_bootstrap import ensure_plugin_on_path
 ensure_plugin_on_path(__file__, levels_up=3, also_add_contrib=True)
 
 from plugin.framework.logging import start_watchdog_thread, init_logging
-from plugin.framework.menu_icon_dpi import apply_deck_icons, STOCK_ICON_PLAY, STOCK_ICON_SEARCH, STOCK_ICON_SETTINGS, menu_icon_asset_url, menu_icon_filename
+from plugin.framework.menu_icon_dpi import apply_deck_icons, STOCK_ICON_SEARCH, STOCK_ICON_SETTINGS, menu_icon_asset_url, menu_icon_filename
 from plugin.chatbot.dialogs import get_optional as get_optional_control, set_combo_items, set_control_text, set_control_enabled, set_control_visible
 from plugin.framework.queue_executor import main
 from plugin.framework.uno_context import get_extension_path, get_extension_url, property_arg, get_document_from_frame, get_runtime_uid, document_id_for_frame
@@ -150,7 +150,7 @@ from com.sun.star.ui import XUIElementFactory, XUIElement, XToolPanel, XSidebarP
 from com.sun.star.ui.UIElementType import TOOLPANEL  # ty: ignore[unresolved-import]
 
 from plugin.framework.uno_listeners import BaseFocusListener, BaseItemListener
-from plugin.framework.config import get_config, get_current_endpoint, save
+from plugin.framework.config import get_config, get_current_endpoint
 from plugin.framework.client.model_fetcher import get_image_model, get_text_model, memo_image_models_or_fetch, memo_text_models_or_fetch, set_image_model, set_text_model
 from plugin.framework.i18n import _
 from plugin.framework.model_lru import sanitize_model_combobox_value
@@ -640,15 +640,6 @@ class ChatPanelElement(unohelper.Base, XUIElement):
                         populate_mode_selector_with_flags(chat_mode_selector, flags)
                         set_selector_mode_with_flags(chat_mode_selector, prior_mode, flags)
                         self._last_mode_labels = labels
-            # Keep sidebar Voice checkbox in sync with Settings → Speech (audio.tts_enabled).
-            # Settings apply emits config:changed; without this, chk_voice stays at wire-time state.
-            chk_voice = get_optional_control(root, "chk_voice")
-            if chk_voice is not None:
-                with suppress_disposed("refresh chk_voice from audio.tts_enabled", logger=log):
-                    want = 1 if get_config("audio.tts_enabled") else 0
-                    if int(chk_voice.getState()) != want:
-                        chk_voice.setState(want)
-
             # Backend indicator: show backend name when external agent backend is enabled
             self._update_backend_indicator(root)
         finally:
@@ -687,7 +678,6 @@ class ChatPanelElement(unohelper.Base, XUIElement):
             # row's place for external backends; the built-in model row returns
             # otherwise. Image mode keeps both rows hidden.
             agent_sel = get_optional_control(root, "agent_selector")
-            model_label = get_optional_control(root, "model_label")
             is_image = getattr(self, "_current_mode", "") == "image"
             populated = False
             if agent_sel is not None:
@@ -705,15 +695,11 @@ class ChatPanelElement(unohelper.Base, XUIElement):
                     sel = get_optional_control(root, name)
                     if sel is not None:
                         set_control_visible(sel, False)
-                if model_label is not None and not is_image:
-                    set_control_text(model_label, _("Agent:"))
             elif not is_image:
                 for name in ("model_selector", "reasoning_effort_selector"):
                     sel = get_optional_control(root, name)
                     if sel is not None:
                         set_control_visible(sel, True)
-                if model_label is not None:
-                    set_control_text(model_label, _("AI Model:"))
 
         except Exception:
             log.exception("_update_backend_indicator failed")
@@ -887,7 +873,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
 
     def _toggle_image_ui(self, is_image: bool) -> None:
         root = self.m_panelRootWindow
-        for name, visible in (("model_label", not is_image), ("model_selector", not is_image), ("reasoning_effort_selector", not is_image), ("image_model_selector", is_image), ("aspect_ratio_selector", is_image), ("base_size_input", is_image), ("base_size_label", is_image)):
+        for name, visible in (("model_selector", not is_image), ("reasoning_effort_selector", not is_image), ("image_model_selector", is_image), ("aspect_ratio_selector", is_image), ("base_size_input", is_image), ("base_size_label", is_image)):
             set_control_visible(get_optional_control(root, name), visible)
         with suppress_disposed("agent selector visibility after mode toggle", logger=log, exc_info=True):
             self._update_backend_indicator(root)
@@ -1236,32 +1222,6 @@ class ChatPanelElement(unohelper.Base, XUIElement):
 
         if controls.get("btn_new_session") and clear_listener is not None:
             controls["btn_new_session"].addActionListener(NewSessionButtonListener(send_listener, clear_listener))
-
-        if controls.get("chk_voice"):
-            chk_ctrl = controls["chk_voice"]
-
-            is_voice = get_config("audio.tts_enabled")
-            chk_ctrl.setState(1 if is_voice else 0)
-            chk_m = chk_ctrl.getModel()
-            if chk_m:
-                tip = _("Speak responses aloud (TTS)")
-                chk_m.HelpText = tip
-                # Stock play graphic renders reliably across OSes (avoiding macOS
-                # CoreText/Skia color-emoji fallback artifacts) and follows the
-                # active icon theme and HiDPI scale.
-                chk_m.ImageURL = menu_icon_asset_url(ext_url, STOCK_ICON_PLAY)
-                # VCL checkboxes take their accessible name only from their text
-                # (Window::getDefaultAccessibleName in vcl/source/window/accessibility.cxx),
-                # unlike buttons which fall back to the tooltip. UnoControlCheckBoxModel
-                # has no AccessibleName property, so set it on the peer.
-                chk_ctrl.getPeer().setProperty("AccessibleName", tip)
-
-            def _sync_voice() -> None:
-                val = chk_ctrl.getState() == 1
-                save({"audio.tts_enabled": val})
-                log.info("Voice checkbox toggled: tts_enabled=%s", val)
-
-            chk_ctrl.addItemListener(_SelectorItemSyncListener(self, _sync_voice))
 
         self._apply_sidebar_mode(initial_mode, model, send_listener, clear_listener)
         send_listener._defer_rich_ui = False

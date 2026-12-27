@@ -39,7 +39,7 @@ from plugin.framework.vcl_pumping import process_events_to_idle
 from plugin.framework.worker_pool import run_in_background
 from plugin.chatbot.debug_hooks import fake_stt as _fake_stt_hooks
 from plugin.chatbot.debug_hooks import fake_tts as _fake_tts_hooks
-from plugin.chatbot.debug_hooks import fake_vision as _fake_vision_hooks  # noqa: F401  # registers FAKE_VISION ops
+from plugin.chatbot.debug_hooks import fake_vision as _fake_vision_hooks  # noqa: F401  # pyright: ignore[reportUnusedImport]  # registers FAKE_VISION ops
 from plugin.chatbot.debug_hooks.common import _tmp_state_path, _read_json_dict, write_json_state, _remove_quiet, _restore_saved_config
 from plugin.chatbot.debug_hooks.registry import dispatch_debug_op, register_op_handler
 
@@ -159,37 +159,18 @@ def _all_live_panels() -> list[Any]:
     return panels
 
 
-def _voice_checkboxes(panels: list[Any]) -> list[Any]:
-    chks: list[Any] = []
-    for panel in panels:
-        root = getattr(panel, "m_panelRootWindow", None)
-        if root is None or not hasattr(root, "getControl"):
-            continue
-        chk = root.getControl("chk_voice")
-        if chk is not None:
-            chks.append(chk)
-    return chks
-
-
 def _tts_snapshot_fields() -> dict[str, Any]:
-    """Sidebar Voice checkbox vs config (Settings → Speech audio.tts_enabled)."""
+    """TTS config (Settings → Speech audio.tts_enabled) and fake-TTS state."""
     from plugin.framework.config import get_config
 
     enabled = bool(get_config("audio.tts_enabled"))
-    chk_state: int | None = None
     panels = _all_live_panels()
-    for chk in _voice_checkboxes(panels):
-        if hasattr(chk, "getState"):
-            chk_state = int(chk.getState())
-            break
     fake_st = _fake_tts_hooks.read_fake_tts_state()
     import plugin.audio.tts_service as tts_service
 
     is_speaking = bool(tts_service.is_speaking())
     return {
         "tts_enabled": enabled,
-        "chk_voice_state": chk_state,
-        "tts_sidebar_in_sync": (chk_state is None) or (bool(chk_state) == enabled),
         "tts_live_panels": len(panels),
         "tts_fake_mode": fake_st.get("mode", "off"),
         "tts_fake_spawn_count": int(fake_st.get("spawn_count", 0) or 0),
@@ -199,7 +180,7 @@ def _tts_snapshot_fields() -> dict[str, Any]:
     }
 
 
-def _popen_requested_cmd(args: tuple[Any, ...], kwargs: dict[str, Any]) -> list[str] | None:
+def _popen_requested_cmd(args: tuple[Any, ...], kwargs: dict[str, Any]) -> list[str] | None:  # pyright: ignore[reportUnusedFunction]
     cmd_arg = args[0] if args else kwargs.get("args")
     if isinstance(cmd_arg, (list, tuple)):
         return [str(part) for part in cmd_arg]
@@ -208,7 +189,7 @@ def _popen_requested_cmd(args: tuple[Any, ...], kwargs: dict[str, Any]) -> list[
     return None
 
 
-def _is_recorder_cmd(requested_cmd: list[str]) -> bool:
+def _is_recorder_cmd(requested_cmd: list[str]) -> bool:  # pyright: ignore[reportUnusedFunction]
     return "record_main.py" in str(requested_cmd)
 
 
@@ -368,7 +349,7 @@ def _clear_fake_out_of_process(op: str, read_state: Callable[[], dict[str, Any]]
         _remove_quiet(path)
 
 
-def _clear_fake(op: str, apply: Callable[[str], None], read_state: Callable[[], dict[str, Any]], path: str) -> None:
+def _clear_fake(op: str, apply: Callable[[str], None], read_state: Callable[[], dict[str, Any]], path: str) -> None:  # pyright: ignore[reportUnusedFunction]
     sl = send_listener()
     if sl is None:
         _clear_fake_out_of_process(op, read_state, path)

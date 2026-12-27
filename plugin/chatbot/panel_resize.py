@@ -30,9 +30,7 @@ _RIGHT_MARGIN = 4
 _BUTTON_ROW = ("send", "stop", "clear")
 
 # Controls below the chat transcript — anchored as one block toward the panel bottom.
-_BOTTOM_CLUSTER = frozenset(
-    {"status", "query_label", "query", "send", "stop", "clear", "chk_voice", "chat_mode_selector", "model_label", "model_selector", "agent_selector", "btn_new_session", "reasoning_effort_selector", "image_model_selector", "base_size_label", "base_size_input", "aspect_ratio_selector"}
-)
+_BOTTOM_CLUSTER = frozenset({"status", "query_label", "query", "send", "stop", "clear", "chat_mode_selector", "model_selector", "agent_selector", "btn_new_session", "reasoning_effort_selector", "image_model_selector", "base_size_label", "base_size_input", "aspect_ratio_selector"})
 
 
 @dataclass(frozen=True)
@@ -70,7 +68,7 @@ def compute_chat_panel_layout(width: int, height: int, snapshot: dict[str, tuple
     """Pure layout: bottom band anchored near the bottom, transcript fills the rest.
 
     *preferred* holds measured (width, height) of controls whose text sets their
-    size (``query_label``); it is optional so the pure layout still works
+    size (``base_size_input``); it is optional so the pure layout still works
     without a peer.
     """
     if width <= 0 or height <= 0 or not snapshot or "response" not in snapshot:
@@ -117,8 +115,6 @@ def compute_chat_panel_layout(width: int, height: int, snapshot: dict[str, tuple
     _share_button_row(layouts, snapshot, width, right_margin)
     _fit_base_size_row(layouts, snapshot, width, right_margin, (preferred or {}).get("base_size_input"))
     _fit_model_selector_row(layouts, snapshot, width, right_margin)
-    label_pref = (preferred or {}).get("query_label")
-    _place_voice_checkbox_after_label(layouts, snapshot, width, right_margin, label_pref[0] if label_pref else 0)
     return layouts
 
 
@@ -201,30 +197,6 @@ def _fit_model_selector_row(layouts: dict[str, ControlRect], snapshot: dict[str,
         layouts["btn_new_session"] = layouts[re_name]
 
 
-def _place_voice_checkbox_after_label(layouts: dict[str, ControlRect], snapshot: dict[str, tuple[int, int, int, int]], width: int, right_margin: int, label_text_w: int) -> None:
-    """Put the TTS checkbox right after the Ask label's measured text.
-
-    The label keeps its text width (measured from the peer, so DPI and
-    translations are covered) and the checkbox follows it. Only when the
-    column is too narrow for both does the label give up width. Centering
-    the checkbox cuts the label ("Ask / ins" at 2x) or parks the box far
-    from its label in a wide column.
-    """
-    voice = layouts.get("chk_voice")
-    label = layouts.get("query_label")
-    if voice is None or label is None or "chk_voice" not in snapshot or label_text_w <= 0:
-        _center_voice_checkbox(layouts, snapshot, width, right_margin)
-        return
-    max_right = width - right_margin
-    voice_w = min(snapshot["chk_voice"][2], max(1, max_right))
-    gap = max(2, voice.height // 4)
-    x = label.x + label_text_w + gap
-    x = max(0, min(x, max_right - voice_w))
-    room = max(1, x - gap - label.x)
-    layouts["query_label"] = ControlRect(label.x, label.y, room, label.height)
-    layouts["chk_voice"] = ControlRect(x, voice.y, voice_w, voice.height)
-
-
 def fit_snapshot_min_heights(snapshot: dict[str, tuple[int, int, int, int]], min_heights: dict[str, int]) -> dict[str, tuple[int, int, int, int]]:
     """Grow controls to their measured minimum height; push the band below down.
 
@@ -247,40 +219,6 @@ def fit_snapshot_min_heights(snapshot: dict[str, tuple[int, int, int, int]], min
                 out[other] = (ox, oy + dh, ow, oh)
         out[name] = (x, y, w, min_h)
     return out
-
-
-def _center_voice_checkbox(layouts: dict[str, ControlRect], snapshot: dict[str, tuple[int, int, int, int]], width: int, right_margin: int) -> None:
-    """Center the TTS checkbox horizontally. Leave its Y and the label's X alone.
-
-    The label keeps the left edge from the snapshot and is cut off just before
-    the checkbox. A fixed text width clips translations, and a column-width
-    label paints over the checkbox. The gap follows the checkbox height, which
-    is already in device pixels after AppFont mapping.
-    """
-    voice = layouts.get("chk_voice")
-    voice_snap = snapshot.get("chk_voice")
-    if voice is None or voice_snap is None:
-        return
-
-    _vx, _vy, vw, _vh = voice_snap
-    max_right = width - right_margin
-    if max_right <= 0:
-        return
-
-    voice_w = min(vw, max_right)
-    x = max(0, (width - voice_w) // 2)
-    if x + voice_w > max_right:
-        x = max(0, max_right - voice_w)
-    gap = max(1, voice.height // 2)
-    label = layouts.get("query_label")
-    if label is not None:
-        room = x - gap - label.x
-        if room < 1:
-            room = 1
-            x = min(max_right - voice_w, label.x + room + gap)
-            x = max(0, x)
-        layouts["query_label"] = ControlRect(label.x, label.y, room, label.height)
-    layouts["chk_voice"] = ControlRect(x, voice.y, voice_w, voice.height)
 
 
 def _clamp_to_column(x: int, w: int, width: int, right_margin: int) -> tuple[int, int]:
@@ -309,19 +247,6 @@ def _measure(ctrl: Any, method: str) -> tuple[int, int] | None:
     if not isinstance(w, int) or not isinstance(h, int) or w <= 0 or h <= 0:
         return None
     return w, h
-
-
-def _measure_graphic_height(ctrl: Any) -> int:
-    """Pixel height of a control's model Graphic, or 0 when absent."""
-    if ctrl is None:
-        return 0
-    model = uno_read(ctrl.getModel, None)
-    graphic = uno_read(lambda: model.Graphic, None) if model is not None else None
-    size = uno_read(lambda: graphic.SizePixel, None) if graphic is not None else None
-    if size is None:
-        return 0
-    h = size.Height
-    return h if isinstance(h, int) and h > 0 else 0
 
 
 def set_pos_size_if_changed(ctrl: Any, x: int, y: int, w: int, h: int) -> None:
@@ -428,20 +353,9 @@ class PanelResizeListener(BaseWindowListener):
         min_size = _measure(status, "getMinimumSize")
         if min_size is not None:
             min_heights["status"] = min_size[1]
-        # CheckBox::CalcMinimumSize (vcl/source/control/button.cxx) measures only
-        # the checkbox square and text, ignoring the control's Graphic. Reserve at
-        # least graphic height + 2 so Button::ImplDrawAlignedImage centers the icon
-        # vertically instead of clamping nYOffset to 0 and clipping it.
-        voice = self._c.get("chk_voice")
-        voice_min = _measure(voice, "getMinimumSize")
-        voice_graphic_h = _measure_graphic_height(voice)
-        voice_h = max(voice_min[1] if voice_min is not None else 0, voice_graphic_h + 2 if voice_graphic_h > 0 else 0)
-        if voice_h > 0:
-            min_heights["chk_voice"] = voice_h
-        for name in ("query_label", "base_size_input"):
-            size = _measure(self._c.get(name), "getPreferredSize")
-            if size is not None:
-                self._preferred[name] = size
+        size = _measure(self._c.get("base_size_input"), "getPreferredSize")
+        if size is not None:
+            self._preferred["base_size_input"] = size
         self._snapshot = fit_snapshot_min_heights(snapshot, min_heights)
 
     def _relayout(self, win: Any) -> None:

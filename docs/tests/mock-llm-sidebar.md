@@ -420,7 +420,6 @@ Every test must satisfy:
 - **G23–G24 (Corrupt / 0-byte WAV):** Folded into G14.
 - **G25–G26 (Late WAV timing races):** Flaky over URP; covered by unit tests.
 - **G30 (Stale WAV cleanup):** Covered by G16.
-- **Open (`[3400]`):** Add a native test that `chk_voice` has an accessible name.
 
 ---
 

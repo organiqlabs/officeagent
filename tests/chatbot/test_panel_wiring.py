@@ -189,12 +189,11 @@ def test_make_toggle_image_ui_swaps_visibility_and_relayouts() -> None:
     rl = MagicMock()
     panel.toolpanel.resize_listener = rl
 
-    controls = {"model_label": MagicMock(), "model_selector": MagicMock(), "reasoning_effort_selector": MagicMock(), "image_model_selector": MagicMock(), "aspect_ratio_selector": MagicMock(), "base_size_input": MagicMock(), "base_size_label": MagicMock()}
+    controls = {"model_selector": MagicMock(), "reasoning_effort_selector": MagicMock(), "image_model_selector": MagicMock(), "aspect_ratio_selector": MagicMock(), "base_size_input": MagicMock(), "base_size_label": MagicMock()}
     root.getControl.side_effect = lambda n: controls.get(n)
 
     # Image mode = True
     ChatPanelElement._toggle_image_ui(panel, True)
-    controls["model_label"].setVisible.assert_called_with(False)
     controls["model_selector"].setVisible.assert_called_with(False)
     controls["reasoning_effort_selector"].setVisible.assert_called_with(False)
     controls["image_model_selector"].setVisible.assert_called_with(True)
@@ -206,7 +205,6 @@ def test_make_toggle_image_ui_swaps_visibility_and_relayouts() -> None:
     # Image mode = False
     rl.relayout_now.reset_mock()
     ChatPanelElement._toggle_image_ui(panel, False)
-    controls["model_label"].setVisible.assert_called_with(True)
     controls["model_selector"].setVisible.assert_called_with(True)
     controls["reasoning_effort_selector"].setVisible.assert_called_with(True)
     controls["image_model_selector"].setVisible.assert_called_with(False)

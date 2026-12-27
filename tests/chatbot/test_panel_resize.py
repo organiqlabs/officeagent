@@ -43,9 +43,7 @@ def _xdl_snapshot():
         "send": (4, 186, 50, 15),
         "stop": (56, 186, 50, 15),
         "clear": (108, 186, 50, 15),
-        "chk_voice": (154, 139, 22, 12),
         "chat_mode_selector": (4, 203, 142, 14),
-        "model_label": (4, 217, 142, 10),
         "model_selector": (4, 229, 104, 14),
         "agent_selector": (4, 229, 104, 14),
         "reasoning_effort_selector": (111, 229, 35, 14),
@@ -64,20 +62,12 @@ class TestComputeChatPanelLayout:
         response = layouts["response"]
         status = layouts["status"]
         label = layouts["query_label"]
-        chk_voice = layouts["chk_voice"]
 
         assert response.y == 16
         assert status.y > response.y + response.height
         assert status.y > 300
-        # Label stays at its left edge. Checkbox keeps its row and is centered.
-        # Label width is the space before the checkbox, not a fixed string width.
         assert label.x == 4
-        # Label text is top-aligned (8 AppFont tall), so label top+4 == checkbox center 139+6.
-        assert chk_voice.y == label.y - 2
-        assert chk_voice.height == 12
-        assert status.y + status.height < chk_voice.y
-        assert chk_voice.x == (900 - chk_voice.width) // 2
-        assert label.x + label.width + chk_voice.height // 2 <= chk_voice.x
+        assert status.y + status.height < label.y
         assert response.height > 200
 
     def test_inflated_response_snapshot_height_is_ignored(self):
@@ -367,9 +357,7 @@ _SNAPSHOT_1X = {
     "send": (7, 302, 89, 24),
     "stop": (99, 302, 89, 24),
     "clear": (192, 302, 78, 24),
-    "chk_voice": (273, 226, 39, 20),
     "chat_mode_selector": (7, 330, 252, 23),
-    "model_label": (7, 353, 252, 16),
     "model_selector": (7, 372, 252, 23),
     "image_model_selector": (7, 353, 252, 23),
     "base_size_label": (7, 379, 36, 16),
@@ -390,9 +378,7 @@ _SNAPSHOT_2X = {
     "send": (13, 581, 164, 47),
     "stop": (183, 581, 164, 47),
     "clear": (354, 581, 144, 47),
-    "chk_voice": (504, 434, 72, 38),
     "chat_mode_selector": (13, 634, 465, 44),
-    "model_label": (13, 678, 465, 31),
     "model_selector": (13, 716, 465, 44),
     "image_model_selector": (13, 678, 465, 44),
     "base_size_label": (13, 728, 66, 31),
@@ -434,100 +420,31 @@ class TestColumnFitsAtBothScales:
         # Measured minimum widths at 1x are 49/47/51.
         assert min(layouts[n].width for n in ("send", "stop", "clear")) >= 51
 
-    def test_checkbox_follows_measured_label(self):
-        for snapshot, label_w, width in ((_SNAPSHOT_2X, 128, 296), (_SNAPSHOT_1X, 67, 259), (_SNAPSHOT_2X, 128, 600)):
-            layouts = compute_chat_panel_layout(width, 900, snapshot, preferred={"query_label": (label_w, 25)})
-            label, voice = layouts["query_label"], layouts["chk_voice"]
-            assert label.width >= label_w, width
-            assert voice.x > label.x + label.width
-            assert voice.x - (label.x + label_w) <= voice.height, width
-            assert voice.x + voice.width <= width - column_right_margin(snapshot)
-
-    def test_checkbox_squeezes_label_only_when_column_is_too_narrow(self):
-        layouts = compute_chat_panel_layout(120, 900, _SNAPSHOT_2X, preferred={"query_label": (128, 25)})
-        label, voice = layouts["query_label"], layouts["chk_voice"]
-        assert voice.x + voice.width <= 120 - column_right_margin(_SNAPSHOT_2X)
-        assert label.x + label.width < voice.x
-
     def test_status_grows_to_minimum_height_and_pushes_band_down(self):
         fitted = fit_snapshot_min_heights(_SNAPSHOT_1X, {"status": 21})
         assert fitted["status"] == (7, 208, 252, 21)
-        assert fitted["chk_voice"][1] == 226 + 5
         assert fitted["query_label"][1] == 228 + 5
         assert fitted["send"][1] == 302 + 5
         assert fitted["response"] == _SNAPSHOT_1X["response"]
         layouts = compute_chat_panel_layout(259, 600, fitted)
         status = layouts["status"]
         assert status.height == 21
-        assert status.y + status.height < layouts["chk_voice"].y
-        assert layouts["chk_voice"].y + layouts["chk_voice"].height <= layouts["query"].y
         assert status.y + status.height <= layouts["query_label"].y
         assert layouts["response"].y + layouts["response"].height <= status.y
 
     def test_status_already_tall_enough_is_unchanged(self):
         assert fit_snapshot_min_heights(_SNAPSHOT_2X, {"status": 31}) == _SNAPSHOT_2X
 
-    def test_listener_measures_status_and_label_from_peer(self):
+    def test_listener_measures_status_from_peer(self):
         controls = {name: _mock_control(*rect) for name, rect in _SNAPSHOT_1X.items()}
         controls["status"].getMinimumSize.return_value = SimpleNamespace(Width=38, Height=21)
-        controls["query_label"].getPreferredSize.return_value = SimpleNamespace(Width=67, Height=13)
         root = MagicMock()
         root.getPosSize.return_value = SimpleNamespace(Width=259, Height=600)
         listener = PanelResizeListener(controls)
         listener.relayout_now(root)
         assert controls["status"].getPosSize().Height == 21
         label = controls["query_label"].getPosSize()
-        voice = controls["chk_voice"].getPosSize()
         assert label.Width >= 67
-        assert voice.X > label.X + label.Width
-
-    def test_listener_grows_chk_voice_for_play_graphic_and_keeps_row_bounds(self):
-        snapshot = dict(_SNAPSHOT_1X)
-        # 12 AppFont maps to 14px on macOS; query sits right below chk_voice.
-        snapshot["chk_voice"] = (273, 226, 31, 14)
-        snapshot["query"] = (7, 241, 252, 49)
-        controls = {name: _mock_control(*rect) for name, rect in snapshot.items()}
-        controls["status"].getMinimumSize.return_value = SimpleNamespace(Width=38, Height=21)
-        controls["chk_voice"].getMinimumSize.return_value = SimpleNamespace(Width=13, Height=13)
-        controls["chk_voice"].getModel.return_value = SimpleNamespace(Graphic=SimpleNamespace(SizePixel=SimpleNamespace(Width=16, Height=16)))
-        root = MagicMock()
-        root.getPosSize.return_value = SimpleNamespace(Width=259, Height=600)
-        listener = PanelResizeListener(controls)
-        listener.relayout_now(root)
-
-        status = controls["status"].getPosSize()
-        voice = controls["chk_voice"].getPosSize()
-        query = controls["query"].getPosSize()
-        assert voice.Height == 18
-        assert status.Y + status.Height < voice.Y
-        assert voice.Y + voice.Height <= query.Y
-
-    def test_listener_grows_chk_voice_to_minimum_height_when_taller_than_graphic(self):
-        snapshot = dict(_SNAPSHOT_1X)
-        snapshot["chk_voice"] = (273, 226, 31, 14)
-        snapshot["query"] = (7, 241, 252, 49)
-        controls = {name: _mock_control(*rect) for name, rect in snapshot.items()}
-        controls["chk_voice"].getMinimumSize.return_value = SimpleNamespace(Width=22, Height=22)
-        controls["chk_voice"].getModel.return_value = SimpleNamespace(Graphic=SimpleNamespace(SizePixel=SimpleNamespace(Width=16, Height=16)))
-        root = MagicMock()
-        root.getPosSize.return_value = SimpleNamespace(Width=259, Height=600)
-        listener = PanelResizeListener(controls)
-        listener.relayout_now(root)
-
-        voice = controls["chk_voice"].getPosSize()
-        query = controls["query"].getPosSize()
-        assert voice.Height == 22
-        assert voice.Y + voice.Height <= query.Y
-
-    def test_listener_keeps_chk_voice_snapshot_height_when_already_tall_enough(self):
-        controls = {name: _mock_control(*rect) for name, rect in _SNAPSHOT_1X.items()}
-        controls["chk_voice"].getMinimumSize.return_value = SimpleNamespace(Width=13, Height=13)
-        controls["chk_voice"].getModel.return_value = SimpleNamespace(Graphic=SimpleNamespace(SizePixel=SimpleNamespace(Width=16, Height=16)))
-        root = MagicMock()
-        root.getPosSize.return_value = SimpleNamespace(Width=259, Height=600)
-        listener = PanelResizeListener(controls)
-        listener.relayout_now(root)
-        assert controls["chk_voice"].getPosSize().Height == 20
 
     def test_image_size_box_uses_measured_width_at_2x(self):
         # Measured preferred width of the "1024" size box at 2x is 68px; its

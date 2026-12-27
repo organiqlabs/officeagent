@@ -855,7 +855,7 @@ def test_update_backend_indicator_external_swaps_model_row_for_agent_selector():
     el = _thin_panel_element()
     el._current_mode = "chat"
     root = MagicMock()
-    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "btn_new_session", "model_label")}
+    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "btn_new_session")}
     backend = MagicMock()
     backend.backend_id = "claude"
     backend.agent_modes.return_value = (("build", "Build"), ("plan", "Plan"))
@@ -877,7 +877,6 @@ def test_update_backend_indicator_external_swaps_model_row_for_agent_selector():
     controls["btn_new_session"].setVisible.assert_called_once_with(True)
     controls["model_selector"].setVisible.assert_called_once_with(False)
     controls["reasoning_effort_selector"].setVisible.assert_called_once_with(False)
-    assert controls["model_label"].setText.call_args.args[0] == "Agent:"
 
 
 def test_update_backend_indicator_builtin_restores_model_row_and_hides_agent():
@@ -887,7 +886,7 @@ def test_update_backend_indicator_builtin_restores_model_row_and_hides_agent():
     el._current_mode = "chat"
     el._acp_backend = None
     root = MagicMock()
-    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "btn_new_session", "model_label")}
+    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "btn_new_session")}
 
     with patch("plugin.chatbot.panel_factory.get_config", return_value="builtin"), patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)):
         el._update_backend_indicator(root)
@@ -895,7 +894,6 @@ def test_update_backend_indicator_builtin_restores_model_row_and_hides_agent():
     controls["agent_selector"].setVisible.assert_called_once_with(False)
     controls["btn_new_session"].setVisible.assert_called_once_with(False)
     controls["model_selector"].setVisible.assert_called_once_with(True)
-    assert controls["model_label"].setText.call_args.args[0] == "AI Model:"
 
 
 def test_update_backend_indicator_opencode_lists_only_named_agents():
@@ -904,7 +902,7 @@ def test_update_backend_indicator_opencode_lists_only_named_agents():
     el = _thin_panel_element()
     el._current_mode = "chat"
     root = MagicMock()
-    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "model_label")}
+    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector")}
     backend = MagicMock()
     backend.backend_id = "opencode"
     backend.named_agents.return_value = (("ResearchSoftwareEngineer", "Research Software Engineer"), ("probabilist", "probabilist"))
@@ -929,7 +927,7 @@ def test_update_backend_indicator_opencode_named_agents_without_session():
     el._current_mode = "chat"
     el.send_listener = None
     root = MagicMock()
-    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "model_label")}
+    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector")}
 
     with (
         patch("plugin.chatbot.panel_factory.get_config", side_effect=lambda key: "opencode" if key == "agent_backend.backend_id" else ""),
@@ -951,7 +949,7 @@ def test_update_backend_indicator_hides_agent_selector_when_no_agents():
     el._current_mode = "chat"
     el.send_listener = None
     root = MagicMock()
-    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "model_label")}
+    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector")}
 
     with (
         patch("plugin.chatbot.panel_factory.get_config", side_effect=lambda key: "opencode" if key == "agent_backend.backend_id" else ""),
@@ -985,41 +983,6 @@ def test_agent_selector_sync_applies_to_retained_backend_on_send_listener():
 
     backend.set_agent_mode.assert_called_once_with("plan")
     assert mock_sync.call_args.args[1] == backend.agent_modes.return_value
-
-
-@pytest.mark.parametrize(
-    ("initial_state", "model_side_effect", "expected_calls"), [pytest.param(0, None, [(1,)], id="syncs-stale-off-to-on"), pytest.param(1, None, [], id="skips-when-already-matched"), pytest.param(0, RuntimeError("model read fail"), [(1,)], id="continues-after-model-read-failure")]
-)
-def test_refresh_controls_chk_voice_sync(initial_state, model_side_effect, expected_calls):
-    """_refresh_controls_from_config syncs chk_voice from audio.tts_enabled even if model read fails."""
-    from unittest.mock import MagicMock, call, patch
-
-    el = _thin_panel_element()
-    el.ctx = MagicMock()
-    el._in_refresh_controls = False
-    root = MagicMock()
-    el.m_panelRootWindow = root
-    el._update_backend_indicator = MagicMock()
-
-    chk = MagicMock()
-    chk.getState.return_value = initial_state
-    chk.setState = MagicMock()
-
-    def get_optional(_root, name):
-        return chk if name == "chk_voice" else None
-
-    with (
-        patch("plugin.chatbot.config_ui_helpers.populate_combobox_with_lru"),
-        patch("plugin.chatbot.panel_factory.get_text_model", return_value="m", side_effect=model_side_effect),
-        patch("plugin.chatbot.panel_factory.get_config", side_effect=lambda key: True if key == "audio.tts_enabled" else ""),
-        patch("plugin.chatbot.panel_factory.get_current_endpoint", return_value=""),
-        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=get_optional),
-    ):
-        el._refresh_controls_from_config()
-
-    assert not el._in_refresh_controls
-    assert chk.setState.call_args_list == [call(*args) for args in expected_calls]
-    el._update_backend_indicator.assert_called_once_with(root)
 
 
 def test_header_third_button_is_writer_latex_calc_python_else_hidden():
@@ -1126,7 +1089,6 @@ def _wire_buttons_setup(**extra_controls):
         "aspect_ratio_selector": None,
         "base_size_input": None,
         "clear": None,
-        "chk_voice": None,
         "btn_settings": None,
         "btn_python": None,
         "btn_latex": None,
@@ -1230,37 +1192,6 @@ def test_settings_and_search_icons_match_menubar_hamburger_and_header() -> None:
     assert menubar[search_cmd] == hamburger[search_cmd] == controls["btn_search"].getModel.return_value.ImageURL == STOCK_ICON_SEARCH
     assert menubar[latex_cmd] == hamburger[latex_cmd] == STOCK_ICON_MATH
     assert controls["btn_python"].getModel.return_value.ImageURL == "file:///ext/assets/python_16.png"
-
-
-def test_wire_buttons_sets_stock_play_icon_on_voice_checkbox() -> None:
-    """chk_voice uses the stock play graphic, keeps its XDL empty label, and sets a peer accessible name."""
-    from pathlib import Path
-    from unittest.mock import MagicMock, patch
-    import xml.etree.ElementTree as ET
-
-    from plugin.framework.menu_icon_dpi import STOCK_ICON_PLAY
-
-    chk_voice = MagicMock()
-    chk_model = MagicMock(Label="from-xdl")
-    chk_voice.getModel.return_value = chk_model
-    el, controls, _send, _stop = _wire_buttons_setup(chat_mode_selector=MagicMock(), chk_voice=chk_voice)
-
-    with _wire_buttons_patches(send_listener=MagicMock(), ext_url=""), patch("plugin.chatbot.panel_factory.get_config", return_value=False):
-        el._wire_buttons(controls, MagicMock(), "chat", None)
-
-    assert chk_model.Label == "from-xdl"
-    assert chk_model.ImageURL == STOCK_ICON_PLAY
-    assert chk_model.HelpText == "Speak responses aloud (TTS)"
-    chk_voice.getPeer.return_value.setProperty.assert_any_call("AccessibleName", "Speak responses aloud (TTS)")
-
-    root = Path(__file__).resolve().parents[2]
-    # Repo: extension/Dialogs/; make release bundle: Dialogs/ at OXT root.
-    xdl_path = next((candidate for candidate in (root / "extension" / "Dialogs" / "ChatPanelDialog.xdl", root / "Dialogs" / "ChatPanelDialog.xdl") if candidate.is_file()), None)
-    assert xdl_path is not None, "ChatPanelDialog.xdl not found"
-    dlg_ns = "{http://openoffice.org/2000/dialog}"
-    chk_elem = ET.parse(xdl_path).getroot().find(f".//{dlg_ns}checkbox[@{dlg_ns}id='chk_voice']")
-    assert chk_elem is not None
-    assert chk_elem.attrib.get(f"{dlg_ns}value") == ""
 
 
 def test_setup_sessions_save_as_existing_target_preserves_destination_chat(tmp_path):
