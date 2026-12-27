@@ -117,6 +117,12 @@ class ToolDrawSlideMastersBase(ToolDrawSpecialBase):
     uno_services: list[str] | None = DRAW_AND_IMPRESS
 
 
+class ToolDrawGraphicStyleBase(ToolDrawSpecialBase):
+    specialized_domain: ClassVar[str | None] = "graphic_styles"
+    specialized_domain_description: ClassVar[str | None] = "List, create, edit, apply, and delete named graphic styles (StyleFamilies 'graphics') for shapes."
+    uno_services: list[str] | None = DRAW_AND_IMPRESS
+
+
 class ToolDrawLayerBase(ToolDrawSpecialBase):
     specialized_domain: ClassVar[str | None] = "layers"
     specialized_domain_description: ClassVar[str | None] = "Manage Draw/Impress layers: list, create, rename, set visibility/locking/printing, and delete layers."
