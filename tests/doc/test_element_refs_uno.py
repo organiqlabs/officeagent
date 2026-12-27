@@ -12,12 +12,7 @@ def test_element_enumeration_covers_title_headings_and_body(ctx, doc):
     from plugin.doc.element_refs import list_document_elements
     from plugin.doc.text_helpers import TrackedDeletions, iter_xtext_paragraphs
 
-    lines = [
-        ("Title", "My Title"),
-        ("Heading 1", "Chapter One"),
-        ("Heading 2", "Section Two"),
-        ("Text body", "Body text paragraph one."),
-    ]
+    lines = [("Title", "My Title"), ("Heading 1", "Chapter One"), ("Heading 2", "Section Two"), ("Text body", "Body text paragraph one.")]
     text = doc.getText()
     cursor = text.createTextCursor()
     for _style, content in lines:

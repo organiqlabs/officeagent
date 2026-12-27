@@ -226,6 +226,11 @@ class ToolWriterFootnoteBase(ToolWriterSpecialBase):
     required_core_tools: ClassVar[frozenset[str] | None] = _writer_core_tools("search", "style_list")
 
 
+class ToolWriterAutoTextBase(ToolWriterSpecialBase):
+    specialized_domain: ClassVar[str | None] = "autotext"
+    specialized_domain_description: ClassVar[str | None] = "Manage LibreOffice AutoText groups and entries (list, read, create from text or selection, delete, insert). AutoText lives in the user profile, not in the document."
+
+
 class ToolWriterFormBase(ToolWriterSpecialBase, ToolCalcSpecialBase, ToolDrawFormBase):
     """Form tools for Writer, Calc, and Draw/Impress (single ``specialized_domain``; union ``uno_services`` owned here)."""
 

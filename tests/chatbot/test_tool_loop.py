@@ -1229,10 +1229,7 @@ def test_append_user_message_uses_pasted_image_mime():
     panel = MagicMock()
     panel.audio_wav_path = None
     _append_user_message_for_send(session, "look", "QUJD", panel, image_mime="image/jpeg")
-    assert session.messages[-1]["content"] == [
-        {"type": "text", "text": "look"},
-        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,QUJD"}},
-    ]
+    assert session.messages[-1]["content"] == [{"type": "text", "text": "look"}, {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,QUJD"}}]
 
 
 def test_send_selection_pin_prefers_pending_picked_pin():

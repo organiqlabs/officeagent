@@ -3,13 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from plugin.framework.accessibility import (
-    accessible_context_of,
-    accessible_info,
-    accessible_text_of,
-    find_accessible_context,
-    iter_accessible_contexts,
-)
+from plugin.framework.accessibility import accessible_context_of, accessible_info, accessible_text_of, find_accessible_context, iter_accessible_contexts
 
 
 class FakeCtx:

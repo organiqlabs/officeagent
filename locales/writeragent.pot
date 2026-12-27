@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 14:21+0100\n"
+"POT-Creation-Date: 2026-12-27 14:49+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1319,7 +1319,7 @@ msgid "No elements found in this document."
 msgstr ""
 
 #: plugin/chatbot/panel_factory.py
-msgid "Click elements in the document to insert them; ◎ again to finish."
+msgid "Click elements in the document (Ctrl+click adds); ◎ again to finish."
 msgstr ""
 
 #: plugin/chatbot/panel_factory.py
@@ -4351,6 +4351,17 @@ msgstr ""
 msgid ""
 "Draw and Impress return vision text only; omit insert_into_document or set "
 "it to false."
+msgstr ""
+
+#: plugin/writer/autocorrect.py
+msgid ""
+"No Writer text selection to autocorrect. Select text (or place the caret in "
+"a paragraph) first."
+msgstr ""
+
+#: plugin/writer/autocorrect.py
+#, python-format
+msgid "Autocorrect failed: %s"
 msgstr ""
 
 #: plugin/writer/change_context_menu.py

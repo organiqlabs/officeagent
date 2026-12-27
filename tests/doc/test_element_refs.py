@@ -56,18 +56,15 @@ def test_writer_title_subtitle_and_body_text_refs():
     from types import SimpleNamespace
 
     def _para(style: str, text: str) -> Any:
-        return SimpleNamespace(
-            _text=text,
-            getPropertyValue=lambda name, s=style: s if name == "ParaStyleName" else 0,
-        )
+        return SimpleNamespace(_text=text, getPropertyValue=lambda name, s=style: s if name == "ParaStyleName" else 0)
 
     paras = [
-        ( _para("Title", "My Title"), object()),
-        ( _para("Subtitle", "My Subtitle"), object()),
-        ( _para("Heading 1", "Chapter One"), object()),
-        ( _para("Text body", "Body paragraph one."), object()),
-        ( _para("Body Text", "Body paragraph two."), object()),
-        ( _para("Standard", "Plain paragraph."), object()),
+        (_para("Title", "My Title"), object()),
+        (_para("Subtitle", "My Subtitle"), object()),
+        (_para("Heading 1", "Chapter One"), object()),
+        (_para("Text body", "Body paragraph one."), object()),
+        (_para("Body Text", "Body paragraph two."), object()),
+        (_para("Standard", "Plain paragraph."), object()),
     ]
     doc = MagicMock()
     fake_deletions = MagicMock()

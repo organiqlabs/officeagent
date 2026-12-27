@@ -7,19 +7,11 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-from plugin.writer.autocorrect import (
-    AutocorrectApply,
-    correct_word_span,
-    load_autocorrect_replacements,
-    parse_autocorrect_dat,
-)
+from plugin.writer.autocorrect import AutocorrectApply, correct_word_span, load_autocorrect_replacements, parse_autocorrect_dat
 
 
 def _dat_bytes(blocks: list[tuple[str, str]]) -> bytes:
-    entries = "".join(
-        f'<block-list:block block-list:abbreviated-name="{abbr}" block-list:name="{name}"/>'
-        for abbr, name in blocks
-    )
+    entries = "".join(f'<block-list:block block-list:abbreviated-name="{abbr}" block-list:name="{name}"/>' for abbr, name in blocks)
     xml = f'<block-list:block-list xmlns:block-list="http://openoffice.org/2001/block-list">{entries}</block-list:block-list>'
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as archive:

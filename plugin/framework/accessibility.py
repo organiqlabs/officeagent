@@ -44,11 +44,7 @@ def accessible_context_of(obj: Any) -> Any | None:
 
 def accessible_info(ctx: Any) -> dict[str, Any]:
     """Role/name/description of one context; unreadable fields keep defaults."""
-    return {
-        "role": uno_read(lambda: int(ctx.getAccessibleRole()), -1),
-        "name": uno_read(lambda: str(ctx.getAccessibleName() or ""), ""),
-        "description": uno_read(lambda: str(ctx.getAccessibleDescription() or ""), ""),
-    }
+    return {"role": uno_read(lambda: int(ctx.getAccessibleRole()), -1), "name": uno_read(lambda: str(ctx.getAccessibleName() or ""), ""), "description": uno_read(lambda: str(ctx.getAccessibleDescription() or ""), "")}
 
 
 def iter_accessible_contexts(root: Any, *, max_depth: int = DEFAULT_MAX_DEPTH, max_nodes: int = DEFAULT_MAX_NODES) -> Iterator[Any]:

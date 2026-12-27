@@ -4,11 +4,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from plugin.framework.dispatch_interceptor import (
-    OfficeAgentDispatchInterceptor,
-    install_dispatch_interceptor,
-    release_dispatch_interceptor,
-)
+from plugin.framework.dispatch_interceptor import OfficeAgentDispatchInterceptor, install_dispatch_interceptor, release_dispatch_interceptor
 
 
 def _url(complete: str) -> SimpleNamespace:
@@ -74,10 +70,7 @@ def test_query_dispatches_maps_each_request():
     master = MagicMock()
     master.queryDispatch.return_value = "master"
     interceptor.setMasterDispatchProvider(master)
-    requests = (
-        SimpleNamespace(FeatureURL=_url(".uno:A"), FrameName="", SearchFlags=0),
-        SimpleNamespace(FeatureURL=_url(".uno:B"), FrameName="", SearchFlags=0),
-    )
+    requests = (SimpleNamespace(FeatureURL=_url(".uno:A"), FrameName="", SearchFlags=0), SimpleNamespace(FeatureURL=_url(".uno:B"), FrameName="", SearchFlags=0))
     assert interceptor.queryDispatches(requests) == ("a-dispatch", "master")
 
 
