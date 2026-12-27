@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.doc.document_file_tools import DocumentExport, DocumentOpen, DocumentSave, _AbortPrompts, _save_failure, export_filter
+from plugin.doc.document_file_tools import DocumentExport, DocumentOpen, DocumentSave, AbortPrompts, _save_failure, export_filter
 from plugin.doc.document_research import resolve_file_target
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE, DocumentType
 from plugin.framework.tool import ToolRegistry
@@ -528,7 +528,7 @@ def test_document_save_own_path_saves_in_place(tmp_path):
 def test_save_failure_explains_refused_prompt(tmp_path):
     from com.sun.star.document import ChangedByOthersRequest, LockedOnSavingRequest, OwnLockOnDocumentRequest
 
-    prompts = _AbortPrompts()
+    prompts = AbortPrompts()
     prompts.request = ChangedByOthersRequest()
     err_changed = _save_failure(prompts, RuntimeError("boom"), "/tmp/a.odt", "SAVE_FAILED")
     assert err_changed.code == "FILE_CHANGED_ON_DISK"

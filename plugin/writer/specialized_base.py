@@ -190,6 +190,13 @@ class ToolWriterTrackingBase(ToolWriterSpecialBase):
     specialized_domain_description: ClassVar[str | None] = "Manage and review tracked changes (redlines) in the document."
 
 
+class ToolWriterDocumentManagementBase(ToolWriterSpecialBase):
+    specialized_domain: ClassVar[str | None] = "document_management"
+    specialized_domain_description: ClassVar[str | None] = "Manage local document versions, compare or merge Writer documents, insert files, and assemble master documents."
+    # tracking_list lets the sub-agent inspect the redlines a compare or merge just added.
+    required_core_tools: ClassVar[frozenset[str] | None] = _writer_core_tools("tracking_list")
+
+
 class ToolWriterBookmarkBase(ToolWriterSpecialBase):
     specialized_domain: ClassVar[str | None] = "bookmarks"
     specialized_domain_description: ClassVar[str | None] = "Manage document bookmarks and navigation points."

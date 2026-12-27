@@ -203,7 +203,7 @@ def _lock_refusal(path: str) -> _FilterError | None:
     return _FilterError("FILE_LOCKED", f"{path} is in use by another user or LibreOffice session, so it was not overwritten; use a different path.")
 
 
-class _AbortPrompts(unohelper.Base, XInteractionHandler):  # type: ignore[misc]
+class AbortPrompts(unohelper.Base, XInteractionHandler):  # type: ignore[misc]
     """Answer every question LibreOffice asks during a save with Abort, so no dialog opens.
 
     A document opened from LibreOffice's UI keeps the UI's interaction handler, whose modal
@@ -232,7 +232,7 @@ class _AbortPrompts(unohelper.Base, XInteractionHandler):  # type: ignore[misc]
             self.request = None
 
 
-def _save_failure(prompts: _AbortPrompts, exc: Exception, path: str, fallback_code: str, *, in_place: bool = False) -> _FilterError:
+def _save_failure(prompts: AbortPrompts, exc: Exception, path: str, fallback_code: str, *, in_place: bool = False) -> _FilterError:
     """Explain a failed save from the question LibreOffice asked, else from *exc*. Call from the except block."""
     if isinstance(prompts.request, ChangedByOthersRequest) or (prompts.aborted and prompts.request is None and in_place):
         return _FilterError("FILE_CHANGED_ON_DISK", f"{path} changed on disk or was removed after LibreOffice opened it, so it was not saved. Pass a new path to document_save, or ask the user to save in LibreOffice, which asks before overwriting.")
@@ -353,7 +353,7 @@ class DocumentSave(ToolBase):
             # (SfxObjectShell::PreDoSaveAs_Impl in sfx2/source/doc/objstor.cxx).
             in_place = open_doc is not None
 
-        prompts = _AbortPrompts()
+        prompts = AbortPrompts()
         handler = create_property_value("InteractionHandler", prompts)
         if in_place:
             if not doc.hasLocation():
@@ -446,7 +446,7 @@ class DocumentExport(ToolBase):
             _target_page, exported_page = bridge.resolve_page(page_index, active_page_index=ctx.active_page_index)
             previous_page = bridge.get_active_page_index()
 
-        prompts = _AbortPrompts()
+        prompts = AbortPrompts()
         try:
             if is_image_export and page_index is not None:
                 bridge.set_current_page_index(page_index)
