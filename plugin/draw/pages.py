@@ -198,13 +198,18 @@ def page_entries(pages: Any) -> list[dict[str, Any]]:
         entry: dict[str, Any] = {"index": i, "name": name, "title": slide_title(page)}
         if not name or name == f"page{i + 1}":
             entry["default_name"] = True
+        # Impress pages carry a real Visible bool (hidden slides); Draw
+        # pages raise UnknownProperty, and test doubles return non-bools.
+        visible = uno_read(lambda p=page: p.getPropertyValue("Visible"), None)
+        if type(visible) is bool:
+            entry["visible"] = visible
         entries.append(entry)
     return entries
 
 
 class ListPages(ToolBase):
     name: str | None = "slide_list"
-    description: str = "Lists pages (slides) in deck order as {index, name, title}; index is 0-based (the user's slide 2 is index 1). Unnamed slides have LibreOffice's positional default 'pageN' (N = 1-based position) and include default_name: true."
+    description: str = "Lists pages (slides) in deck order as {index, name, title}; index is 0-based (the user's slide 2 is index 1). Unnamed slides have LibreOffice's positional default 'pageN' (N = 1-based position) and include default_name: true. Impress entries also carry visible: true/false (hidden slides)."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
     uno_services: list[str] | None = DRAW_AND_IMPRESS
     doc_types: list[str] | None = ["draw", "impress"]
@@ -1207,3 +1212,33 @@ class HandoutMasterRemoveShape(_SlideMutationTool):
             reraise_if_disposed(exc)
             return self._tool_error("Could not remove the handout master shape: %s" % exc)
         return {"status": "ok", "removed_index": index, "shape_count": uno_read(lambda: int(page.getCount()), 0)}
+
+
+class SetSlideVisible(_SlideMutationTool):
+    """Hide or show a slide (Impress DrawPage.Visible)."""
+
+    name: str | None = "slide_set_visible"
+    description: str = "Hide or show a slide (visible=false hides it from the show and the slide pane normal view). Defaults to the active slide. Impress only: Draw pages have no Visible property."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "page": DRAW_PAGE_PROPERTY,
+            "visible": {"type": "boolean", "description": "true shows the slide, false hides it."},
+        },
+        "required": ["visible"],
+    }
+    uno_services: list[str] | None = [IMPRESS_DOCUMENT_SERVICE]
+    tier: str = "core"
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        bridge = DrawBridge(ctx.doc)
+        page, actual_idx = bridge.resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
+        visible = bool(kwargs["visible"])
+        try:
+            with WriterCompoundUndo(ctx.doc, "OfficeAgent: Set slide visibility"):
+                page.setPropertyValue("Visible", visible)
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            return self._tool_error("Could not set the slide visibility: %s" % exc)
+        stored = uno_read(lambda: page.getPropertyValue("Visible"), None)
+        return {"status": "ok", "page": actual_idx, "visible": stored if type(stored) is bool else visible, "name": str(page.Name or "")}

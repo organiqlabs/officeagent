@@ -275,6 +275,7 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                 'slide_set_active',
                 'slide_set_background',
                 'slide_set_page_setup',
+                'slide_set_visible',
                 'slideshow_configure',
                 'slideshow_start',
                 'slideshow_status',
@@ -658,6 +659,7 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'slide_set_notes': ('slide', 'set_notes'),
     'slide_set_page_setup': ('slide', 'set_page_setup'),
     'slide_set_transition': ('slide', 'set_transition'),
+    'slide_set_visible': ('slide', 'set_visible'),
     'slideshow_configure': ('draw', 'slideshow_configure'),
     'slideshow_start': ('draw', 'slideshow_start'),
     'slideshow_status': ('draw', 'slideshow_status'),
@@ -3134,7 +3136,7 @@ class _SlideProxy:
         return _result(call_host_tool("slide_get_transition", page=page))
 
     def list(self) -> _Item:
-        """Lists pages (slides) in deck order as {index, name, title}; index is 0-based (the user's slide 2 is index 1). Unnamed slides have LibreOffice's positional default 'pageN' (N = 1-based position) and include default_name: true."""
+        """Lists pages (slides) in deck order as {index, name, title}; index is 0-based (the user's slide 2 is index 1). Unnamed slides have LibreOffice's positional default 'pageN' (N = 1-based position) and include default_name: true. Impress entries also carry visible: true/false (hidden slides)."""
         return _result(call_host_tool("slide_list"))
 
     def list_masters(self) -> _Item:
@@ -3280,6 +3282,15 @@ class _SlideProxy:
             advance (optional): How to advance: on_click (default), auto, or semi_auto (object effects run automatically, click still changes the page). One of: on_click, auto, semi_auto.
         """
         return _result(call_host_tool("slide_set_transition", page=page, effect=effect, speed=speed, duration=duration, transition_duration=transition_duration, advance=advance))
+
+    def set_visible(self, visible: bool, *, page: int | None = None) -> _Item:
+        """Hide or show a slide (visible=false hides it from the show and the slide pane normal view). Defaults to the active slide. Impress only: Draw pages have no Visible property.
+
+        Args:
+            visible (required): true shows the slide, false hides it.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+        """
+        return _result(call_host_tool("slide_set_visible", page=page, visible=visible))
 
 slide = _SlideProxy()
 

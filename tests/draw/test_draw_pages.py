@@ -1178,3 +1178,53 @@ def test_handout_master_set_setup_validation():
         out = HandoutMasterSetSetup().execute(ctx2, width=21000, border_top=1000)
     assert out["status"] == "ok", out
     assert page.props["Width"] == 21000 and page.props["BorderTop"] == 1000
+
+
+class _FakeVisiblePage:
+    def __init__(self) -> None:
+        self.Name = "Agenda"
+        self.props: dict[str, Any] = {"Visible": True}
+
+    def getPropertyValue(self, prop: str) -> Any:
+        return self.props[prop]
+
+    def setPropertyValue(self, prop: str, value: Any) -> None:
+        self.props[prop] = value
+
+
+def test_slide_set_visible_hides_and_shows():
+    from plugin.draw.pages import SetSlideVisible
+
+    page = _FakeVisiblePage()
+    ctx = _ctx()
+    ctx.active_page_index = 0
+    bridge = MagicMock()
+    bridge.resolve_page.return_value = (page, 0)
+    with patch("plugin.draw.pages.DrawBridge", return_value=bridge), patch("plugin.draw.pages.WriterCompoundUndo", lambda _doc, _title: __import__("contextlib").nullcontext()):
+        hidden = SetSlideVisible().execute(ctx, page=0, visible=False)
+        shown = SetSlideVisible().execute(ctx, page=0, visible=True)
+    assert hidden["status"] == "ok" and hidden["visible"] is False
+    assert shown["visible"] is True
+    assert page.props["Visible"] is True
+
+
+def test_slide_set_visible_surfaces_unknown_property():
+    from plugin.draw.pages import SetSlideVisible
+
+    class _DrawPage:
+        Name = "P1"
+
+        def setPropertyValue(self, prop: str, value: Any) -> None:
+            raise RuntimeError("UnknownProperty Visible")
+
+        def getPropertyValue(self, prop: str) -> Any:
+            raise RuntimeError("UnknownProperty Visible")
+
+    ctx = _ctx()
+    ctx.active_page_index = 0
+    bridge = MagicMock()
+    bridge.resolve_page.return_value = (_DrawPage(), 0)
+    with patch("plugin.draw.pages.DrawBridge", return_value=bridge), patch("plugin.draw.pages.WriterCompoundUndo", lambda _doc, _title: __import__("contextlib").nullcontext()):
+        out = SetSlideVisible().execute(ctx, page=0, visible=False)
+    assert out["status"] == "error"
+    assert "Could not set the slide visibility" in out["message"]
