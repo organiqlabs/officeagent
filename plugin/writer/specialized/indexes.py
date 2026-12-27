@@ -277,7 +277,7 @@ def _toc_settings_error(doc: Any, kwargs: dict[str, Any], *, kind: str) -> dict[
 
 
 def _apply_toc_scalars(index: Any, kwargs: dict[str, Any], *, toc: bool) -> list[str]:
-    """Apply title + (TOC only) level/source/level-style settings. Background is separate: it must be applied after insert."""
+    """Apply title + (TOC only) level/source/level-style settings. Only on an inserted index (see _apply_toc_background)."""
     updated: list[str] = []
     if kwargs.get("title") is not None:
         index.setPropertyValue("Title", kwargs["title"])
@@ -306,7 +306,12 @@ def _apply_toc_scalars(index: Any, kwargs: dict[str, Any], *, toc: bool) -> list
 
 
 def _apply_toc_background(index: Any, kwargs: dict[str, Any]) -> list[str]:
-    """Apply BackColor/BackTransparent. Only on an inserted index: on a detached ContentIndex LibreOffice faults setting BackColor."""
+    """Apply BackColor/BackTransparent.
+
+    Only call on an index that is already inserted into the document: on a
+    detached ContentIndex, setPropertyValue("BackColor") aborts LibreOffice
+    inside SwXDocumentIndex::setPropertyValue (SfxItemSet copy constructor).
+    """
     updated: list[str] = []
     if kwargs.get("back_color") is not None:
         index.setPropertyValue("BackColor", style_color_to_uno(kwargs["back_color"]))
@@ -1279,7 +1284,6 @@ class IndexesCreate(ToolWriterIndexBase):
             return settings_err
 
         index = doc.createInstance(service_name)
-        _apply_toc_scalars(index, kwargs, toc=index_kind == "toc")
 
         replaced_pending = False
         # Read before the insert, so only changes in the text the index is built from count.
@@ -1309,13 +1313,16 @@ class IndexesCreate(ToolWriterIndexBase):
                 if strike:
                     cursor.setString("")
                 cursor.getText().insertTextContent(cursor, index, False)
-            # Background only on the inserted index (a detached ContentIndex faults on BackColor).
+            # Configure only the inserted index: a detached SwXDocumentIndex
+            # faults LibreOffice in SwXDocumentIndex::setPropertyValue on some
+            # properties (BackColor aborts the office process).
             try:
+                _apply_toc_scalars(index, kwargs, toc=index_kind == "toc")
                 _apply_toc_background(index, kwargs)
             except Exception as e:
                 if is_disposal(e):
                     raise
-                return self._tool_error("Could not set the index background: %s" % e, code="SET_PROPERTY_FAILED")
+                return self._tool_error("Could not configure the index: %s" % e, code="SET_PROPERTY_FAILED")
             index.update()
             return None
 

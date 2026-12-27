@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 17:57+0100\n"
+"POT-Creation-Date: 2026-12-27 18:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -5491,6 +5491,10 @@ msgid ""
 "it."
 msgstr ""
 
+#: plugin/writer/specialized/indexes.py
+msgid "OfficeAgent: Update table of contents"
+msgstr ""
+
 #: plugin/writer/specialized/sections.py
 msgid "OfficeAgent: Create section"
 msgstr ""
@@ -5680,6 +5684,14 @@ msgstr ""
 
 #: plugin/writer/styles.py
 msgid "OfficeAgent: Clone style"
+msgstr ""
+
+#: plugin/writer/watermark.py
+msgid "OfficeAgent: Remove picture watermark"
+msgstr ""
+
+#: plugin/writer/watermark.py
+msgid "OfficeAgent: Set picture watermark"
 msgstr ""
 
 #: plugin/xdl_strings.py

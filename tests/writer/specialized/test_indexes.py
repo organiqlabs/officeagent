@@ -1221,6 +1221,46 @@ def test_apply_toc_scalars_and_background():
     index.setPropertyValue.assert_any_call("BackTransparent", False)
 
 
+def test_index_create_sets_no_properties_on_a_detached_index():
+    """All index configuration runs after insertTextContent.
+
+    Setting BackColor on a detached SwXDocumentIndex aborts LibreOffice in
+    SwXDocumentIndex::setPropertyValue (SfxItemSet copy ctor), so the created
+    index must be inserted before any setPropertyValue call.
+    """
+    tool = IndexesCreate()
+    ctx = MagicMock()
+    doc = ctx.doc
+    doc.getPropertyValue.return_value = False
+    doc.getRedlines.return_value.getCount.return_value = 0
+    doc.getRedlines.return_value.createEnumeration.return_value.hasMoreElements.return_value = False
+    doc.getStyleFamilies.return_value.getByName.return_value.hasByName.return_value = True
+
+    events: list[tuple[str, str]] = []
+    index = MagicMock()
+    index.setPropertyValue.side_effect = lambda name, value: events.append(("set", name))
+    doc.createInstance.return_value = index
+
+    cursor = MagicMock()
+    cursor.getText.return_value.createTextCursorByRange.return_value.getPropertyValue.return_value = None
+    cursor.isCollapsed.return_value = True
+    cursor.getText.return_value.insertTextContent.side_effect = lambda _cur, _content, _absorb: events.append(("insert", "index"))
+
+    with patch("plugin.writer.target_resolver.resolve_target_cursor", return_value=cursor):
+        res = tool.execute(ctx, kind="toc", title="Contents", target="beginning", level=2, create_from_outline=True, level_styles=["Contents 1"], heading_paragraph_style="Contents Heading", is_protected=False, back_color="#FF0000", back_transparent=False)
+
+    assert res["status"] == "ok", res
+    assert events[0] == ("insert", "index"), events
+    set_props = [name for kind, name in events if kind == "set"]
+    assert "Title" in set_props
+    assert "Level" in set_props
+    assert "ParaStyleLevel1" in set_props
+    assert "ParaStyleHeading" in set_props
+    assert "BackColor" in set_props
+    assert "BackTransparent" in set_props
+    index.update.assert_called_once()
+
+
 def _toc_index_mock(props):
     idx = MagicMock()
     idx.getServiceName.return_value = "com.sun.star.text.ContentIndex"

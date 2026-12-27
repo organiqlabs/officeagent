@@ -34,7 +34,7 @@ def test_indexes_cite_insert_list_and_table(ctx, doc):
     assert cite["presentation"] == "[Smith2024]"
     assert cite["location"]
 
-    created = IndexesCreate().execute(tctx, kind="bibliography", title="References", target="end", create_from_outline=True)
+    created = IndexesCreate().execute(tctx, kind="bibliography", title="References", target="end")
     assert created.get("status") == "ok", created
 
     indexes = IndexesList().execute(tctx)
@@ -56,7 +56,7 @@ def test_indexes_cite_insert_list_and_table(ctx, doc):
 def test_indexes_list_bibliography_kind_uses_service_name(ctx, doc):
     """getImplementationName() is SwXDocumentIndex; kind must still be bibliography."""
     tctx = native_writer_tool_context(doc, ctx)
-    IndexesCreate().execute(tctx, kind="bibliography", title="Works Cited", target="end", create_from_outline=True)
+    IndexesCreate().execute(tctx, kind="bibliography", title="Works Cited", target="end")
     listed = IndexesList().execute(tctx)
     assert listed.get("count") >= 1, listed
     bib = next(item for item in listed["indexes"] if item["type"] == "bibliography")
@@ -1182,7 +1182,7 @@ def test_index_add_mark_in_record_mode_accept_and_reject_uno(ctx, doc):
                 text.insertString(cur, "after", False)
                 res3 = IndexesAddMark().execute(tctx, target="search", old_content="MATCH", **extra)
                 assert res3["status"] == "ok", (kind, res3)
-                created = IndexesCreate().execute(tctx, kind=kind, title="Idx", target="end", create_from_outline=True)
+                created = IndexesCreate().execute(tctx, kind=kind, title="Idx", target="end")
                 assert created["status"] == "ok", (kind, created)
                 assert expected_entry in text.getString(), (kind, text.getString())
                 reject_all_changes(doc, ctx)
@@ -1207,14 +1207,14 @@ def test_index_create_after_pending_agent_mark_is_refused_uno(ctx, doc):
         rl_before = doc.getRedlines().getCount()
         text_before = text.getString()
 
-        refused = IndexesCreate().execute(tctx, kind="alphabetical", target="end", create_from_outline=True)
+        refused = IndexesCreate().execute(tctx, kind="alphabetical", target="end")
         assert refused["status"] == "error", refused
         assert refused["code"] == "INDEX_IN_TRACKED_CHANGE", refused
         assert text.getString() == text_before
         assert doc.getRedlines().getCount() == rl_before
 
     accept_all_changes(doc, ctx)
-    created = IndexesCreate().execute(tctx, kind="alphabetical", target="end", create_from_outline=True)
+    created = IndexesCreate().execute(tctx, kind="alphabetical", target="end")
     assert created["status"] == "ok", created
     assert doc.getDocumentIndexes().getCount() == 1
 
