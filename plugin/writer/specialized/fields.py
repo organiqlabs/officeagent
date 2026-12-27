@@ -22,7 +22,7 @@ import uno
 from plugin.doc.compound_undo import next_agent_edit_undo_title
 from plugin.doc.text_helpers import TrackedDeletions, iter_elements, textfield_service_name
 from plugin.doc.udprops import get_document_property, list_user_defined_document_properties, read_builtin_document_properties, remove_document_property, set_document_property, write_builtin_document_properties
-from plugin.framework.errors import is_disposal, reraise_if_disposed
+from plugin.framework.errors import is_disposal, reraise_if_disposed, uno_read
 from plugin.framework.tool import ToolBase
 from plugin.framework.uno_context import supports_service
 
@@ -418,3 +418,101 @@ class DocumentPropertiesSet(ToolBase):
             else:
                 return self._tool_error("Could not remove user-defined property %r." % key, code="REMOVE_PROPERTY_FAILED", updated=updated, removed=removed)
         return {"status": "ok", "updated": updated, "removed": removed}
+
+
+# Font embedding lives on the document-bound com.sun.star.document.Settings
+# service (doc.createInstance(...) returns the document's own settings object,
+# so a fresh instance sees earlier writes). Tool parameter name -> UNO property.
+_EMBED_FONT_PROPS = {
+    "embed_fonts": "EmbedFonts",
+    "embed_latin_script_fonts": "EmbedLatinScriptFonts",
+    "embed_asian_script_fonts": "EmbedAsianScriptFonts",
+    "embed_complex_script_fonts": "EmbedComplexScriptFonts",
+    "embed_system_fonts": "EmbedSystemFonts",
+    "embed_only_used_fonts": "EmbedOnlyUsedFonts",
+}
+
+
+def _document_settings(doc: Any) -> Any | None:
+    return uno_read(lambda: doc.createInstance("com.sun.star.document.Settings"), None)
+
+
+class DocumentFontEmbeddingGet(ToolBase):
+    """Read the document font-embedding settings."""
+
+    # ToolBase + cross-cutting like the document-properties tools: the Settings
+    # service exists on Writer/Calc/Draw documents alike.
+
+    name: str | None = "document_get_font_embedding"
+    description: str = "Read font-embedding settings: whether fonts are embedded in the file, which script subsets and system fonts are included, and whether only used fonts are embedded."
+    tier: str = "specialized"
+    specialized_domain: str | None = "fields"
+    specialized_cross_cutting: ClassVar[bool] = True
+    is_mutation: bool | None = False
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        settings = _document_settings(ctx.doc)
+        if settings is None:
+            return self._tool_error("This document does not expose com.sun.star.document.Settings, so font embedding cannot be read.", code="SETTINGS_UNAVAILABLE")
+        embedding: dict[str, bool] = {}
+        for param, uno_prop in _EMBED_FONT_PROPS.items():
+            val = uno_read(lambda p=uno_prop: settings.getPropertyValue(p), None)
+            if type(val) is bool:
+                embedding[param] = val
+        return {"status": "ok", "font_embedding": embedding}
+
+
+class DocumentFontEmbeddingSet(ToolBase):
+    """Update the document font-embedding settings."""
+
+    name: str | None = "document_set_font_embedding"
+    description: str = "Update font-embedding settings. Pass only the settings to change. embed_fonts turns embedding on/off; the script subset and system-font flags only take effect while embedding is on; embed_only_used_fonts embeds just the fonts the document uses."
+    tier: str = "specialized"
+    specialized_domain: str | None = "fields"
+    specialized_cross_cutting: ClassVar[bool] = True
+    is_mutation: bool | None = True
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "embed_fonts": {"type": "boolean", "description": "Embed fonts in the document file."},
+            "embed_latin_script_fonts": {"type": "boolean", "description": "Embed fonts for Latin script text."},
+            "embed_asian_script_fonts": {"type": "boolean", "description": "Embed fonts for Asian script text."},
+            "embed_complex_script_fonts": {"type": "boolean", "description": "Embed fonts for complex-script (RTL) text."},
+            "embed_system_fonts": {"type": "boolean", "description": "Also embed system fonts."},
+            "embed_only_used_fonts": {"type": "boolean", "description": "Embed only the fonts actually used in the document."},
+        },
+        "required": [],
+    }
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        wanted = {param: kwargs[param] for param in _EMBED_FONT_PROPS if kwargs.get(param) is not None}
+        for param, val in wanted.items():
+            if type(val) is not bool:
+                return self._tool_error("%s must be true or false." % param, code="INVALID_PARAM", parameter=param)
+        if not wanted:
+            return self._tool_error("No font-embedding settings to set.", code="NO_CHANGES")
+
+        settings = _document_settings(ctx.doc)
+        if settings is None:
+            return self._tool_error("This document does not expose com.sun.star.document.Settings, so font embedding cannot be written.", code="SETTINGS_UNAVAILABLE")
+
+        updated: list[str] = []
+        failed: dict[str, str] = {}
+        for param, val in wanted.items():
+            uno_prop = _EMBED_FONT_PROPS[param]
+            try:
+                settings.setPropertyValue(uno_prop, val)
+            except Exception as e:
+                if is_disposal(e):
+                    raise
+                failed[param] = str(e)
+                continue
+            stored = uno_read(lambda p=uno_prop: settings.getPropertyValue(p), None)
+            if stored is not val:
+                failed[param] = "read back %r instead of %r" % (stored, val)
+            else:
+                updated.append(param)
+        if failed:
+            return self._tool_error("Some font-embedding settings could not be applied.", code="SET_PROPERTY_FAILED", updated=updated, failed_properties=failed)
+        return {"status": "ok", "updated": updated}

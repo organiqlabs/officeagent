@@ -656,3 +656,56 @@ def test_fields_domain_lists_document_properties():
     names = {t.name for t in tools}
     assert "document_get_properties" in names
     assert "document_set_properties" in names
+    assert "document_get_font_embedding" in names
+    assert "document_set_font_embedding" in names
+
+
+class _FakeSettings:
+    def __init__(self, values):
+        self.values = dict(values)
+
+    def getPropertyValue(self, name):
+        return self.values[name]
+
+    def setPropertyValue(self, name, value):
+        self.values[name] = value
+
+
+def _embedding_ctx(values):
+    settings = _FakeSettings(values)
+    doc = MagicMock()
+    doc.createInstance.return_value = settings
+    ctx = MagicMock()
+    ctx.doc = doc
+    return ctx, settings
+
+
+def test_document_font_embedding_get_and_set():
+    from plugin.writer.specialized.fields import DocumentFontEmbeddingGet, DocumentFontEmbeddingSet
+
+    ctx, settings = _embedding_ctx({"EmbedFonts": False, "EmbedLatinScriptFonts": True, "EmbedAsianScriptFonts": True, "EmbedComplexScriptFonts": True, "EmbedSystemFonts": False, "EmbedOnlyUsedFonts": False})
+    got = DocumentFontEmbeddingGet().execute(ctx)
+    assert got["status"] == "ok", got
+    assert got["font_embedding"]["embed_fonts"] is False
+    assert got["font_embedding"]["embed_latin_script_fonts"] is True
+
+    res = DocumentFontEmbeddingSet().execute(ctx, embed_fonts=True, embed_only_used_fonts=True)
+    assert res["status"] == "ok", res
+    assert res["updated"] == ["embed_fonts", "embed_only_used_fonts"]
+    assert settings.values["EmbedFonts"] is True
+    assert settings.values["EmbedOnlyUsedFonts"] is True
+
+    refused = DocumentFontEmbeddingSet().execute(ctx, embed_fonts=1)
+    assert refused["code"] == "INVALID_PARAM"
+    assert DocumentFontEmbeddingSet().execute(ctx)["code"] == "NO_CHANGES"
+
+
+def test_document_font_embedding_unavailable_settings():
+    from plugin.writer.specialized.fields import DocumentFontEmbeddingGet, DocumentFontEmbeddingSet
+
+    doc = MagicMock()
+    doc.createInstance.side_effect = RuntimeError("no settings service")
+    ctx = MagicMock()
+    ctx.doc = doc
+    assert DocumentFontEmbeddingGet().execute(ctx)["code"] == "SETTINGS_UNAVAILABLE"
+    assert DocumentFontEmbeddingSet().execute(ctx, embed_fonts=True)["code"] == "SETTINGS_UNAVAILABLE"
