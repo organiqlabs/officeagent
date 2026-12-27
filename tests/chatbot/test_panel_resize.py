@@ -123,6 +123,22 @@ class TestComputeChatPanelLayout:
             assert layouts["agent_selector"] == layouts["model_selector"]
             assert layouts["btn_new_session"] == layouts["reasoning_effort_selector"]
 
+    def test_split_acp_row_gives_agent_model_and_new_disjoint_rects(self):
+        for w in (180, 250, 400, 900):
+            layouts = compute_chat_panel_layout(w, 500, _xdl_snapshot(), split_acp_row=True)
+            right = w - column_right_margin(_xdl_snapshot())
+            agent = layouts["agent_selector"]
+            model = layouts["model_selector"]
+            new = layouts["btn_new_session"]
+            assert agent.x == 4
+            assert agent.x + agent.width < model.x, (w, agent, model)
+            assert model.x + model.width < new.x, (w, model, new)
+            assert new.x + new.width == right
+            assert agent.y == model.y == new.y
+            assert agent.height == model.height == new.height == 14
+            for name, rect in layouts.items():
+                assert rect.x >= 0 and rect.x + rect.width <= right, (w, name, rect)
+
     def test_narrow_panel_no_child_overflows(self):
         layouts = compute_chat_panel_layout(180, 500, _xdl_snapshot())
         right = 180 - 4

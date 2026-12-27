@@ -66,7 +66,7 @@ def column_right_margin(snapshot: dict[str, tuple[int, int, int, int]]) -> int:
     return max(_RIGHT_MARGIN, left + max(1, left // 4))
 
 
-def compute_chat_panel_layout(width: int, height: int, snapshot: dict[str, tuple[int, int, int, int]], *, preferred: dict[str, tuple[int, int]] | None = None) -> dict[str, ControlRect]:
+def compute_chat_panel_layout(width: int, height: int, snapshot: dict[str, tuple[int, int, int, int]], *, preferred: dict[str, tuple[int, int]] | None = None, split_acp_row: bool = False) -> dict[str, ControlRect]:
     """Pure layout: bottom band anchored near the bottom, transcript fills the rest.
 
     *preferred* holds measured (width, height) of controls whose text sets their
@@ -116,7 +116,7 @@ def compute_chat_panel_layout(width: int, height: int, snapshot: dict[str, tuple
         layouts["backend_indicator"] = ControlRect(ind_x, iy, ind_w, ih)
     _share_button_row(layouts, snapshot, width, right_margin)
     _fit_base_size_row(layouts, snapshot, width, right_margin, (preferred or {}).get("base_size_input"))
-    _fit_model_selector_row(layouts, snapshot, width, right_margin)
+    _fit_model_selector_row(layouts, snapshot, width, right_margin, split_acp_row=split_acp_row)
     return layouts
 
 
@@ -170,8 +170,15 @@ def _fit_base_size_row(layouts: dict[str, ControlRect], snapshot: dict[str, tupl
         layouts["aspect_ratio_selector"] = ControlRect(ax, aspect.y, aw, aspect.height)
 
 
-def _fit_model_selector_row(layouts: dict[str, ControlRect], snapshot: dict[str, tuple[int, int, int, int]], width: int, right_margin: int) -> None:
-    """Split the model row between model_selector and reasoning_effort dropdown."""
+def _fit_model_selector_row(layouts: dict[str, ControlRect], snapshot: dict[str, tuple[int, int, int, int]], width: int, right_margin: int, *, split_acp_row: bool = False) -> None:
+    """Split the model row between model_selector and reasoning_effort dropdown.
+
+    With *split_acp_row* (external ACP backend with both Agent and Model
+    selectors populated), the row instead carries agent_selector | model_selector
+    | btn_new_session side by side; reasoning_effort stays parked in its slot,
+    hidden. Without it, the Agent dropdown shares the model selector's fitted
+    rect and the New session button shares the reasoning slot on its right.
+    """
     ms = layouts.get("model_selector")
     re_name = "reasoning_effort_selector"
     if ms is None or re_name not in layouts:
@@ -188,6 +195,23 @@ def _fit_model_selector_row(layouts: dict[str, ControlRect], snapshot: dict[str,
     re_x = col_right - re_w
     if re_x < ms.x + 20:
         re_x = ms.x + 20
+    if split_acp_row and "agent_selector" in layouts and "btn_new_session" in layouts:
+        new_w = snapshot.get("btn_new_session", (0, 0, re_w, 0))[2] or re_w
+        avail = col_right - ms.x - 2 * gap
+        new_w = max(20, min(new_w, max(20, avail // 3)))
+        remaining = avail - new_w
+        agent_w = max(20, remaining * 2 // 5)
+        model_x = ms.x + agent_w + gap
+        model_w = max(20, (col_right - new_w - gap) - model_x)
+        if model_w <= 20 and agent_w > 20:
+            agent_w = max(20, col_right - new_w - 2 * gap - 20)
+            model_x = ms.x + agent_w + gap
+            model_w = max(20, (col_right - new_w - gap) - model_x)
+        layouts["agent_selector"] = ControlRect(ms.x, ms.y, agent_w, ms.height)
+        layouts["model_selector"] = ControlRect(model_x, ms.y, model_w, ms.height)
+        layouts["btn_new_session"] = ControlRect(col_right - new_w, ms.y, new_w, ms.height)
+        layouts[re_name] = ControlRect(re_x, ms.y, re_w, ms.height)
+        return
     mw = max(20, re_x - gap - ms.x)
     layouts["model_selector"] = ControlRect(ms.x, ms.y, mw, ms.height)
     layouts[re_name] = ControlRect(re_x, ms.y, re_w, ms.height)
@@ -271,6 +295,9 @@ class PanelResizeListener(BaseWindowListener):
     _viewport_w: int
     _restore_focus: Any
     _pending_win: Any
+    # Set by the panel factory when an ACP backend populates both the Agent
+    # and Model selectors, so the selector row splits three ways.
+    acp_split_row: bool
     last_response_rect: tuple[int, int, int, int] | None
     on_control_replaced: Any
 
@@ -284,6 +311,7 @@ class PanelResizeListener(BaseWindowListener):
         self._pending_win = None
         self._parent_window = None
         self._viewport_w = 0
+        self.acp_split_row = False
         self.last_response_rect = None
         self.on_control_replaced = None
 
@@ -391,7 +419,7 @@ class PanelResizeListener(BaseWindowListener):
             log.warning("_relayout: no snapshot, skip")
             return
 
-        layouts = compute_chat_panel_layout(w, h, snapshot, preferred=self._preferred)
+        layouts = compute_chat_panel_layout(w, h, snapshot, preferred=self._preferred, split_acp_row=self.acp_split_row)
 
         for name, rect in layouts.items():
             ctrl = self._c.get(name)
