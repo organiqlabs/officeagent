@@ -1570,3 +1570,54 @@ def test_page_set_columns_noop_when_spacing_omitted_and_count_matches() -> None:
     assert res == {"status": "ok", "style_name": "Standard", "column_count": 2, "spacing_mm": 7.0}
     text_columns.setColumnCount.assert_not_called()
     style.setPropertyValue.assert_not_called()
+
+
+def _page_style_mock_doc():
+    doc = MagicMock()
+    families, page_styles, style = MagicMock(), MagicMock(), MagicMock()
+    doc.getStyleFamilies.return_value = families
+    families.getByName.return_value = page_styles
+    page_styles.hasByName.return_value = True
+    page_styles.getByName.return_value = style
+    style.getPropertyValue.side_effect = lambda name: True if name in ("HeaderIsOn", "FooterIsOn") else MagicMock()
+    return doc, style
+
+
+def test_page_set_background_graphic_applies_after_specs(tmp_path):
+    image = tmp_path / "bg.png"
+    image.write_bytes(b"\x89PNG")
+    doc, style = _page_style_mock_doc()
+    res = PageSetStyleProperties().execute(
+        TestingFactory.create_context(doc=doc, doc_type="writer"),
+        style="Standard",
+        back_graphic_path=str(image),
+        back_graphic_location="left_top",
+        header_is_on=True,
+        header_back_graphic_path=str(image),
+    )
+    assert res["status"] == "ok", res
+    calls = [c.args for c in style.setPropertyValue.call_args_list]
+    assert any(c[0] == "BackGraphicURL" and str(c[1]).endswith("/bg.png") for c in calls)
+    assert any(c[0] == "HeaderBackGraphicURL" for c in calls)
+    assert "back_graphic_url" in res["updated"] and "header_back_graphic_url" in res["updated"]
+    # HeaderIsOn from the spec loop is written before the header graphic.
+    names = [c[0] for c in calls]
+    assert names.index("HeaderIsOn") < names.index("HeaderBackGraphicURL")
+
+
+def test_page_set_background_graphic_validation(tmp_path):
+    doc, style = _page_style_mock_doc()
+    ctx = TestingFactory.create_context(doc=doc, doc_type="writer")
+    tool = PageSetStyleProperties()
+    assert tool.execute(ctx, style="Standard", back_graphic_path=str(tmp_path / "missing.png"))["code"] == "INVALID_PARAM"
+    assert tool.execute(ctx, style="Standard", back_graphic_url="https://example.com/bg.png")["code"] == "INVALID_PARAM"
+    assert tool.execute(ctx, style="Standard", clear_back_graphic=True, back_graphic_path=str(tmp_path / "x.png"))["code"] == "INVALID_PARAM"
+    style.setPropertyValue.assert_not_called()
+
+
+def test_page_set_background_graphic_clear():
+    doc, style = _page_style_mock_doc()
+    res = PageSetStyleProperties().execute(TestingFactory.create_context(doc=doc, doc_type="writer"), style="Standard", clear_back_graphic=True)
+    assert res["status"] == "ok", res
+    calls = [c.args for c in style.setPropertyValue.call_args_list]
+    assert ("BackGraphicURL", "") in calls

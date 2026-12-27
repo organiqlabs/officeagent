@@ -23,8 +23,12 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 from typing import TYPE_CHECKING, Any
+from urllib.parse import unquote, urlparse
+from urllib.request import pathname2url
 
+import uno
 from com.sun.star.style.BreakType import PAGE_BEFORE
 from com.sun.star.style.PageStyleLayout import ALL, LEFT, MIRRORED, RIGHT
 from com.sun.star.text.TextContentAnchorType import AT_CHARACTER
@@ -77,6 +81,43 @@ def _page_style_layout_to_uno(val: Any) -> Any:
     if val not in (0, 1, 2, 3):
         raise ValueError("page_style_layout must be 0=ALL, 1=LEFT, 2=RIGHT, or 3=MIRRORED.")
     return (ALL, LEFT, RIGHT, MIRRORED)[val]
+
+
+_GRAPHIC_LOCATIONS = ("none", "left_top", "left_middle", "left_bottom", "middle_top", "middle_middle", "middle_bottom", "right_top", "right_middle", "right_bottom")
+
+
+def _pg_enum_name(value: Any) -> str:
+    """Member name of a pyuno enum value (``CENTER`` from ``(…)('CENTER')``)."""
+    raw = getattr(value, "value", value)
+    if isinstance(raw, str) and raw:
+        return raw.lower()
+    text = str(value)
+    start = text.find("('")
+    if start >= 0:
+        end = text.find("')", start)
+        if end > start:
+            return text[start + 2 : end].lower()
+    return ""
+
+
+def _page_graphic_url(kwargs: dict[str, Any], prefix: str) -> tuple[str | None, dict[str, Any] | None]:
+    """Validated file:// URL from <prefix>graphic_path/<prefix>graphic_url."""
+    path = str(kwargs.get(f"{prefix}graphic_path") or "").strip()
+    url = str(kwargs.get(f"{prefix}graphic_url") or "").strip()
+    if path and url:
+        return None, make_tool_error("Pass only one of %sgraphic_path and %sgraphic_url." % (prefix, prefix), code="INVALID_PARAM", parameter=f"{prefix}graphic_path")
+    if path:
+        if not os.path.isfile(path):
+            return None, make_tool_error("Graphic file not found: %s" % path, code="INVALID_PARAM", parameter=f"{prefix}graphic_path")
+        return "file://" + pathname2url(os.path.abspath(path)), None
+    if url:
+        parsed = urlparse(url)
+        if parsed.scheme != "file":
+            return None, make_tool_error("Only local graphic files are supported: %sgraphic_url must be a file:// URL (or use %sgraphic_path)." % (prefix, prefix), code="INVALID_PARAM", parameter=f"{prefix}graphic_url")
+        if not os.path.isfile(unquote(parsed.path)):
+            return None, make_tool_error("Graphic file not found: %s" % unquote(parsed.path), code="INVALID_PARAM", parameter=f"{prefix}graphic_url")
+        return url, None
+    return None, None
 
 
 def _page_color_to_uno(val: Any) -> int:
@@ -585,6 +626,18 @@ def get_page_style_properties(doc: Any, style_name: str = "Standard") -> dict[st
             props[kwarg] = _page_style_layout_to_int(val)
         else:
             props[kwarg] = val
+    # Background graphics read back as loaded XGraphic objects, so report
+    # presence/location/filter instead of the object itself. Header/footer
+    # props read None until the region is enabled.
+    for prefix, key_prefix in (("", "back"), ("Header", "header_back"), ("Footer", "footer_back")):
+        graphic = uno_read(lambda p=prefix: style.getPropertyValue(f"{p}BackGraphicURL"), None)
+        props[f"{key_prefix}_graphic"] = graphic is not None
+        location = _pg_enum_name(uno_read(lambda p=prefix: style.getPropertyValue(f"{p}BackGraphicLocation"), None))
+        if location:
+            props[f"{key_prefix}_graphic_location"] = location
+        graphic_filter = uno_read(lambda p=prefix: style.getPropertyValue(f"{p}BackGraphicFilter"), None)
+        if graphic_filter:
+            props[f"{key_prefix}_graphic_filter"] = str(graphic_filter)
     return {"status": "ok", "properties": props}
 
 
@@ -709,6 +762,21 @@ class PageSetStyleProperties(ToolWriterPageBase):
             "footer_body_distance_mm": {"type": "number", "description": "Spacing from footer to body in mm."},
             "back_color": color_param("Page background color (hex: #FF0000 or name: yellow). -1 or 'transparent' for no fill."),
             "back_transparent": {"type": "boolean", "description": "Make background transparent."},
+            "back_graphic_path": {"type": "string", "description": "Local image file for the page background graphic (must exist)."},
+            "back_graphic_url": {"type": "string", "description": "file:// URL for the page background graphic (alternative to back_graphic_path)."},
+            "back_graphic_filter": {"type": "string", "description": "Import filter name for the background graphic (usually omitted; LibreOffice guesses from the file)."},
+            "back_graphic_location": {"type": "string", "enum": list(_GRAPHIC_LOCATIONS), "description": "Background graphic placement within the page area."},
+            "clear_back_graphic": {"type": "boolean", "description": "Remove the page background graphic."},
+            "header_back_graphic_path": {"type": "string", "description": "Local image file for the header background graphic (header must be on)."},
+            "header_back_graphic_url": {"type": "string", "description": "file:// URL for the header background graphic (alternative to header_back_graphic_path)."},
+            "header_back_graphic_filter": {"type": "string", "description": "Import filter name for the header background graphic."},
+            "header_back_graphic_location": {"type": "string", "enum": list(_GRAPHIC_LOCATIONS), "description": "Header background graphic placement."},
+            "clear_header_back_graphic": {"type": "boolean", "description": "Remove the header background graphic."},
+            "footer_back_graphic_path": {"type": "string", "description": "Local image file for the footer background graphic (footer must be on)."},
+            "footer_back_graphic_url": {"type": "string", "description": "file:// URL for the footer background graphic (alternative to footer_back_graphic_path)."},
+            "footer_back_graphic_filter": {"type": "string", "description": "Import filter name for the footer background graphic."},
+            "footer_back_graphic_location": {"type": "string", "enum": list(_GRAPHIC_LOCATIONS), "description": "Footer background graphic placement."},
+            "clear_footer_back_graphic": {"type": "boolean", "description": "Remove the footer background graphic."},
             "numbering_type": {"type": "integer", "description": f"com.sun.star.style.NumberingType short ({', '.join(f'{k}={PAGE_NUMBER_NUMBERING_TYPE_NAMES[k]}' for k in (0, 1, 2, 3, 4))})."},
             "footnote_height_mm": {"type": "number", "description": "Max footnote area height in mm."},
             "register_paragraph_style": {"type": "string", "description": "Register true reference style."},
@@ -732,6 +800,39 @@ class PageSetStyleProperties(ToolWriterPageBase):
         blocked = _disable_blocked_by_content(doc, style, kwargs)
         if blocked:
             return self._tool_error(blocked)
+
+        # Background graphics validate before any UNO write: files must
+        # exist, header/footer graphics need their region on (LibreOffice
+        # silently drops them otherwise), and clear cannot combine with a
+        # new graphic in the same scope.
+        graphic_jobs: list[tuple[str, str, Any]] = []
+        for scope_prop, param_prefix, on_param in (("", "back_", None), ("Header", "header_back_", "header_is_on"), ("Footer", "footer_back_", "footer_is_on")):
+            graphic_url, graphic_err = _page_graphic_url(kwargs, param_prefix)
+            if graphic_err is not None:
+                return graphic_err
+            graphic_filter = kwargs.get(f"{param_prefix}graphic_filter")
+            graphic_location = str(kwargs.get(f"{param_prefix}graphic_location") or "").strip().lower()
+            clear_graphic = kwargs.get(f"clear_{param_prefix}graphic") is True
+            if graphic_location and graphic_location not in _GRAPHIC_LOCATIONS:
+                return self._tool_error("%sgraphic_location must be one of: %s." % (param_prefix, ", ".join(_GRAPHIC_LOCATIONS)), code="INVALID_PARAM", parameter=f"{param_prefix}graphic_location")
+            if clear_graphic and (graphic_url is not None or graphic_filter is not None or graphic_location):
+                return self._tool_error("clear_%sgraphic cannot be combined with a new %sgraphic in the same call." % (param_prefix, param_prefix), code="INVALID_PARAM", parameter=f"clear_{param_prefix}graphic")
+            if on_param is not None and (graphic_url is not None or graphic_filter is not None or graphic_location):
+                region_on = kwargs.get(on_param) is True or (kwargs.get(on_param) is None and uno_read(lambda p=on_param: style.getPropertyValue(p) is True, False))
+                if not region_on:
+                    return self._tool_error(
+                        "%s background graphic requires the %s to be on; pass %s=true in this call or enable it first (LibreOffice silently drops graphics for a disabled region)." % (param_prefix, on_param.removesuffix("_is_on"), on_param),
+                        code="INVALID_PARAM",
+                        parameter=f"{param_prefix}graphic_path",
+                    )
+            if clear_graphic:
+                graphic_jobs.append((f"clear_{param_prefix}graphic", f"{scope_prop}BackGraphicURL", ""))
+            if graphic_url is not None:
+                graphic_jobs.append((f"{param_prefix}graphic_url", f"{scope_prop}BackGraphicURL", graphic_url))
+            if graphic_filter is not None:
+                graphic_jobs.append((f"{param_prefix}graphic_filter", f"{scope_prop}BackGraphicFilter", str(graphic_filter)))
+            if graphic_location:
+                graphic_jobs.append((f"{param_prefix}graphic_location", f"{scope_prop}BackGraphicLocation", uno.Enum("com.sun.star.style.GraphicLocation", graphic_location.upper())))
 
         # type/enum checks are done by the tool schema in ToolRegistry
         # Convert before any UNO write. _mm_to_hmm, _page_style_layout_to_uno and
@@ -777,6 +878,17 @@ class PageSetStyleProperties(ToolWriterPageBase):
 
         # Write remaining properties in spec order, stopping at first failure.
         for label, uno_prop, val in pending:
+            try:
+                style.setPropertyValue(uno_prop, val)
+                updated.append(label)
+            except Exception as e:
+                if is_disposal(e):
+                    raise
+                return fail(label, e)
+
+        # Background graphics last: header/footer toggles from the pending
+        # loop are already in effect, so their graphics are not dropped.
+        for label, uno_prop, val in graphic_jobs:
             try:
                 style.setPropertyValue(uno_prop, val)
                 updated.append(label)
