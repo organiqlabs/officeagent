@@ -284,7 +284,9 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                 'slideshow_stop'],
     'embedded': ['embedded_insert'],
     'errors': ['detect_errors', 'evaluate_formula'],
-    'fields': [   'document_get_properties',
+    'fields': [   'document_get_font_embedding',
+                  'document_get_properties',
+                  'document_set_font_embedding',
                   'document_set_properties',
                   'field_delete',
                   'field_insert',
@@ -495,6 +497,7 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'design_list': ('design', 'list'),
     'detect_errors': ('calc', 'detect_errors'),
     'document_export': ('document', 'export'),
+    'document_get_font_embedding': ('document', 'get_font_embedding'),
     'document_get_properties': ('document', 'get_properties'),
     'document_list_open': ('document', 'list_open'),
     'document_macro_list': ('document', 'macro_list'),
@@ -502,6 +505,7 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'document_open': ('document', 'open'),
     'document_redo': ('document', 'redo'),
     'document_save': ('document', 'save'),
+    'document_set_font_embedding': ('document', 'set_font_embedding'),
     'document_set_properties': ('document', 'set_properties'),
     'document_undo': ('document', 'undo'),
     'embedded_insert': ('embedded', 'insert'),
@@ -1274,6 +1278,10 @@ class _DocumentProxy:
         """
         return _result(call_host_tool("document_export", path=path, sheet=sheet, page=page))
 
+    def get_font_embedding(self) -> _Item:
+        """Read font-embedding settings: whether fonts are embedded in the file, which script subsets and system fonts are included, and whether only used fonts are embedded."""
+        return _result(call_host_tool("document_get_font_embedding"))
+
     def get_properties(self) -> _Item:
         """Read document metadata: title, subject, author, description, keywords, and custom user-defined properties. Internal OfficeAgent product properties are listed by name only."""
         return _result(call_host_tool("document_get_properties"))
@@ -1322,6 +1330,19 @@ class _DocumentProxy:
             path (optional): Optional target absolute file path or file:// URL. Omit to save in place.
         """
         return _result(call_host_tool("document_save", path=path))
+
+    def set_font_embedding(self, *, embed_fonts: bool | None = None, embed_latin_script_fonts: bool | None = None, embed_asian_script_fonts: bool | None = None, embed_complex_script_fonts: bool | None = None, embed_system_fonts: bool | None = None, embed_only_used_fonts: bool | None = None) -> _Item:
+        """Update font-embedding settings. Pass only the settings to change. embed_fonts turns embedding on/off; the script subset and system-font flags only take effect while embedding is on; embed_only_used_fonts embeds just the fonts the document uses.
+
+        Args:
+            embed_fonts (optional): Embed fonts in the document file.
+            embed_latin_script_fonts (optional): Embed fonts for Latin script text.
+            embed_asian_script_fonts (optional): Embed fonts for Asian script text.
+            embed_complex_script_fonts (optional): Embed fonts for complex-script (RTL) text.
+            embed_system_fonts (optional): Also embed system fonts.
+            embed_only_used_fonts (optional): Embed only the fonts actually used in the document.
+        """
+        return _result(call_host_tool("document_set_font_embedding", embed_fonts=embed_fonts, embed_latin_script_fonts=embed_latin_script_fonts, embed_asian_script_fonts=embed_asian_script_fonts, embed_complex_script_fonts=embed_complex_script_fonts, embed_system_fonts=embed_system_fonts, embed_only_used_fonts=embed_only_used_fonts))
 
     def set_properties(self, *, title: str | None = None, subject: str | None = None, author: str | None = None, description: str | None = None, keywords: list[str] | None = None, user_defined: dict[str, Any] | None = None, remove_user_defined: list[str] | None = None) -> _Item:
         """Update document metadata. Pass only fields to change. Empty string clears a built-in text field; an empty keywords array clears keywords. User-defined values must be strings.
@@ -3734,7 +3755,7 @@ class _StyleProxy:
         return _result(call_host_tool("style_list", family=family))
 
     def update(self, style: str, *, family: str = 'ParagraphStyles', parent_style: str | None = None, property_updates: dict[str, Any] | None = None) -> _Item:
-        """Update the properties of an existing style. Provide 'family' (ParagraphStyles or CharacterStyles), 'style', and 'property_updates': a dictionary of UNO property names to values (e.g. {'CharColor': '#FF0000', 'CharWeight': 150, 'ParaAdjust': 'center'}). ParaAdjust is left/center/right/justify, not 0/1/2/3. Colors can be provided as hex strings or integers. Struct properties take an object of fields: ParaLineSpacing {'Mode': 'prop'|'minimum'|'leading'|'fix', 'Height': N} (Height is a percent for prop -- 150 is 1.5 lines -- and 1/100 mm for the others); the border properties (Left/Right/Top/BottomBorder, and the Char* ones) take a BorderLine2 object (Color is a hex string or -1; line widths are 1/100 mm); ParaTabStops takes a list of TabStop objects (Position in 1/100 mm; Alignment LEFT, CENTER, RIGHT, or DECIMAL). Para*Margin and ParaFirstLineIndent are 1/100 mm (1 inch = 2540). Colors also accept -1 / automatic / transparent for automatic or no fill. CharWeight: 100 normal, 150 bold. CharHeight is in points. CharStrikeout: 0=None, 1=Single, 2=Double. CharCaseMap: 0=None, 1=Uppercase, 2=Lowercase, 3=Title, 4=SmallCaps. CharPosture (com.sun.star.awt.FontSlant): 0=None, 1=Oblique, 2=Italic. CharWordMode: underline/strikeout applies only to words. DropCapFormat fields: Lines, Count, Distance. You can also update the 'parent_style' separately. style_create's property_updates takes the same keys and value forms.
+        """Update the properties of an existing style. Provide 'family' (ParagraphStyles or CharacterStyles), 'style', and 'property_updates': a dictionary of UNO property names to values (e.g. {'CharColor': '#FF0000', 'CharWeight': 150, 'ParaAdjust': 'center'}). ParaAdjust is left/center/right/justify, not 0/1/2/3. Colors can be provided as hex strings or integers. Struct properties take an object of fields: ParaLineSpacing {'Mode': 'prop'|'minimum'|'leading'|'fix', 'Height': N} (Height is a percent for prop -- 150 is 1.5 lines -- and 1/100 mm for the others); the border properties (Left/Right/Top/BottomBorder, and the Char* ones) take a BorderLine2 object (Color is a hex string or -1; line widths are 1/100 mm); ParaTabStops takes a list of TabStop objects (Position in 1/100 mm; Alignment LEFT, CENTER, RIGHT, or DECIMAL). Para*Margin and ParaFirstLineIndent are 1/100 mm (1 inch = 2540). Colors also accept -1 / automatic / transparent for automatic or no fill. CharWeight: 100 normal, 150 bold. CharHeight is in points. CharStrikeout: 0=None, 1=Single, 2=Double. CharCaseMap: 0=None, 1=Uppercase, 2=Lowercase, 3=Title, 4=SmallCaps. CharPosture (com.sun.star.awt.FontSlant): 0=None, 1=Oblique, 2=Italic. CharRelief: 0=None, 1=Engraved, 2=Embossed. CharKerning is 1/100 mm (negative tightens), CharAutoKerning on/off, CharEscapement a percent offset (33 super, -33 sub) with CharEscapementHeight its percent size. Justified spacing: ParaWordSpacing/Minimum/Maximum are percents, ParaLetterSpacingMinimum/Maximum are 1/100 mm. CharWordMode: underline/strikeout applies only to words. DropCapFormat fields: Lines, Count, Distance. You can also update the 'parent_style' separately. style_create's property_updates takes the same keys and value forms.
 
         Args:
             style (required): Name of the style to modify (e.g., 'Heading 1', 'Source Text').

@@ -365,3 +365,37 @@ def test_style_update_after_get_info_preserves_inherited_properties_uno(ctx, doc
     assert res["status"] == "ok", res
     assert "CharFontName" in res.get("unchanged_inherited", []), res
     assert h1.getPropertyState("CharFontName").value == "DEFAULT_VALUE"
+
+
+@native_test
+@with_native_doc("writer")
+def test_style_create_and_get_info_typography_uno(ctx, doc):
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    para_styles = doc.getStyleFamilies().getByName("ParagraphStyles")
+    if para_styles.hasByName("WaTypo"):
+        para_styles.removeByName("WaTypo")
+    try:
+        created = StyleCreate().execute(
+            tool_ctx,
+            style="WaTypo",
+            family="ParagraphStyles",
+            property_updates={"CharKerning": 20, "CharAutoKerning": False, "CharRelief": 2, "CharEscapement": 33, "CharEscapementHeight": 58, "ParaWordSpacingMaximum": 200, "ParaLetterSpacingMinimum": 50},
+        )
+        assert created["status"] == "ok", created
+
+        info = StyleGetInfo().execute(tool_ctx, style="WaTypo", family="ParagraphStyles")
+        assert info["status"] == "ok", info
+        # Kerning stores through twips in LibreOffice (20 reads back 19).
+        assert abs(info["CharKerning"] - 20) <= 2
+        assert info["CharAutoKerning"] is False
+        assert info["CharRelief"] == 2
+        assert info["CharEscapement"] == 33
+        assert info["CharEscapementHeight"] == 58
+        assert info["ParaWordSpacingMaximum"] == 200
+        assert info["ParaLetterSpacingMinimum"] == 50
+
+        bad = StyleUpdate().execute(tool_ctx, style="WaTypo", family="ParagraphStyles", property_updates={"CharRelief": 3})
+        assert "CharRelief" in bad.get("failed_properties", {}), bad
+    finally:
+        if para_styles.hasByName("WaTypo"):
+            para_styles.removeByName("WaTypo")

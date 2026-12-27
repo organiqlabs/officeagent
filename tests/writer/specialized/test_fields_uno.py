@@ -313,3 +313,25 @@ def test_fields_insert_refuses_other_authors_insertion_and_format_change_uno(ctx
 
     reject_all_changes(doc, ctx)
     assert find_first(doc, "bold").getPropertyValue("CharWeight") == 100.0
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_document_font_embedding_uno(ctx, doc):
+    from plugin.writer.specialized.fields import DocumentFontEmbeddingGet, DocumentFontEmbeddingSet
+
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    got = DocumentFontEmbeddingGet().execute(tool_ctx)
+    assert got["status"] == "ok", got
+    assert got["font_embedding"]["embed_fonts"] is False
+
+    res = DocumentFontEmbeddingSet().execute(tool_ctx, embed_fonts=True, embed_only_used_fonts=True)
+    assert res["status"] == "ok", res
+
+    settings = doc.createInstance("com.sun.star.document.Settings")
+    assert settings.getPropertyValue("EmbedFonts") is True
+    assert settings.getPropertyValue("EmbedOnlyUsedFonts") is True
+
+    got = DocumentFontEmbeddingGet().execute(tool_ctx)
+    assert got["font_embedding"]["embed_fonts"] is True
+    assert got["font_embedding"]["embed_only_used_fonts"] is True
