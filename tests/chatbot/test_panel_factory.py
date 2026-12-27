@@ -917,7 +917,12 @@ def test_update_backend_indicator_opencode_lists_only_named_agents():
     listener._acp_backend = backend
     el.send_listener = listener
 
-    with patch("plugin.chatbot.panel_factory.get_config", side_effect=lambda key: "opencode" if key == "agent_backend.backend_id" else ""), patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)), patch("plugin.acp.acp_backend.known_session_model_choices", return_value=()), patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items:
+    with (
+        patch("plugin.chatbot.panel_factory.get_config", side_effect=lambda key: "opencode" if key == "agent_backend.backend_id" else ""),
+        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)),
+        patch("plugin.acp.acp_backend.known_session_model_choices", return_value=()),
+        patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items,
+    ):
         el._update_backend_indicator(root)
 
     mock_items.assert_called_once_with(controls["agent_selector"], ["Research Software Engineer", "probabilist"])
@@ -1067,11 +1072,7 @@ def test_model_selector_sync_applies_acp_model_to_retained_backend():
     captured = {}
     model_ctrl.addItemListener.side_effect = lambda lst: captured.update(listener=lst)
 
-    with (
-        patch("plugin.chatbot.config_ui_helpers.sync_sidebar_model_selector", return_value="m-two") as mock_sync,
-        patch("plugin.chatbot.panel_factory.get_config", return_value="opencode"),
-        patch("plugin.framework.worker_pool.run_in_background") as mock_bg,
-    ):
+    with patch("plugin.chatbot.config_ui_helpers.sync_sidebar_model_selector", return_value="m-two") as mock_sync, patch("plugin.chatbot.panel_factory.get_config", return_value="opencode"), patch("plugin.framework.worker_pool.run_in_background") as mock_bg:
         el._wire_model_selectors({"model_selector": model_ctrl})
         captured["listener"].on_item_state_changed(MagicMock())
         assert mock_bg.call_count == 1

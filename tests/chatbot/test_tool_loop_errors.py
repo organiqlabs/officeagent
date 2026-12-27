@@ -507,7 +507,12 @@ def test_send_setup_does_not_pump_vcl_or_run_queued_work(test_instance, mock_get
     test_instance._start_tool_calling_async = MagicMock()
     toolkit = MagicMock()
 
-    with patch("plugin.chatbot.tool_loop.get_toolkit", return_value=toolkit), patch.object(queue_executor.main, "process_queue") as pq, patch("plugin.chatbot.tool_loop.sync_sidebar_model_selector", return_value=None), patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=False):
+    with (
+        patch("plugin.chatbot.tool_loop.get_toolkit", return_value=toolkit),
+        patch.object(queue_executor.main, "process_queue") as pq,
+        patch("plugin.chatbot.tool_loop.sync_sidebar_model_selector", return_value=None),
+        patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=False),
+    ):
         test_instance._do_send_chat_with_tools("hello", MagicMock(), "writer")
 
     toolkit.processEventsToIdle.assert_not_called()

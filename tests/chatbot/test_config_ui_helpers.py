@@ -234,9 +234,7 @@ def test_sync_sidebar_model_selector_branches_on_active_backend():
     def acp_config(key, default=None):
         return {"agent_backend.backend_id": "opencode", "agent_backend.model": ""}.get(key, default)
 
-    with patch("plugin.chatbot.config_ui_helpers.get_config", side_effect=acp_config), patch("plugin.chatbot.config_ui_helpers.save") as mock_save, patch(
-        "plugin.chatbot.config_ui_helpers.sync_sidebar_text_model"
-    ) as text_sync:
+    with patch("plugin.chatbot.config_ui_helpers.get_config", side_effect=acp_config), patch("plugin.chatbot.config_ui_helpers.save") as mock_save, patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model") as text_sync:
         assert sync_sidebar_model_selector(ctrl, backend) == "m-one"
         mock_save.assert_called_once_with({"agent_backend.model": "m-one"})
         text_sync.assert_not_called()
@@ -244,9 +242,7 @@ def test_sync_sidebar_model_selector_branches_on_active_backend():
     def builtin_config(key, default=None):
         return {"agent_backend.backend_id": "builtin"}.get(key, default)
 
-    with patch("plugin.chatbot.config_ui_helpers.get_config", side_effect=builtin_config), patch(
-        "plugin.chatbot.config_ui_helpers.sync_sidebar_text_model", return_value="endpoint-model"
-    ) as text_sync:
+    with patch("plugin.chatbot.config_ui_helpers.get_config", side_effect=builtin_config), patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model", return_value="endpoint-model") as text_sync:
         assert sync_sidebar_model_selector(ctrl, backend) == "endpoint-model"
         text_sync.assert_called_once_with(ctrl)
 

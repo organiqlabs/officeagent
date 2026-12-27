@@ -2437,9 +2437,7 @@ class TestSessionModelSelection:
         conn = _mock_conn()
         backend._conn = conn
         backend._session_id = "sess-oc"
-        backend._model_choices = _model_choices(
-            {"models": {"availableModels": [{"modelId": "m-one", "name": "Model One"}, {"modelId": "m-two", "name": "Model Two"}], "currentModelId": "m-one"}}
-        )
+        backend._model_choices = _model_choices({"models": {"availableModels": [{"modelId": "m-one", "name": "Model One"}, {"modelId": "m-two", "name": "Model Two"}], "currentModelId": "m-one"}})
         calls: list[tuple[str, dict]] = []
 
         def send_request(method, params=None, timeout=120):
@@ -2472,9 +2470,7 @@ class TestSessionModelSelection:
     def test_current_session_model_prefers_configured_offered_pick(self):
         backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
         backend.backend_id = "opencode"
-        backend._model_choices = _model_choices(
-            {"configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "One"}, {"value": "m-two", "name": "Two"}]}]}
-        )
+        backend._model_choices = _model_choices({"configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "One"}, {"value": "m-two", "name": "Two"}]}]})
         with patch("plugin.framework.config.get_config", return_value="Two"):
             assert backend.current_session_model() == "m-two"
         with patch("plugin.framework.config.get_config", return_value="not-offered"):

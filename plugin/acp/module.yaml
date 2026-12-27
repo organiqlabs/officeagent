@@ -63,7 +63,7 @@ config:
     default: ""
     widget: combo
     label: Model
-    helper: "Model the selected agent offers (the list fills with the models it advertised in your last session; typing an id or name such as gemini-4-argon-medium, grok-4.6 or devstral-small also works). Empty keeps the agent's current model. Not used by Built-in."
+    helper: "Model the selected agent offers (the list fills with the models it advertised in your last session; typing an id or name such as gemini-4-argon-medium, grok-4.6 or devstral-small also works). The sidebar Model selector writes this same setting. Empty keeps the agent's current model. Not used by Built-in."
 
   mode:
     type: string

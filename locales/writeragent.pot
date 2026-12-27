@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 19:59+0100\n"
+"POT-Creation-Date: 2026-12-27 20:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1406,6 +1406,10 @@ msgstr ""
 
 #: plugin/chatbot/panel_factory.py
 msgid "Switch agent (like OpenCode Tab)"
+msgstr ""
+
+#: plugin/chatbot/panel_factory.py
+msgid "Model for the selected agent"
 msgstr ""
 
 #: plugin/chatbot/panel_factory.py
@@ -6120,8 +6124,9 @@ msgstr ""
 msgid ""
 "Model the selected agent offers (the list fills with the models it "
 "advertised in your last session; typing an id or name such as "
-"gemini-4-argon-medium, grok-4.6 or devstral-small also works). Empty keeps "
-"the agent's current model. Not used by Built-in."
+"gemini-4-argon-medium, grok-4.6 or devstral-small also works). The sidebar "
+"Model selector writes this same setting. Empty keeps the agent's current "
+"model. Not used by Built-in."
 msgstr ""
 
 msgid "STT Provider"
