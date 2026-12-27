@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.acp.acp_backend import ACPBackend, _AGENT_TERMINATED, _ModelChoices, _TurnStopped, _is_terminated_banner, _match_choice, _mode_selection, _model_choices, _model_selection, _split_cli_args, _tool_stream_kind, known_session_models
+from plugin.acp.acp_backend import ACPBackend, _AGENT_TERMINATED, _ModelChoices, _TurnStopped, _is_terminated_banner, _match_choice, _mode_selection, _model_choices, _model_selection, _split_cli_args, _tool_stream_kind, known_session_model_choices, known_session_models
 from plugin.acp.acp_connection import ACPTimeoutError
 from plugin.acp.registry import ClaudeBackend, GrokBackend, HermesBackend, OpenCodeBackend, AntigravityBackend
 from plugin.framework.errors import ToolExecutionError
@@ -2431,6 +2431,55 @@ class TestSessionModelSelection:
         backend._session_id = None
         assert backend.set_agent_mode("build") is False
 
+    def test_set_session_model_applies_now_and_defers_while_sending(self):
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        conn = _mock_conn()
+        backend._conn = conn
+        backend._session_id = "sess-oc"
+        backend._model_choices = _model_choices(
+            {"models": {"availableModels": [{"modelId": "m-one", "name": "Model One"}, {"modelId": "m-two", "name": "Model Two"}], "currentModelId": "m-one"}}
+        )
+        calls: list[tuple[str, dict]] = []
+
+        def send_request(method, params=None, timeout=120):
+            calls.append((method, params or {}))
+            return {}
+
+        conn.send_request.side_effect = send_request
+        with patch("plugin.framework.config.get_config", return_value=""):
+            assert backend.current_session_model() == "m-one"
+            assert backend.set_session_model("Model Two") is True
+            assert calls == [("session/set_model", {"sessionId": "sess-oc", "modelId": "m-two"})]
+            assert backend.current_session_model() == "m-two"
+            # Re-selecting the current model is a no-op success.
+            assert backend.set_session_model("m-two") is True
+            assert len(calls) == 1
+            # Unknown models are not offered: no request, no state change.
+            assert backend.set_session_model("nope") is False
+            assert len(calls) == 1
+        # While a turn holds the send lock, switching defers to the next send.
+        assert backend._send_lock.acquire(blocking=False)
+        try:
+            assert backend.set_session_model("m-one") is False
+        finally:
+            backend._send_lock.release()
+        assert len(calls) == 1
+        # No live session: nothing to switch.
+        backend._session_id = None
+        assert backend.set_session_model("m-one") is False
+
+    def test_current_session_model_prefers_configured_offered_pick(self):
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        backend._model_choices = _model_choices(
+            {"configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "One"}, {"value": "m-two", "name": "Two"}]}]}
+        )
+        with patch("plugin.framework.config.get_config", return_value="Two"):
+            assert backend.current_session_model() == "m-two"
+        with patch("plugin.framework.config.get_config", return_value="not-offered"):
+            assert backend.current_session_model() == "m-one"
+
     def test_named_agents_lists_config_dir_by_name(self, tmp_path):
         agents = tmp_path / "agents"
         agents.mkdir()
@@ -2698,4 +2747,5 @@ def test_connect_spawns_initializes_and_opens_session():
     assert methods == ["initialize", "session/new"]
     assert backend._ready is True
     assert known_session_models("opencode") == ("opencode-go/muse-ember-1.1", "anthropic/claude-sonnet-5-5")
+    assert known_session_model_choices("opencode") == (("opencode-go/muse-ember-1.1", "Muse Ember"), ("anthropic/claude-sonnet-5-5", "Claude Sonnet"))
     backend.shutdown()

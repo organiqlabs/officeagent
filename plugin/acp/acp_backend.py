@@ -398,14 +398,19 @@ class _ModelChoices:
     current_mode_config_value: str | None = None
 
 
-# Last model ids each backend advertised in a session/new reply, by backend id.
-# The Settings Model selector lists these; an agent with no session yet offers none.
-_KNOWN_SESSION_MODELS: dict[str, tuple[str, ...]] = {}
+# Last model choices each backend advertised in a session/new reply, by backend id.
+# The Settings and sidebar Model selectors list these; an agent with no session yet offers none.
+_KNOWN_SESSION_MODEL_CHOICES: dict[str, tuple[tuple[str, str], ...]] = {}
 
 
 def known_session_models(backend_id: str) -> tuple[str, ...]:
     """Model ids *backend_id* last advertised to a session in this process (empty before its first turn)."""
-    return _KNOWN_SESSION_MODELS.get((backend_id or "").strip().lower(), ())
+    return tuple(mid for mid, _name in known_session_model_choices(backend_id))
+
+
+def known_session_model_choices(backend_id: str) -> tuple[tuple[str, str], ...]:
+    """(model id, label) pairs *backend_id* last advertised (empty before its first turn)."""
+    return _KNOWN_SESSION_MODEL_CHOICES.get((backend_id or "").strip().lower(), ())
 
 
 def _choice_pairs(items: Any, id_key: str, *, _recurse: bool = True) -> tuple[tuple[str, str], ...]:
@@ -912,7 +917,7 @@ class ACPBackend(AgentBackend):
                 self._model_choices = choices
                 offered = choices.model_ids or choices.config_values
                 if offered:
-                    _KNOWN_SESSION_MODELS[self.backend_id] = tuple(mid for mid, _name in offered if mid)
+                    _KNOWN_SESSION_MODEL_CHOICES[self.backend_id] = tuple((mid, name) for mid, name in offered if mid)
                 self._session_model = None
                 self._model_warn_key = None
                 self._session_mode = None
@@ -1057,6 +1062,71 @@ class ACPBackend(AgentBackend):
             choices = self._model_choices
         offered = choices.model_ids or choices.config_values
         return tuple((mid, name or mid) for mid, name in offered)
+
+    def current_session_model(self) -> str | None:
+        """Model id this session is on: the configured pick when offered, else the last applied/advertised one."""
+        with self._state_lock:
+            if self._session_model is not None:
+                applied = self._session_model
+            else:
+                applied = None
+            choices = self._model_choices
+        from plugin.framework.config import get_config
+
+        configured = str(get_config("agent_backend.model") or "").strip()
+        offered = choices.model_ids or choices.config_values
+        if configured and offered:
+            chosen = _match_choice(configured, offered)
+            if chosen is not None:
+                return chosen
+        if applied is not None:
+            return applied
+        return choices.current_model_id or choices.current_config_value
+
+    def set_session_model(self, wanted: str) -> bool:
+        """Switch the live session's model now.
+
+        Non-blocking: returns False without waiting when a turn is in flight
+        (the persisted ``agent_backend.model`` then applies on the next send
+        via ``_select_session_model``) or when there is no live session.
+        Callers persist the choice first, so the next prompt is the backstop.
+        """
+        wanted = (wanted or "").strip()
+        if not wanted or not self._send_lock.acquire(blocking=False):
+            return False
+        try:
+            with self._state_lock:
+                if self._slot_lost_locked():
+                    return False
+                conn = self._conn
+                session_id = self._session_id or ""
+                choices = self._model_choices
+                applied = self._session_model
+            if conn is None or not session_id:
+                return False
+            pick = _model_selection(choices, wanted)
+            if pick is None:
+                log.warning("model %r is not offered by %s in this session", wanted, self.display_name)
+                return False
+            method, params, chosen = pick
+            current = applied if applied is not None else (choices.current_model_id if method == "session/set_model" else choices.current_config_value)
+            if chosen == current:
+                with self._state_lock:
+                    if not self._slot_lost_locked(conn):
+                        self._session_model = chosen
+                return True
+            try:
+                sent = self._send_choice_request(conn, session_id, method, params)
+            except _TurnStopped:
+                return False
+            if not sent:
+                return False
+            with self._state_lock:
+                if not self._slot_lost_locked(conn):
+                    self._session_model = chosen
+            return True
+        finally:
+            self._send_lock.release()
 
     def agent_modes(self) -> tuple[tuple[str, str], ...]:
         """(mode id, label) pairs the current session advertised; empty before ``session/new``."""
