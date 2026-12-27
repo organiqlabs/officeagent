@@ -620,6 +620,7 @@ class OpenCodeConnectListener(_CtxDlgActionListener):
             from plugin.acp.registry import OpenCodeBackend
 
             backend = None
+            connected = False
             try:
                 backend = OpenCodeBackend()
                 connected = backend.connect()
@@ -636,6 +637,11 @@ class OpenCodeConnectListener(_CtxDlgActionListener):
                     if btn:
                         btn.getModel().Label = _("Connect OpenCode")
                         btn.getModel().Enabled = True
+                    if connected:
+                        # connect() opened a session, so the backend's models are
+                        # now remembered; relist them in the open dialog instead
+                        # of leaving the Model combo with only the saved text.
+                        sync_acp_model_ui(self._dlg)
                     msgbox(self._ctx, _("OpenCode ACP"), msg)
 
             main.post(_apply)

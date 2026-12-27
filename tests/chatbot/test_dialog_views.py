@@ -2829,6 +2829,7 @@ def test_opencode_connect_listener_reports_handshake_result():
 
     backend = MagicMock()
     backend.connect.return_value = True
+    dlg = MagicMock()
 
     with (
         patch("plugin.chatbot.dialog_views.get_optional", side_effect=_get_optional),
@@ -2836,8 +2837,9 @@ def test_opencode_connect_listener_reports_handshake_result():
         patch("plugin.chatbot.dialog_views.run_in_background", side_effect=lambda fn, **_kw: fn()),
         patch("plugin.framework.queue_executor.main.post", side_effect=lambda fn: fn()),
         patch("plugin.chatbot.dialog_views.msgbox") as mock_msgbox,
+        patch("plugin.chatbot.dialog_views.sync_acp_model_ui") as mock_sync_acp,
     ):
-        OpenCodeConnectListener(MagicMock(), MagicMock()).on_action_performed(MagicMock())
+        OpenCodeConnectListener(MagicMock(), dlg).on_action_performed(MagicMock())
 
     backend.connect.assert_called_once_with()
     backend.shutdown.assert_called_once_with()
@@ -2845,3 +2847,6 @@ def test_opencode_connect_listener_reports_handshake_result():
     assert btn_model.Enabled is True
     mock_msgbox.assert_called_once()
     assert "Connected to OpenCode ACP" in mock_msgbox.call_args[0][2]
+    # A successful connect opened a session and remembered its models; the
+    # already-open Settings dialog must relist them without a reopen.
+    mock_sync_acp.assert_called_once_with(dlg)

@@ -2663,16 +2663,39 @@ class TestAntigravityManagedLogArgs:
         assert backend._agent_log_path == "/custom/agy.log"
 
 
-def test_connect_spawns_and_initializes():
-    """connect() drives ACPConnection through spawn + initialize and reports ready."""
+def test_connect_spawns_initializes_and_opens_session():
+    """connect() drives spawn + initialize + session/new and remembers advertised models.
+
+    The Settings Connect action is the throwaway-backend path: opening its
+    session is what fills the Settings Model selector list, which otherwise
+    only ever holds the saved text until a chat turn has run in this process.
+    """
     backend = _bare_backend(OpenCodeBackend)
     backend._binary_path = "/usr/bin/opencode"
     backend._extra_args = ["acp"]
     conn = _startup_conn()
-    with patch("plugin.acp.acp_backend.ACPConnection", return_value=conn):
+    session_new = {
+        "sessionId": "sess-oc",
+        "configOptions": [{"id": "model", "category": "model", "type": "select", "currentValue": "opencode-go/muse-ember-1.1", "options": [{"value": "opencode-go/muse-ember-1.1", "name": "Muse Ember"}, {"value": "anthropic/claude-sonnet-5-5", "name": "Claude Sonnet"}]}],
+    }
+
+    def send_request(method, params=None, timeout=120):
+        if method == "session/new":
+            return session_new
+        return {"protocolVersion": 1}
+
+    conn.send_request.side_effect = send_request
+
+    def config_get(key, default=None):
+        if key == "mcp.mcp_enabled":
+            return "false"
+        return "" if key in ("agent_backend.model", "agent_backend.mode") else default
+
+    with patch("plugin.acp.acp_backend.ACPConnection", return_value=conn), patch("plugin.framework.config.get_config", side_effect=config_get):
         assert backend.connect() is True
     conn.start.assert_called_once()
     methods = [call.args[0] for call in conn.send_request.call_args_list]
-    assert methods == ["initialize"]
+    assert methods == ["initialize", "session/new"]
     assert backend._ready is True
+    assert known_session_models("opencode") == ("opencode-go/muse-ember-1.1", "anthropic/claude-sonnet-5-5")
     backend.shutdown()

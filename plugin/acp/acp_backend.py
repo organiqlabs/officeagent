@@ -845,13 +845,20 @@ class ACPBackend(AgentBackend):
             raise
 
     def connect(self) -> bool:
-        """Start the ACP subprocess and finish the initialize handshake.
+        """Start the ACP subprocess, finish the initialize handshake, and open a session.
 
-        The settings test-connect action uses this on a throwaway backend;
-        the sidebar's first send reaches the same state via send(). Returns
-        True when the child is initialized and ready.
+        The settings test-connect action uses this on a throwaway backend.
+        Opening the session is load-bearing beyond the handshake report:
+        ``session/new`` is where the backend advertises its models, and
+        remembering them is what fills the Settings Model selector — without
+        it the selector lists only the saved text until a chat turn happens
+        to run in this process. The sidebar's first send reaches the same
+        state via send(). Returns True when the child is initialized, ready,
+        and has a session.
         """
         self._ensure_connection()
+        if self._ready:
+            self._ensure_session()
         return self._ready
 
     def _ensure_session(self, mcp_url: str | None = None, document_url: str | None = None) -> None:
