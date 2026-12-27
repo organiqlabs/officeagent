@@ -117,6 +117,12 @@ class ToolDrawSlideMastersBase(ToolDrawSpecialBase):
     uno_services: list[str] | None = DRAW_AND_IMPRESS
 
 
+class ToolDrawCustomPresentationBase(ToolDrawSpecialBase):
+    specialized_domain: ClassVar[str | None] = "custom_presentations"
+    specialized_domain_description: ClassVar[str | None] = "Manage Impress custom slide shows: named subsets (in show order) of a deck's slides."
+    uno_services: list[str] | None = _IMPRESS_ONLY
+
+
 class ToolDrawPythonBase(ToolDrawSpecialBase):
     """Marker for Draw/Impress delegation prompt listing (domain=python); see plugin/calc/python/venv.py."""
 
