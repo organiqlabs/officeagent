@@ -1329,6 +1329,94 @@ class IndexesCreate(ToolWriterIndexBase):
         return res
 
 
+class IndexesGet(ToolWriterIndexBase):
+    name: str | None = "index_get"
+    description: str = (
+        "Read one table of contents' settings and entry count: level count, create-from sources (outline/marks/level styles/chapter), "
+        "level paragraph styles, heading style, title, protection, and background. "
+        "The index parameter is the position from index_list; omit it when the document has exactly one TOC. "
+        "For the TOC rows themselves use index_list_toc_entries."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "index": {"type": "integer", "minimum": 0, "description": "Document index position from index_list. Omit when the document has exactly one TOC."},
+        },
+        "required": [],
+    }
+    is_mutation: bool | None = False
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        doc = ctx.doc
+        idx, _anchor, position, err = _resolve_toc_target(doc, kwargs.get("index"))
+        if err is not None:
+            return err
+        return {"status": "ok", **_read_toc_metadata(doc, idx, position)}
+
+
+class IndexesUpdate(ToolWriterIndexBase):
+    name: str | None = "index_update"
+    description: str = (
+        "Change one table of contents' settings (title, level count, create-from sources, level paragraph styles, heading style, protection, background color/transparent) "
+        "and rebuild it. Pass only the settings to change; applying the same values again is a no-op rebuild. "
+        "Refuses while the TOC holds pending tracked insertions/deletions, because rebuilding would discard them (same guard as index_update_all). "
+        "The rebuild drops customized direct formatting on TOC rows; use index_refresh_toc_entry to change one row without a rebuild."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "index": {"type": "integer", "minimum": 0, "description": "Document index position from index_list. Omit when the document has exactly one TOC."},
+            "title": {"type": "string", "description": "New TOC title."},
+            "level": {"type": "integer", "description": "Outline levels to include (1-10)."},
+            "create_from_outline": {"type": "boolean", "description": "Build entries from the outline (heading paragraph styles)."},
+            "create_from_marks": {"type": "boolean", "description": "Include TOC marks (index_add_mark kind='toc')."},
+            "create_from_level_paragraph_styles": {"type": "boolean", "description": "Also build entries from level_styles paragraph styles."},
+            "create_from_chapter": {"type": "boolean", "description": "Number entries by chapter (uses chapter numbering)."},
+            "level_styles": {"type": "array", "items": {"type": "string"}, "description": "Paragraph style names for outline levels 1..N (each must already exist)."},
+            "heading_paragraph_style": {"type": "string", "description": "Paragraph style for the TOC heading (must already exist)."},
+            "is_protected": {"type": "boolean", "description": "Protect the TOC against manual changes."},
+            "back_color": {"type": "string", "description": "TOC background color (hex, name, -1 or 'transparent' for none)."},
+            "back_transparent": {"type": "boolean", "description": "Make the TOC background transparent."},
+        },
+        "required": [],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        doc = ctx.doc
+        idx, _anchor, position, err = _resolve_toc_target(doc, kwargs.get("index"))
+        if err is not None:
+            return err
+        settings_err = _toc_settings_error(doc, kwargs, kind="toc")
+        if settings_err is not None:
+            return settings_err
+        change_params = ("title", "level", *_TOC_SOURCE_PARAMS, "level_styles", "heading_paragraph_style", "is_protected", "back_color", "back_transparent")
+        if all(kwargs.get(param) is None for param in change_params):
+            return self._tool_error("No TOC settings to change.", code="NO_CHANGES")
+
+        # Same redrawn-section guard as index_update_all (SwTOXBaseSection::Update
+        # calls DeleteRedline on the whole index section).
+        if range_has_redline(doc, idx.getAnchor(), kinds=INSERT_DELETE_REDLINES):
+            return self._tool_error("Cannot update this table of contents while it contains pending tracked insertions or deletions, because rebuilding it would discard them. Ask the user to accept or reject those tracked changes first.", code="INDEX_HAS_TRACKED_CHANGES")
+
+        updated: list[str] = []
+        try:
+            with WriterCompoundUndo(doc, _("OfficeAgent: Update table of contents")):
+                updated.extend(_apply_toc_scalars(idx, kwargs, toc=True))
+                updated.extend(_apply_toc_background(idx, kwargs))
+                idx.update()
+        except Exception as e:
+            if is_disposal(e):
+                raise
+            return self._tool_error("Could not update the table of contents: %s" % e, code="SET_PROPERTY_FAILED", updated=updated)
+
+        result: dict[str, Any] = {"status": "ok", "updated": updated, **_read_toc_metadata(doc, idx, position)}
+        if document_has_tracked_insert_or_delete(doc):
+            result["warning"] = _pending_changes_warning()
+        flag_untracked(result, doc, _("The index rebuild is not recorded as a tracked change (Ctrl+Z undoes it). Tell the user."))
+        return result
+
+
 class IndexesAddMark(ToolWriterIndexBase):
     name: str | None = "index_add_mark"
     description: str = (

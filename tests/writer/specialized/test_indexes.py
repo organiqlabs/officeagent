@@ -1219,3 +1219,84 @@ def test_apply_toc_scalars_and_background():
     assert bg == ["back_color", "back_transparent"]
     index.setPropertyValue.assert_any_call("BackColor", 0xFF0000)
     index.setPropertyValue.assert_any_call("BackTransparent", False)
+
+
+def _toc_index_mock(props):
+    idx = MagicMock()
+    idx.getServiceName.return_value = "com.sun.star.text.ContentIndex"
+    idx.getName.return_value = "Table of Contents1"
+    idx.getPropertyValue.side_effect = lambda n: props[n]
+    idx.setPropertyValue.side_effect = lambda n, v: props.__setitem__(n, v)
+
+    def _anchor():
+        return MagicMock()
+
+    idx.getAnchor.side_effect = _anchor
+    return idx
+
+
+def _doc_with_one_toc(idx):
+    doc = MagicMock()
+    indexes = doc.getDocumentIndexes.return_value
+    indexes.getCount.return_value = 1
+    indexes.getByIndex.return_value = idx
+    styles = doc.getStyleFamilies.return_value.getByName.return_value
+    styles.hasByName.side_effect = lambda n: n in {"Heading 1", "Contents 1", "Contents 2"}
+    return doc
+
+
+def _toc_props(**over):
+    props = {"Title": "Table of Contents", "Level": 10, "CreateFromOutline": True, "CreateFromMarks": True, "CreateFromLevelParagraphStyles": False, "CreateFromChapter": False, "IsProtected": True, "BackTransparent": True, "BackColor": -1, "ParaStyleHeading": "Contents Heading", "ContentSection": MagicMock()}
+    props["ContentSection"].getName.return_value = "Table of Contents1"
+    for i in range(1, 11):
+        props[f"ParaStyleLevel{i}"] = f"Contents {i}"
+    props.update(over)
+    return props
+
+
+def test_index_get_reports_toc_settings():
+    from plugin.writer.specialized.indexes import IndexesGet
+
+    idx = _toc_index_mock(_toc_props())
+    doc = _doc_with_one_toc(idx)
+    ctx = MagicMock()
+    ctx.doc = doc
+    with patch("plugin.writer.specialized.indexes.toc_entry_rows", return_value=[{}, {}, {}]):
+        res = IndexesGet().execute(ctx)
+    assert res["status"] == "ok", res
+    assert res["index"] == 0
+    assert res["title"] == "Table of Contents"
+    assert res["level"] == 10
+    assert res["create_from_outline"] is True
+    assert res["is_protected"] is True
+    assert res["level_styles"][0] == "Contents 1"
+    assert res["entry_count"] == 3
+
+
+def test_index_update_applies_and_is_idempotent():
+    from contextlib import nullcontext
+
+    from plugin.writer.specialized.indexes import IndexesUpdate
+
+    props = _toc_props()
+    idx = _toc_index_mock(props)
+    doc = _doc_with_one_toc(idx)
+    ctx = MagicMock()
+    ctx.doc = doc
+    with patch("plugin.writer.specialized.indexes.toc_entry_rows", return_value=[]), patch("plugin.writer.specialized.indexes.range_has_redline", return_value=False), patch("plugin.writer.specialized.indexes.document_has_tracked_insert_or_delete", return_value=False), patch("plugin.writer.specialized.indexes.WriterCompoundUndo", return_value=nullcontext()):
+        res = IndexesUpdate().execute(ctx, level=3, title="My Contents", back_color="#FF0000")
+        assert res["status"] == "ok", res
+        assert res["level"] == 3
+        assert res["title"] == "My Contents"
+        assert res["back_color"] == 0xFF0000
+        assert "level" in res["updated"] and "back_color" in res["updated"]
+        idx.update.assert_called()
+
+        again = IndexesUpdate().execute(ctx, level=3, title="My Contents", back_color="#FF0000")
+        assert again["status"] == "ok", again
+        assert again["level"] == 3
+
+        no_change = IndexesUpdate().execute(ctx)
+        assert no_change["code"] == "NO_CHANGES"
+        bad = IndexesUpdate().execute(ctx, level=42)
+        assert bad["code"] == "INVALID_PARAM"
