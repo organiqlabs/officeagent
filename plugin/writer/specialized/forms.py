@@ -46,7 +46,7 @@ from plugin.doc.visual_helpers import get_active_draw_page, remove_shapes
 from plugin.draw.tree import CONTROL_TYPE_MAP, coerce_control_state, control_snapshot, page_shape_names, readable_control_type
 from plugin.framework.client.api_config import get_api_config
 from plugin.framework.config import get_config
-from plugin.framework.doc_type import is_calc, is_draw
+from plugin.framework.doc_type import is_calc, is_draw, is_writer
 from plugin.framework.errors import format_error_payload, make_tool_error, ToolExecutionError, is_disposal, reraise_if_disposed
 from plugin.framework.html_stripper import HTML_TAG_RE
 from plugin.framework.i18n import _
@@ -272,6 +272,55 @@ def _has_binding(info: dict[str, Any]) -> bool:
     return bool(info["data_source_name"] or info["command"] or info["data_field"] or info["command_type"] != "table")
 
 
+_BINDING_KEYS = ("data_source_name", "command", "command_type", "data_field")
+
+
+def _parse_binding_args(doc: Any, kwargs: dict[str, Any], *, require_source: bool) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Validate database-binding kwargs; returns (binding, None) or (None, error payload)."""
+    binding = {key: kwargs[key] for key in _BINDING_KEYS if kwargs.get(key) is not None}
+    if not binding:
+        return None, None
+    if not is_writer(doc):
+        return None, make_tool_error("Database binding for form controls is supported only in Writer documents.", code="UNSUPPORTED_DOC_TYPE")
+    for key in ("data_source_name", "command", "data_field"):
+        if key in binding and not isinstance(binding[key], str):
+            return None, make_tool_error(f"{key} must be a string.", code="INVALID_PARAM", parameter=key)
+    if "command_type" in binding:
+        raw = binding["command_type"]
+        if isinstance(raw, str) and raw in _BINDING_COMMAND_TYPES:
+            binding["command_type"] = raw
+        elif isinstance(raw, int) and not isinstance(raw, bool) and raw in _BINDING_COMMAND_TYPE_NAMES:
+            binding["command_type"] = _BINDING_COMMAND_TYPE_NAMES[raw]
+        else:
+            return None, make_tool_error("command_type must be 'table', 'query', or 'command'.", code="INVALID_PARAM", parameter="command_type")
+    if require_source:
+        has_other = any(key in binding for key in ("command", "command_type", "data_field"))
+        source = binding.get("data_source_name")
+        if has_other and (not isinstance(source, str) or not source.strip()):
+            return None, make_tool_error("data_source_name is required when binding command, command_type, or data_field.", code="INVALID_PARAM", parameter="data_source_name")
+    return binding, None
+
+
+def _apply_control_binding(model: Any, binding: dict[str, Any]) -> None:
+    """Write form-level binding onto the control's parent DataForm and DataField on *model*."""
+    form = _control_parent_form(model)
+    if form is None:
+        raise ToolExecutionError("Could not resolve the form component that owns this control.", code="FORM_NOT_FOUND")
+    try:
+        if "data_source_name" in binding:
+            form.setPropertyValue("DataSourceName", binding["data_source_name"])
+        if "command" in binding:
+            form.setPropertyValue("Command", binding["command"])
+        if "command_type" in binding:
+            form.setPropertyValue("CommandType", _BINDING_COMMAND_TYPES[binding["command_type"]])
+        if "data_field" in binding:
+            model.setPropertyValue("DataField", binding["data_field"])
+    except Exception as exc:
+        if is_disposal(exc):
+            raise
+        raise ToolExecutionError(f"Could not bind the form control: {exc}", code="FORM_BINDING_FAILED") from exc
+
+
 def _preferred_control_name(shape: Any) -> str:
     shape_name = shape.Name
     model_name = shape.Control.Name
@@ -454,6 +503,13 @@ def _items_property(description: str) -> dict[str, Any]:
     return {"type": ["array", "string"], "items": {"type": "string"}, "description": description}
 
 
+_BINDING_PROPERTIES: dict[str, Any] = {
+    "data_source_name": {"type": "string", "description": "Writer only: registered LibreOffice data source name (UNO form DataSourceName); applies to the control's parent DataForm."},
+    "command": {"type": "string", "description": "Writer only: table, query, or SQL command name (UNO form Command) for the bound data source."},
+    "command_type": enum_param(["table", "query", "command"], "Writer only: how command is interpreted: 'table' (0), 'query' (1), or 'command' (2)."),
+    "data_field": {"type": "string", "description": "Writer only: database column bound to this control (UNO DataField). BoundField is read-only and cannot be set; empty clears it."},
+}
+
 _CONTROL_PROPERTIES: dict[str, Any] = {
     "control": enum_param(list(CONTROL_TYPE_MAP), "The type of form control to create."),
     "label": {"type": "string", "description": "Label text for the control (e.g. 'I agree')."},
@@ -465,6 +521,7 @@ _CONTROL_PROPERTIES: dict[str, Any] = {
     "width": {"type": "integer", "description": "Width, 1/100 mm (default varies by type)."},
     "height": {"type": "integer", "description": "Height, 1/100 mm (default varies by type)."},
     "page": _PAGE_PROPERTY,
+    **_BINDING_PROPERTIES,
 }
 
 
@@ -474,7 +531,8 @@ class FormCreateControl(ToolWriterFormBase):
     name: str | None = "form_create_control"
     description: str = (
         "Create one live LibreOffice form widget (checkbox, text field, radio, date, combobox, list box, or button) "
-        "because the user asked for an interactive ControlShape. Writer: anchored As Character at the cursor. "
+        "because the user asked for an interactive ControlShape. Writer: anchored As Character at the cursor; "
+        "optional database binding via data_source_name/command/command_type (parent form DataForm) and data_field (control column). "
         "Calc: stacked on the active sheet draw page. Draw/Impress: stacked on the active page (or page=). "
         "Do not use this to fill paper-form blanks (empty TextShapes) — those are shape_fill_fields / shape_upsert targets."
     )
@@ -509,6 +567,10 @@ def _create_control(ctx: Any, *, page_cursors: Any = None, undo_title: str | Non
     coerced_items, items_err = _items_or_error(kwargs)
     if items_err:
         return items_err
+
+    binding, binding_err = _parse_binding_args(doc, kwargs, require_source=True)
+    if binding_err:
+        return binding_err
 
     # Refuse a duplicate control name on the page before inserting.
     try:
@@ -628,8 +690,14 @@ def _create_control(ctx: Any, *, page_cursors: Any = None, undo_title: str | Non
             # The anchor's XText owns that range.
             host = anchor.getText()
             recorded = insert_recorded_content(doc, host, anchor, shape)
+            if binding is not None:
+                _apply_control_binding(model, binding)
 
         result: dict[str, Any] = {"status": "ok", "message": f"Created {control_type} control '{name}'", "control_name": shape.Name, "group_name": group_name}
+        if binding is not None:
+            binding_info = _binding_readback(model)
+            if _has_binding(binding_info):
+                result["binding"] = binding_info
         if recorded:
             flag_tracked(result)
         return result
@@ -744,6 +812,7 @@ Available Field Types:
 - combobox: {FIELD:control='combobox',name='key',items='opt1,opt2',label='Choose'}
 - listbox: {FIELD:control='listbox',name='key',items='opt1,opt2',label='Choose'}
 - button: {FIELD:control='button',name='key',label='Submit'}
+Optional Writer database binding on any field: add data_source_name='Bibliography',command='biblio',command_type='table',data_field='Column'.
 
 Output ONLY the HTML content. No explanations. No Markdown like # Header.
 """

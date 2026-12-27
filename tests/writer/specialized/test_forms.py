@@ -19,7 +19,7 @@ from plugin.framework.doc_type import DRAW_DOCUMENT_SERVICE
 from plugin.framework.errors import ToolExecutionError
 
 
-from plugin.writer.specialized.forms import FormCreate, FormEditControl, FormDeleteControl, FormGenerate, FormListControls, _append_text_to_calc_active_area, _create_control, _resolve_form_page
+from plugin.writer.specialized.forms import FormCreate, FormCreateControl, FormEditControl, FormDeleteControl, FormGenerate, FormListControls, _append_text_to_calc_active_area, _create_control, _resolve_form_page
 from plugin.tests.testing_utils import DisposedException
 
 
@@ -576,6 +576,83 @@ def test_form_create_control_listbox():
     assert res["status"] == "ok"
     assert any("ListBox" in s for s in instances)
     assert model.StringItemList == ("a", "b")
+
+
+def _writer_create_ctx():
+    doc = MagicMock()
+    model = SimpleNamespace(Name="", Label="", DataField="", HelpText="", Text="")
+    form_props = {"DataSourceName": "", "Command": "", "CommandType": 0}
+    form = SimpleNamespace(props=form_props, setPropertyValue=lambda name, value: form_props.__setitem__(name, value), getPropertyValue=lambda name: form_props.get(name))
+    model.getParent = lambda: form
+    model.setPropertyValue = lambda name, value: setattr(model, name, value)
+    model.getPropertyValue = lambda name: getattr(model, name, None)
+    shape = MagicMock()
+    instances = []
+
+    def fake_create(service):
+        instances.append(service)
+        if service == "com.sun.star.drawing.ControlShape":
+            return shape
+        return model
+
+    doc.createInstance.side_effect = fake_create
+    controller = MagicMock()
+    doc.getCurrentController.return_value = controller
+    selection = MagicMock()
+    anchor = MagicMock()
+    anchor.getText.return_value = MagicMock()
+    selection.getCount.return_value = 1
+    selection.getByIndex.return_value = anchor
+    controller.getSelection.return_value = selection
+    ctx = SimpleNamespace(doc=doc, selection_pin=None)
+    return ctx, doc, model, shape, form_props, instances
+
+
+def test_form_create_control_applies_writer_database_binding(monkeypatch):
+    monkeypatch.setattr("plugin.writer.specialized.forms.is_writer", lambda d: True)
+    ctx, doc, model, _shape, form_props, _instances = _writer_create_ctx()
+
+    res = _create_control(ctx, control="text", name="bound", data_source_name="Bibliography", command="biblio", command_type="table", data_field="Identifier")
+
+    assert res["status"] == "ok", res
+    assert form_props == {"DataSourceName": "Bibliography", "Command": "biblio", "CommandType": 0}
+    assert model.DataField == "Identifier"
+    assert res["binding"] == {"data_source_name": "Bibliography", "command": "biblio", "command_type": "table", "data_field": "Identifier"}
+
+
+def test_form_binding_keys_are_in_create_schemas():
+    from plugin.framework.tool import prepare_tool_call
+
+    ctx = SimpleNamespace(doc=MagicMock(), doc_type="writer", caller=None)
+    prep_one = prepare_tool_call(FormCreateControl(), ctx, "form_create_control", {"control": "text", "name": "f1", "data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Identifier"})
+    assert prep_one.error is None, prep_one.error
+    prep_batch = prepare_tool_call(FormCreate(), ctx, "form_create", {"fields": [{"control": "text", "name": "f1", "data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Identifier"}]})
+    assert prep_batch.error is None, prep_batch.error
+    bad = prepare_tool_call(FormCreateControl(), ctx, "form_create_control", {"control": "text", "name": "f1", "command_type": "sql"})
+    assert bad.error is not None
+
+
+def test_form_create_control_binding_validation(monkeypatch):
+    monkeypatch.setattr("plugin.writer.specialized.forms.is_writer", lambda d: True)
+    ctx, doc, _model, _shape, _form_props, _instances = _writer_create_ctx()
+
+    cases = [
+        ({"data_source_name": "Bibliography", "command": "biblio", "command_type": "sql"}, "INVALID_PARAM", "command_type"),
+        ({"command": "biblio"}, "INVALID_PARAM", "data_source_name"),
+        ({"data_source_name": "Bibliography", "data_field": 5}, "INVALID_PARAM", "data_field"),
+        ({"data_source_name": 5}, "INVALID_PARAM", "data_source_name"),
+    ]
+    for binding, code, needle in cases:
+        res = _create_control(ctx, control="text", name="bad", **binding)
+        assert res["status"] == "error", (binding, res)
+        assert res["code"] == code, (binding, res)
+        assert needle in res["message"], (binding, res)
+    doc.createInstance.assert_not_called()
+
+    monkeypatch.setattr("plugin.writer.specialized.forms.is_writer", lambda d: False)
+    res = _create_control(ctx, control="text", name="bad", data_source_name="Bibliography", command="biblio")
+    assert res["status"] == "error" and res["code"] == "UNSUPPORTED_DOC_TYPE", res
+    doc.createInstance.assert_not_called()
 
 
 def test_draw_page_stacked_cursor_single_scan_and_y_positions(monkeypatch):

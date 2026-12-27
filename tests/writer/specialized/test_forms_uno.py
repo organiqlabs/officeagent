@@ -298,6 +298,55 @@ def test_form_list_controls_reports_binding_uno(ctx, doc):
 
 
 @native_test
+@with_native_doc("writer", reuse=False)
+def test_form_create_database_binding_uno(ctx, doc):
+    _clear_doc(doc)
+    registry = get_tools()
+    mock_ctx = MockCtx(doc)
+
+    res = registry.get("form_create_control").execute(
+        mock_ctx,
+        control="text",
+        name="bound1",
+        data_source_name="Bibliography",
+        command="biblio",
+        command_type="query",
+        data_field="Identifier",
+    )
+    assert res["status"] == "ok", res
+    assert res["binding"] == {"data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Identifier"}
+
+    dp = doc.getDrawPage()
+    shape = next(dp.getByIndex(i) for i in range(dp.getCount()) if getattr(dp.getByIndex(i), "Name", "") == "bound1")
+    model = shape.Control
+    form = model.getParent()
+    assert form.getPropertyValue("DataSourceName") == "Bibliography"
+    assert form.getPropertyValue("Command") == "biblio"
+    assert form.getPropertyValue("CommandType") == 1
+    assert model.getPropertyValue("DataField") == "Identifier"
+
+    batch = registry.get("form_create").execute(
+        mock_ctx,
+        fields=[{"control": "text", "name": "bound2", "data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Title"}],
+    )
+    assert batch["status"] == "ok", batch
+    assert batch["results"][0]["binding"]["data_field"] == "Title"
+
+    for bad, needle in (
+        ({"control": "text", "name": "bad", "data_source_name": "Bibliography", "command": "biblio", "command_type": "sql"}, "command_type"),
+        ({"control": "text", "name": "bad", "command": "biblio"}, "data_source_name"),
+    ):
+        err = registry.get("form_create_control").execute(mock_ctx, **bad)
+        assert err["status"] == "error" and err["code"] == "INVALID_PARAM", err
+        assert needle in err["message"], err
+
+    listed = registry.get("form_list_controls").execute(mock_ctx)
+    by_name = {c["name"]: c for c in listed["controls"]}
+    assert by_name["bound1"]["binding"]["data_field"] == "Identifier"
+    assert by_name["bound2"]["binding"]["data_field"] == "Title"
+
+
+@native_test
 @with_native_doc("writer")
 def test_forms_button(ctx, doc):
     _clear_doc(doc)
