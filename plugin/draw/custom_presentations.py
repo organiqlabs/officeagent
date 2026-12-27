@@ -56,10 +56,7 @@ def _unavailable() -> dict[str, Any]:
 def _show(container: Any, name: str) -> tuple[Any | None, dict[str, Any] | None]:
     if not uno_read(lambda: container.hasByName(name), False):
         available = ", ".join(str(n) for n in uno_read(lambda: list(container.getElementNames()), []))
-        return None, make_tool_error(
-            _("No custom presentation %r. Available shows: %s") % (name, available or _("(none)")),
-            code="CUSTOM_PRESENTATION_NOT_FOUND",
-        )
+        return None, make_tool_error(_("No custom presentation %r. Available shows: %s") % (name, available or _("(none)")), code="CUSTOM_PRESENTATION_NOT_FOUND")
     return uno_read(lambda: container.getByName(name), None), None
 
 
@@ -115,17 +112,10 @@ class CustomPresentationCreate(ToolDrawCustomPresentationBase):
     """Create a custom slide show from deck slides."""
 
     name: str | None = "custom_presentation_create"
-    description: str = (
-        "Create a custom slide show: a named subset of the deck's slides in the given order. "
-        "`slides` holds 0-based deck indexes (repeat an index to show a slide twice); omit it to "
-        "include every slide in deck order. Fails when a show with that name already exists."
-    )
+    description: str = "Create a custom slide show: a named subset of the deck's slides in the given order. `slides` holds 0-based deck indexes (repeat an index to show a slide twice); omit it to include every slide in deck order. Fails when a show with that name already exists."
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "Show name, e.g. 'Short version'."},
-            "slides": {"type": "array", "items": {"type": "integer"}, "description": "0-based deck indexes in show order. Omit for all slides in deck order."},
-        },
+        "properties": {"name": {"type": "string", "description": "Show name, e.g. 'Short version'."}, "slides": {"type": "array", "items": {"type": "integer"}, "description": "0-based deck indexes in show order. Omit for all slides in deck order."}},
         "required": ["name"],
     }
     is_mutation: bool | None = True
@@ -169,11 +159,7 @@ class CustomPresentationAddSlide(ToolDrawCustomPresentationBase):
     description: str = "Insert a deck slide into a custom show at `position` (0-based within the show; appends at the end when omitted). The same slide may appear more than once."
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "Custom show name."},
-            "page": page_index_param("The deck slide to insert.", name="page"),
-            "position": {"type": "integer", "description": "0-based position within the show; omitted appends at the end."},
-        },
+        "properties": {"name": {"type": "string", "description": "Custom show name."}, "page": page_index_param("The deck slide to insert.", name="page"), "position": {"type": "integer", "description": "0-based position within the show; omitted appends at the end."}},
         "required": ["name", "page"],
     }
     is_mutation: bool | None = True
@@ -209,14 +195,7 @@ class CustomPresentationRemoveSlide(ToolDrawCustomPresentationBase):
 
     name: str | None = "custom_presentation_remove_slide"
     description: str = "Remove the slide at `position` (0-based within the show) from a custom presentation. Removing the deck slide itself is slide_delete."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "name": {"type": "string", "description": "Custom show name."},
-            "position": {"type": "integer", "description": "0-based position within the show to remove."},
-        },
-        "required": ["name", "position"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Custom show name."}, "position": {"type": "integer", "description": "0-based position within the show to remove."}}, "required": ["name", "position"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -246,11 +225,7 @@ class CustomPresentationDelete(ToolDrawCustomPresentationBase):
 
     name: str | None = "custom_presentation_delete"
     description: str = "Delete a custom slide show by name. The deck's slides themselves are not touched."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {"name": {"type": "string", "description": "Custom show name to delete."}},
-        "required": ["name"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Custom show name to delete."}}, "required": ["name"]}
     is_mutation: bool | None = True
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:

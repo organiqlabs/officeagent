@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 14:49+0100\n"
+"POT-Creation-Date: 2026-12-27 16:16+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -335,6 +335,87 @@ msgstr ""
 msgid ""
 "This chart was inserted directly and is not tracked (Ctrl+Z undoes it). Tell"
 " the user."
+msgstr ""
+
+#: plugin/calc/data_tables.py
+#, python-format
+msgid "No sheet named %r exists in this workbook."
+msgstr ""
+
+#: plugin/calc/data_tables.py
+#, python-format
+msgid "No sheet named %r. Available sheets: %s"
+msgstr ""
+
+#: plugin/calc/data_tables.py plugin/draw/custom_presentations.py
+#: plugin/writer/specialized/autotext.py
+msgid "(none)"
+msgstr ""
+
+#: plugin/calc/data_tables.py
+#, python-format
+msgid "%s %r is not a cell reference like B1."
+msgstr ""
+
+#: plugin/calc/data_tables.py
+msgid "mode must be one of: column, row, both."
+msgstr ""
+
+#: plugin/calc/data_tables.py
+#, python-format
+msgid ""
+"Data table range %s needs at least 2 rows and 2 columns (formula corner, "
+"inputs, and a result cell)."
+msgstr ""
+
+#: plugin/calc/data_tables.py
+#, python-format
+msgid "column_input_cell is required for mode=%s."
+msgstr ""
+
+#: plugin/calc/data_tables.py
+#, python-format
+msgid ""
+"The first column of %s has no input values below the formula corner %s."
+msgstr ""
+
+#: plugin/calc/data_tables.py
+#, python-format
+msgid "row_input_cell is required for mode=%s."
+msgstr ""
+
+#: plugin/calc/data_tables.py
+#, python-format
+msgid ""
+"The first row of %s has no input values right of the formula corner %s."
+msgstr ""
+
+#: plugin/calc/data_tables.py
+#, python-format
+msgid ""
+"The top-left cell %s of %s must contain the formula to substitute through; "
+"it holds %r."
+msgstr ""
+
+#: plugin/calc/data_tables.py
+#, python-format
+msgid ""
+"The result area of %s is not empty (%d cell(s)); pass overwrite=true to "
+"replace it."
+msgstr ""
+
+#: plugin/calc/data_tables.py
+msgid "OfficeAgent: Create data table"
+msgstr ""
+
+#: plugin/calc/data_tables.py
+#, python-format
+msgid "Could not create the data table in %s: %s"
+msgstr ""
+
+#: plugin/calc/data_tables.py
+#, python-format
+msgid "Data table created in %s (mode %s)."
 msgstr ""
 
 #: plugin/calc/editselection.py
@@ -2384,6 +2465,59 @@ msgstr ""
 
 #: plugin/draw/comments.py
 msgid "OfficeAgent: Page comment"
+msgstr ""
+
+#: plugin/draw/custom_presentations.py
+msgid "Custom presentations are only available in Impress documents."
+msgstr ""
+
+#: plugin/draw/custom_presentations.py
+#, python-format
+msgid "No custom presentation %r. Available shows: %s"
+msgstr ""
+
+#: plugin/draw/custom_presentations.py
+msgid "Show name is required."
+msgstr ""
+
+#: plugin/draw/custom_presentations.py
+#, python-format
+msgid ""
+"Custom presentation %r already exists; delete it first or add/remove slides."
+msgstr ""
+
+#: plugin/draw/custom_presentations.py
+msgid "`slides` is empty; pass slide indexes or omit it for all slides."
+msgstr ""
+
+#: plugin/draw/custom_presentations.py
+#, python-format
+msgid "Slide index %d is out of range; the deck has %d slide(s) (0-based)."
+msgstr ""
+
+#: plugin/draw/custom_presentations.py
+#, python-format
+msgid "Could not create custom presentation %r: %s"
+msgstr ""
+
+#: plugin/draw/custom_presentations.py
+#, python-format
+msgid "Position %d is out of range; the show has %d slide(s)."
+msgstr ""
+
+#: plugin/draw/custom_presentations.py
+#, python-format
+msgid "Could not add slide to custom presentation %r: %s"
+msgstr ""
+
+#: plugin/draw/custom_presentations.py
+#, python-format
+msgid "Could not remove slide from custom presentation %r: %s"
+msgstr ""
+
+#: plugin/draw/custom_presentations.py
+#, python-format
+msgid "Could not delete custom presentation %r: %s"
 msgstr ""
 
 #: plugin/draw/editselection.py
@@ -4646,6 +4780,71 @@ msgstr ""
 
 #: plugin/writer/review_click_popup.py
 msgid "Reject this change"
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+msgid "The AutoText container is not available in this LibreOffice."
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+#, python-format
+msgid "No AutoText group %r. Available groups: %s"
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+#, python-format
+msgid "No AutoText entry %r in this group."
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+msgid "Group name is required."
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+#, python-format
+msgid "AutoText group %r already exists."
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+#, python-format
+msgid "Could not create AutoText group %r: %s"
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+#, python-format
+msgid "Could not delete AutoText group %r: %s"
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+msgid "Entry name is required."
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+#, python-format
+msgid "AutoText entry %r already exists in group %r; delete it first."
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+msgid "The current selection is empty; nothing to store as AutoText."
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+msgid "Pass `text` or set from_selection=true."
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+#, python-format
+msgid "Could not create AutoText entry %r: %s"
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+#, python-format
+msgid "Could not delete AutoText entry %r: %s"
+msgstr ""
+
+#: plugin/writer/specialized/autotext.py
+#, python-format
+msgid "AutoText entry %r is empty."
 msgstr ""
 
 #: plugin/writer/specialized/comments.py

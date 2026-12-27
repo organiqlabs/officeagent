@@ -40,11 +40,6 @@ def test_data_table_both_create(ctx, doc):
     sheet.getCellByPosition(1, 0).setValue(1000)
     sheet.getCellByPosition(2, 0).setValue(2000)
 
-    res = execute_calc_tool(
-        doc,
-        ctx,
-        "data_table_create",
-        {"range": "A1:C3", "mode": "both", "column_input_cell": "E1", "row_input_cell": "E2"},
-    )
+    res = execute_calc_tool(doc, ctx, "data_table_create", {"range": "A1:C3", "mode": "both", "column_input_cell": "E1", "row_input_cell": "E2"})
     assert res.get("status") == "ok", res
     assert res.get("results") == [[1001.0, 2001.0], [1002.0, 2002.0]], res

@@ -1,13 +1,7 @@
 # WriterAgent - custom presentation tools against a live Impress document.
 from __future__ import annotations
 
-from plugin.draw.custom_presentations import (
-    CustomPresentationAddSlide,
-    CustomPresentationCreate,
-    CustomPresentationDelete,
-    CustomPresentationList,
-    CustomPresentationRemoveSlide,
-)
+from plugin.draw.custom_presentations import CustomPresentationAddSlide, CustomPresentationCreate, CustomPresentationDelete, CustomPresentationList, CustomPresentationRemoveSlide
 from plugin.framework.tool import ToolContext
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import with_native_doc

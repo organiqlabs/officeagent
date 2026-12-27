@@ -75,11 +75,7 @@ def _execute(ctx: Any, rng: FakeRange, patches: tuple[Any, ...], **kwargs: Any) 
 
 
 def _column_cells() -> dict[tuple[int, int], FakeCell]:
-    return {
-        (0, 0): FakeCell("=B1*1000", "100"),
-        (0, 1): FakeCell("0.01", "0.01"),
-        (0, 2): FakeCell("0.02", "0.02"),
-    }
+    return {(0, 0): FakeCell("=B1*1000", "100"), (0, 1): FakeCell("0.01", "0.01"), (0, 2): FakeCell("0.02", "0.02")}
 
 
 def test_column_create_substitutes_and_reports_results():
@@ -97,11 +93,7 @@ def test_column_create_substitutes_and_reports_results():
 
 
 def test_row_create_uses_second_address_for_input():
-    cells = {
-        (0, 0): FakeCell("=B5*1000", "100"),
-        (1, 0): FakeCell("0.01", "0.01"),
-        (2, 0): FakeCell("0.02", "0.02"),
-    }
+    cells = {(0, 0): FakeCell("=B5*1000", "100"), (1, 0): FakeCell("0.01", "0.01"), (2, 0): FakeCell("0.02", "0.02")}
     ctx, rng, patches = _setup(cells, end_col=2, end_row=1)
     result = _execute(ctx, rng, patches, range="A1:C2", mode="row", row_input_cell="$B$5")
     assert result["status"] == "ok", result

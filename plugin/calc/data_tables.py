@@ -160,13 +160,7 @@ class DataTableCreate(ToolCalcDataTableBase):
                 if _cell_string(rng, rel_col, rel_row):
                     blocking.append(format_address(sc + rel_col, sr + rel_row))
         if blocking and not kwargs.get("overwrite"):
-            return make_tool_error(
-                _("The result area of %s is not empty (%d cell(s)); pass overwrite=true to replace it.") % (range_text, len(blocking)),
-                code="SPILL_BLOCKED",
-                needed_range=range_text,
-                blocking_cells=blocking[:20],
-                blocking_count=len(blocking),
-            )
+            return make_tool_error(_("The result area of %s is not empty (%d cell(s)); pass overwrite=true to replace it.") % (range_text, len(blocking)), code="SPILL_BLOCKED", needed_range=range_text, blocking_cells=blocking[:20], blocking_count=len(blocking))
 
         check_editable(doc, cell_range=rng)
         addr_a = column_addr if column_addr is not None else corner_addr
@@ -182,13 +176,7 @@ class DataTableCreate(ToolCalcDataTableBase):
         rel_end_col, rel_end_row = ec - sc, er - sr
         results_range = rng.getCellRangeByPosition(1, 1, rel_end_col, rel_end_row)
         data = uno_read(lambda: [list(row) for row in results_range.getDataArray()], [])
-        fields: dict[str, Any] = {
-            "message": _("Data table created in %s (mode %s).") % (range_text, mode),
-            "range": range_text,
-            "mode": mode,
-            "formula_cell": corner_text,
-            "results": data,
-        }
+        fields: dict[str, Any] = {"message": _("Data table created in %s (mode %s).") % (range_text, mode), "range": range_text, "mode": mode, "formula_cell": corner_text, "results": data}
         if column_addr is not None:
             fields["column_input_cell"] = format_address(int(column_addr.Column), int(column_addr.Row))
         if row_addr is not None:

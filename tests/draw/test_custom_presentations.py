@@ -4,13 +4,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from plugin.draw.custom_presentations import (
-    CustomPresentationAddSlide,
-    CustomPresentationCreate,
-    CustomPresentationDelete,
-    CustomPresentationList,
-    CustomPresentationRemoveSlide,
-)
+from plugin.draw.custom_presentations import CustomPresentationAddSlide, CustomPresentationCreate, CustomPresentationDelete, CustomPresentationList, CustomPresentationRemoveSlide
 
 
 class FakePage:
