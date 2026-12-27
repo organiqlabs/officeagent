@@ -739,12 +739,12 @@ This option subclasses LlamaIndex core interfaces to map them directly to the ex
 
 **SQLite adapters** (storage boundary only — [`embeddings_llama_index.py`](../plugin/embeddings/venv/embeddings_llama_index.py)):
 
-| Adapter                                                                 | Role                                                   |
-| ----------------------------------------------------------------------- | ------------------------------------------------------ |
-| `WriterAgentEmbedding`                                                  | Local `SentenceTransformer` via `embed_texts`          |
-| `WriterAgentVectorStore`                                                | Read/write `chunks` / `vec_chunks`                     |
-| `WriterAgentFTSRetriever`                                               | FTS5 over `passages`                                   |
-| `build_writer_agent_hybrid_retriever` / `run_hybrid_retrieval_pipeline` | RRF fusion → optional cross-encoder rerank → tool hits |
+| Adapter                                                                 | Role                                                                                                    |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `WriterAgentEmbedding`                                                  | Local `SentenceTransformer` via `embed_texts` (async overrides offload encode with `asyncio.to_thread`) |
+| `WriterAgentVectorStore`                                                | Read/write `chunks` / `vec_chunks`                                                                      |
+| `WriterAgentFTSRetriever`                                               | FTS5 over `passages`                                                                                    |
+| `build_writer_agent_hybrid_retriever` / `run_hybrid_retrieval_pipeline` | RRF fusion → optional cross-encoder rerank → tool hits                                                  |
 
 Background indexing and search both honor Settings `embeddings.folder_search_mode` (including `llama_index`) via [`embeddings_indexer.py`](../plugin/embeddings/embeddings_indexer.py) and [`embeddings_service.py`](../plugin/embeddings/embeddings_service.py).
 

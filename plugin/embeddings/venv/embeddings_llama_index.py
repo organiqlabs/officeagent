@@ -11,6 +11,7 @@ module only orchestrates retrieve → rerank → tool hits.
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import logging
 import time
@@ -155,13 +156,13 @@ if llama_index_installed():
             return embed_texts(self._model_name, texts)["vectors"]
 
         async def _aget_query_embedding(self, query: str) -> list[float]:
-            return self._get_query_embedding(query)
+            return await asyncio.to_thread(self._get_query_embedding, query)
 
         async def _aget_text_embedding(self, text: str) -> list[float]:
-            return self._get_text_embedding(text)
+            return await asyncio.to_thread(self._get_text_embedding, text)
 
         async def _aget_text_embeddings(self, texts: list[str]) -> list[list[float]]:
-            return self._get_text_embeddings(texts)
+            return await asyncio.to_thread(self._get_text_embeddings, texts)
 
     class WriterAgentVectorStore(BasePydanticVectorStore):  # type: ignore[valid-type, misc]  # pyright: ignore[reportGeneralTypeIssues, reportUntypedBaseClass]
         stores_text: bool = True

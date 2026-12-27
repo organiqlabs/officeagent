@@ -331,6 +331,31 @@ def get_local_cdp_url(browser_type: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _remaining_until(deadline: float, timeout_message: str) -> float:
+    """Seconds left before *deadline*; raise builtin TimeoutError once expired.
+
+    Using the builtin exception keeps the sync boundary's ``except TimeoutError``
+    working on Python versions where ``asyncio.TimeoutError`` is a distinct class.
+    """
+    remaining = deadline - asyncio.get_running_loop().time()
+    if remaining <= 0:
+        raise TimeoutError(timeout_message)
+    return remaining
+
+
+async def _recv_matching(ws: Any, request_id: int, deadline: float, timeout_message: str) -> Dict[str, Any]:
+    """Wait for the CDP response with *request_id*, ignoring events and other ids within *deadline*."""
+    while True:
+        remaining = _remaining_until(deadline, timeout_message)
+        try:
+            raw = await asyncio.wait_for(ws.recv(), timeout=remaining)
+        except asyncio.TimeoutError:
+            raise TimeoutError(timeout_message) from None
+        msg = json.loads(raw)
+        if msg.get("id") == request_id:
+            return msg
+
+
 async def _cdp_call(
     ws_url: str,
     method: str,
@@ -340,20 +365,22 @@ async def _cdp_call(
 ) -> Dict[str, Any]:
     """Make a single CDP call, optionally attaching to a target first.
 
-    When ``target_id`` is provided, we call ``Target.attachToTarget`` with
-    ``flatten=True`` to multiplex a page-level session over the same
-    browser-level WebSocket, then send ``method`` with that ``sessionId``.
-    When ``target_id`` is None, ``method`` is sent at browser level — which
-    works for ``Target.*``, ``Browser.*``, ``Storage.*`` and a few other
-    globally-scoped domains.
+    ``timeout`` is a single budget for the whole call: connection open, target
+    attach, and the response wait share one deadline. When ``target_id`` is
+    provided, we call ``Target.attachToTarget`` with ``flatten=True`` to
+    multiplex a page-level session over the same browser-level WebSocket, then
+    send ``method`` with that ``sessionId``. When ``target_id`` is None,
+    ``method`` is sent at browser level — which works for ``Target.*``,
+    ``Browser.*``, ``Storage.*`` and a few other globally-scoped domains.
     """
     assert websockets is not None  # guarded by _WS_AVAILABLE at call-site
 
+    deadline = asyncio.get_running_loop().time() + timeout
     async with websockets.connect(
         ws_url,
         max_size=None,  # CDP responses (e.g. DOM.getDocument) can be large
         open_timeout=timeout,
-        close_timeout=5,
+        close_timeout=min(5.0, timeout),
         ping_interval=None,  # CDP server doesn't expect pings
         proxy=None,  # An env HTTP(S)_PROXY must not be used for the local CDP socket.
     ) as ws:
@@ -373,31 +400,15 @@ async def _cdp_call(
                     }
                 )
             )
-            deadline = asyncio.get_running_loop().time() + timeout
-            while True:
-                remaining = deadline - asyncio.get_running_loop().time()
-                if remaining <= 0:
-                    raise TimeoutError(
-                        f"Timed out attaching to target {target_id}"
-                    )
-                raw = await asyncio.wait_for(ws.recv(), timeout=remaining)
-                msg = json.loads(raw)
-                if msg.get("id") == attach_id:
-                    if "error" in msg:
-                        raise RuntimeError(
-                            f"Target.attachToTarget failed: {msg['error']}"
-                        )
-                    session_id = msg.get("result", {}).get("sessionId")
-                    if not session_id:
-                        raise RuntimeError(
-                            "Target.attachToTarget did not return a sessionId"
-                        )
-                    break
-                # Ignore events (messages without "id") while waiting
+            msg = await _recv_matching(ws, attach_id, deadline, f"Timed out attaching to target {target_id}")
+            if "error" in msg:
+                raise RuntimeError(f"Target.attachToTarget failed: {msg['error']}")
+            session_id = msg.get("result", {}).get("sessionId")
+            if not session_id:
+                raise RuntimeError("Target.attachToTarget did not return a sessionId")
 
         # --- Step 2: dispatch the real method ---
         call_id = next_id
-        next_id += 1
         req: Dict[str, Any] = {
             "id": call_id,
             "method": method,
@@ -407,20 +418,10 @@ async def _cdp_call(
             req["sessionId"] = session_id
         await ws.send(json.dumps(req))
 
-        deadline = asyncio.get_running_loop().time() + timeout
-        while True:
-            remaining = deadline - asyncio.get_running_loop().time()
-            if remaining <= 0:
-                raise TimeoutError(
-                    f"Timed out waiting for response to {method}"
-                )
-            raw = await asyncio.wait_for(ws.recv(), timeout=remaining)
-            msg = json.loads(raw)
-            if msg.get("id") == call_id:
-                if "error" in msg:
-                    raise RuntimeError(f"CDP error: {msg['error']}")
-                return msg.get("result", {})
-            # Ignore events / out-of-order responses
+        msg = await _recv_matching(ws, call_id, deadline, f"Timed out waiting for response to {method}")
+        if "error" in msg:
+            raise RuntimeError(f"CDP error: {msg['error']}")
+        return msg.get("result", {})
 
 
 # ---------------------------------------------------------------------------
@@ -466,7 +467,7 @@ def browser_cdp(
         result = _run_async(
             _cdp_call(endpoint, method, params, target_id, CDP_CALL_TIMEOUT_SEC)
         )
-    except TimeoutError as exc:
+    except (TimeoutError, asyncio.TimeoutError) as exc:
         return tool_error(
             f"CDP call timed out after {CDP_CALL_TIMEOUT_SEC}s: {exc}",
             method=method,

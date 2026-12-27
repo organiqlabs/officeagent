@@ -1,5 +1,6 @@
 # Automated unit tests for browser CDP functionality in WriterAgent
 
+import asyncio
 import json
 import ntpath
 from contextlib import contextmanager
@@ -170,14 +171,21 @@ def test_cdp_browser_registered_and_shutdown_all_kills(tmp_path, monkeypatch):
 def test_visit_webpage_cdp_tool_forward(mock_sleep, mock_browser_cdp):
     # Each visit creates its own target, navigates, reads the body, then closes it.
     # Reusing Target.getTargets shared the first tab across parallel workers.
-    mock_browser_cdp.side_effect = [json.dumps({"success": True, "result": {"targetId": "page-123"}}), json.dumps({"success": True}), json.dumps({"success": True, "result": {"result": {"type": "string", "value": "This is page text content retrieved via CDP."}}}), json.dumps({"success": True})]
+    page_text = json.dumps({"success": True, "result": {"result": {"type": "string", "value": "This is page text content retrieved via CDP."}}})
+    mock_browser_cdp.side_effect = [
+        json.dumps({"success": True, "result": {"targetId": "page-123"}}),
+        json.dumps({"success": True}),
+        page_text,
+        page_text,
+        json.dumps({"success": True}),
+    ]
 
     tool = VisitWebpageBrowserTool(CdpPageDriver())
     result = tool.forward("https://example.com")
 
     assert result == "This is page text content retrieved via CDP."
     methods = [call.args[0] for call in mock_browser_cdp.call_args_list]
-    assert methods == ["Target.createTarget", "Page.navigate", "Runtime.evaluate", "Target.closeTarget"]
+    assert methods == ["Target.createTarget", "Page.navigate", "Runtime.evaluate", "Runtime.evaluate", "Target.closeTarget"]
 
 
 def test_find_browser_executable_expands_win32_paths_only_on_windows(monkeypatch):
@@ -226,6 +234,82 @@ def test_spawn_local_browser_refuses_when_previous_browser_is_alive():
             mock_popen.assert_called_once()
     finally:
         cleanup_local_browser()
+
+
+class _FakeCdpWebSocket:
+    def __init__(self, responses):
+        self._responses = iter(responses)
+        self.sent: list[dict] = []
+
+    async def send(self, raw):
+        self.sent.append(json.loads(raw))
+
+    async def recv(self):
+        item = next(self._responses)
+        if callable(item):
+            item = await item()
+        return item if isinstance(item, str) else json.dumps(item)
+
+
+class _FakeCdpConnect:
+    def __init__(self, ws):
+        self._ws = ws
+
+    async def __aenter__(self):
+        return self._ws
+
+    async def __aexit__(self, *_exc):
+        return False
+
+
+class _FakeWebsocketsModule:
+    def __init__(self, ws):
+        self.connect = lambda *_args, **_kwargs: _FakeCdpConnect(ws)
+
+
+def test_cdp_call_ignores_events_and_uses_attach_session(monkeypatch):
+    ws = _FakeCdpWebSocket([
+        {"method": "Target.targetCreated", "params": {}},
+        {"id": 1, "result": {"sessionId": "S-1"}},
+        {"method": "Runtime.consoleAPICalled", "params": {}},
+        {"id": 2, "result": {"value": 42}},
+    ])
+    monkeypatch.setattr(browser_cdp_tool, "websockets", _FakeWebsocketsModule(ws))
+
+    result = asyncio.run(browser_cdp_tool._cdp_call("ws://127.0.0.1:1/devtools/browser/x", "Runtime.evaluate", {"expression": "1 + 1"}, "target-1", 1.0))
+
+    assert result == {"value": 42}
+    assert ws.sent == [
+        {"id": 1, "method": "Target.attachToTarget", "params": {"targetId": "target-1", "flatten": True}},
+        {"id": 2, "method": "Runtime.evaluate", "params": {"expression": "1 + 1"}, "sessionId": "S-1"},
+    ]
+
+
+def test_cdp_call_timeout_is_one_budget_across_attach_and_response(monkeypatch):
+    async def delayed(msg):
+        await asyncio.sleep(0.7)
+        return msg
+
+    ws = _FakeCdpWebSocket([
+        lambda: delayed({"id": 1, "result": {"sessionId": "S-1"}}),
+        lambda: delayed({"id": 2, "result": {}}),
+    ])
+    monkeypatch.setattr(browser_cdp_tool, "websockets", _FakeWebsocketsModule(ws))
+
+    with pytest.raises(TimeoutError, match="Timed out waiting for response to Runtime.evaluate"):
+        asyncio.run(browser_cdp_tool._cdp_call("ws://127.0.0.1:1/devtools/browser/x", "Runtime.evaluate", {}, "target-1", 1.0))
+
+
+def test_cdp_call_wait_for_timeout_reports_request_message(monkeypatch):
+    async def never():
+        await asyncio.sleep(10)
+        return {}
+
+    ws = _FakeCdpWebSocket([lambda: never()])
+    monkeypatch.setattr(browser_cdp_tool, "websockets", _FakeWebsocketsModule(ws))
+
+    with pytest.raises(TimeoutError, match="Timed out waiting for response to Target.getTargets"):
+        asyncio.run(browser_cdp_tool._cdp_call("ws://127.0.0.1:1/devtools/browser/x", "Target.getTargets", {}, None, 0.05))
 
 
 def test_browser_cdp_reuses_launch_endpoint(tmp_path, monkeypatch):

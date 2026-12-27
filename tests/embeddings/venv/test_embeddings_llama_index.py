@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import threading
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -53,6 +55,25 @@ def test_writer_agent_embedding_delegates_to_embed_texts():
         result_text = embed_model._get_text_embedding("world")
         assert result_text == [0.1, 0.2, 0.3]
         mock_embed.assert_any_call("mock-model", ["world"])
+
+
+@pytest.mark.skipif(not llama_index_installed(), reason="llama-index-core is not installed in the testing environment")
+def test_writer_agent_embedding_async_methods_offload_to_thread():
+    main_thread = threading.get_ident()
+    embed_threads: list[int] = []
+
+    def fake_embed(_model, texts):
+        embed_threads.append(threading.get_ident())
+        return {"vectors": [[0.25] for _ in texts]}
+
+    with patch("plugin.embeddings.venv.embeddings_index.embed_texts", side_effect=fake_embed):
+        embed_model = embeddings_llama_index.WriterAgentEmbedding(model_name="mock-model")
+        assert asyncio.run(embed_model._aget_query_embedding("hello")) == [0.25]
+        assert asyncio.run(embed_model._aget_text_embedding("world")) == [0.25]
+        assert asyncio.run(embed_model._aget_text_embeddings(["a", "b"])) == [[0.25], [0.25]]
+
+    assert len(embed_threads) == 3
+    assert all(thread_id != main_thread for thread_id in embed_threads)
 
 
 @pytest.mark.skipif(not llama_index_installed(), reason="llama-index-core is not installed in the testing environment")
