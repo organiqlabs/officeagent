@@ -1411,9 +1411,9 @@ class SendButtonListener(BaseActionListener):
                         turn.slash_sidebar_only = True
 
         try:
-            from plugin.chatbot.config_ui_helpers import sync_sidebar_text_model
+            from plugin.chatbot.config_ui_helpers import sync_sidebar_model_selector
 
-            sync_sidebar_text_model(self.model_selector)
+            sync_sidebar_model_selector(self.model_selector, getattr(self, "_acp_backend", None))
 
             if self._voice.try_start_async_stt(query_text, on_resolved=lambda qt: _continue_do_send(self, qt, model, doc_type_label, slash_transcript_line)):
                 return

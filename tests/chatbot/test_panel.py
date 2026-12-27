@@ -842,7 +842,7 @@ class TestSendDispose:
         listener._voice.transcribe_audio = _stopped
         with (
             patch("plugin.framework.uno_context.get_document_from_frame", return_value=MagicMock()),
-            patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model", return_value=None),
+            patch("plugin.chatbot.config_ui_helpers.sync_sidebar_model_selector", return_value=None),
             patch("plugin.audio.stt_service.uses_local_stt", return_value=True),
             patch("plugin.framework.client.model_fetcher.get_text_model", return_value="chat"),
             patch("plugin.chatbot.panel_voice.get_current_endpoint", return_value="https://example"),
@@ -1519,7 +1519,7 @@ class TestHandsFreeRecord:
         assign_send_outcome(listener, "ready")
         with (
             patch("plugin.framework.uno_context.get_document_from_frame", return_value=MagicMock()),
-            patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model", return_value=None),
+            patch("plugin.chatbot.config_ui_helpers.sync_sidebar_model_selector", return_value=None),
             patch("plugin.audio.stt_service.uses_local_stt", return_value=True),
             patch("plugin.framework.client.model_fetcher.get_text_model", return_value="chat"),
             patch("plugin.chatbot.panel_voice.get_current_endpoint", return_value="https://example"),
@@ -2179,7 +2179,7 @@ def test_do_send_answer_slash_calls_begin_send_then_chat() -> None:
     with (
         patch("plugin.chatbot.dialogs.get_control_text", return_value="/summarize budget"),
         patch("plugin.chatbot.dialogs.set_control_text"),
-        patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model"),
+        patch("plugin.chatbot.config_ui_helpers.sync_sidebar_model_selector"),
         patch("plugin.chatbot.panel.dispatch_sidebar_send", return_value=False),
         patch("plugin.chatbot.panel.mode_from_selector_with_flags", return_value=CHAT_MODE_CHAT),
         patch("plugin.framework.config.get_config", return_value=None),
@@ -2411,7 +2411,7 @@ class TestPanelR14Fixes:
         with (
             patch("plugin.chatbot.dialogs.get_control_text", return_value="some text"),
             patch("plugin.chatbot.dialogs.set_control_text"),
-            patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model", return_value=None),
+            patch("plugin.chatbot.config_ui_helpers.sync_sidebar_model_selector", return_value=None),
             patch("plugin.chatbot.panel.mode_from_selector_with_flags", return_value=CHAT_MODE_CHAT),
             patch("plugin.framework.config.get_config", return_value="builtin"),
             patch.object(listener._tool_calling, "_do_send_chat_with_tools", side_effect=_fake_chat_with_tools),
@@ -2567,7 +2567,7 @@ class TestJ02Regression:
             patch("plugin.chatbot.dialogs.get_control_text", return_value="Draft message"),
             patch("plugin.chatbot.dialogs.set_control_text") as mock_set_text,
             patch.object(listener, "_require_send_document", return_value=(MagicMock(), "writer")),
-            patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model", side_effect=RuntimeError("boom")),
+            patch("plugin.chatbot.config_ui_helpers.sync_sidebar_model_selector", side_effect=RuntimeError("boom")),
         ):
             with pytest.raises(RuntimeError, match="boom"):
                 listener._do_send()
@@ -2756,7 +2756,7 @@ def _patch_do_send(listener, *, sidebar_mode: str):
         patch("plugin.chatbot.dialogs.set_control_text"),
         patch("plugin.framework.config.get_config", return_value=None),
         patch("plugin.acp.registry.normalize_backend_id", return_value="builtin"),
-        patch("plugin.chatbot.config_ui_helpers.sync_sidebar_text_model"),
+        patch("plugin.chatbot.config_ui_helpers.sync_sidebar_model_selector"),
         patch("plugin.chatbot.panel.mode_from_selector_with_flags", return_value=sidebar_mode),
     )
 

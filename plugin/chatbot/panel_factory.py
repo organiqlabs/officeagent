@@ -880,7 +880,7 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         removeItems, addItems) synchronously fires UNO listeners (_SelectorItemSyncListener,
         _SelectorFocusCommitListener). Without ``_in_refresh_controls``,
         those listeners treat programmatic UI updates as user edits, calling
-        sync_sidebar_text_model -> save -> event_bus
+        sync_sidebar_model_selector -> save -> event_bus
         emit('config:changed') -> _refresh_controls_from_config in an infinite synchronous
         recursion loop on the main UI thread that freezes LibreOffice.
         """
@@ -959,18 +959,25 @@ class ChatPanelElement(unohelper.Base, XUIElement):
                 if hasattr(ctrl, "setVisible"):
                     ctrl.setVisible(is_external)
 
-            # Enable/disable the LLM model selector based on the agent backend
-            for name in ("model_selector", "reasoning_effort_selector", "chat_mode_selector"):
+            # The Model selector is shared: built-in endpoint models for the
+            # built-in backend, the external agent's session models otherwise
+            # (both write through sync_sidebar_model_selector to their one
+            # persisted key). Reasoning effort and chat mode belong to the
+            # built-in endpoint chat only.
+            for name in ("reasoning_effort_selector", "chat_mode_selector"):
                 sel = get_optional_control(root, name)
                 if sel and hasattr(sel, "getModel"):
                     set_control_enabled(sel, not is_external)
 
-            # Agent switch (OpenCode-style): the Agent dropdown takes the model
-            # row's place for external backends; the built-in model row returns
-            # otherwise. Image mode keeps both rows hidden.
+            # Agent switch (OpenCode-style): for external backends the Agent
+            # dropdown lists the session's modes and the Model selector lists
+            # its models; the built-in model row returns otherwise. Image
+            # mode keeps both rows hidden.
             agent_sel = get_optional_control(root, "agent_selector")
+            model_sel = get_optional_control(root, "model_selector")
             is_image = getattr(self, "_current_mode", "") == "image"
             populated = False
+            model_populated = False
             if agent_sel is not None:
                 if is_external and not is_image:
                     # No placeholder: with nothing known to list, stay hidden.
@@ -978,19 +985,24 @@ class ChatPanelElement(unohelper.Base, XUIElement):
                     set_control_visible(agent_sel, populated)
                 else:
                     set_control_visible(agent_sel, False)
+            if is_external and not is_image:
+                model_populated = self._populate_acp_model_selector(model_sel) if model_sel is not None else False
+                set_control_visible(model_sel, model_populated)
+                if model_populated:
+                    set_control_enabled(model_sel, True)
             btn_new = get_optional_control(root, "btn_new_session")
             if btn_new is not None:
                 set_control_visible(btn_new, bool(is_external and not is_image and populated))
             if is_external:
-                for name in ("model_selector", "reasoning_effort_selector"):
-                    sel = get_optional_control(root, name)
-                    if sel is not None:
-                        set_control_visible(sel, False)
+                reasoning_sel = get_optional_control(root, "reasoning_effort_selector")
+                if reasoning_sel is not None:
+                    set_control_visible(reasoning_sel, False)
             elif not is_image:
                 for name in ("model_selector", "reasoning_effort_selector"):
                     sel = get_optional_control(root, name)
                     if sel is not None:
                         set_control_visible(sel, True)
+            self._set_acp_split_row(root, bool(is_external and not is_image and populated and model_populated))
 
         except Exception:
             log.exception("_update_backend_indicator failed")
@@ -1049,6 +1061,79 @@ class ChatPanelElement(unohelper.Base, XUIElement):
                 model = ctrl.getModel() if hasattr(ctrl, "getModel") else None
                 if model is not None and hasattr(model, "HelpText"):
                     model.HelpText = _("Switch agent (like OpenCode Tab)")
+        finally:
+            self._in_refresh_controls = prior
+        return True
+
+    def _set_acp_split_row(self, root: Any, split: bool) -> None:
+        """Tell the resize listener to split the selector row three ways (ACP Agent + Model + New)."""
+        toolpanel = getattr(self, "toolpanel", None)
+        listener = getattr(toolpanel, "resize_listener", None) if toolpanel is not None else None
+        if listener is None or bool(getattr(listener, "acp_split_row", False)) == split:
+            return
+        listener.acp_split_row = split
+        with suppress_disposed("relayout ACP split selector row", logger=log, exc_info=True):
+            listener.relayout_now(root)
+
+    def _populate_acp_model_selector(self, ctrl: Any) -> bool:
+        """Fill the shared Model combobox with the ACP backend's session models.
+
+        True when there is anything to list (advertised models, or a saved
+        ``agent_backend.model`` typed before any session ran). The retained
+        session's advertised choices win; before a session, the last
+        session's cached choices for the configured backend list. Selection
+        writes the same ``agent_backend.model`` key the Settings ACP Model
+        combo and the backend itself use — one source of truth.
+        """
+        if ctrl is None:
+            return False
+        from plugin.acp.registry import normalize_backend_id
+
+        backend = self._retained_acp_backend()
+        configured_id = normalize_backend_id(get_config("agent_backend.backend_id"))
+        if backend is not None and getattr(backend, "backend_id", "") != configured_id:
+            backend = None
+        models: tuple[tuple[str, str], ...] = backend.session_models() if backend is not None else ()
+        if not models:
+            from plugin.acp.acp_backend import known_session_model_choices
+
+            models = known_session_model_choices(configured_id)
+        configured = str(get_config("agent_backend.model") or "").strip()
+        if not models and not configured:
+            return False
+        current = backend.current_session_model() if backend is not None else None
+        items = [name or mid for mid, name in models]
+        selected_idx = -1
+        wanted = current or configured
+        if wanted:
+            folded = wanted.casefold()
+            for idx, (mid, name) in enumerate(models):
+                if mid == wanted or (name and name.casefold() == folded) or mid.casefold() == folded:
+                    selected_idx = idx
+                    break
+        display = ""
+        if selected_idx < 0 and configured:
+            # Saved/typed model the agent has not offered (yet): keep it
+            # selectable at the top, like the Settings ACP Model combo.
+            items.insert(0, configured)
+            selected_idx = 0
+            display = configured
+        if selected_idx < 0:
+            selected_idx = 0
+        if not display:
+            display = items[selected_idx]
+        prior = self._in_refresh_controls
+        self._in_refresh_controls = True
+        try:
+            with suppress_disposed("populate ACP model selector", logger=log, exc_info=True):
+                set_combo_items(ctrl, items)
+                if hasattr(ctrl, "selectItemPos"):
+                    ctrl.selectItemPos(selected_idx, True)
+                set_control_text(ctrl, display)
+                set_control_enabled(ctrl, True)
+                model = ctrl.getModel() if hasattr(ctrl, "getModel") else None
+                if model is not None and hasattr(model, "HelpText"):
+                    model.HelpText = _("Model for the selected agent")
         finally:
             self._in_refresh_controls = prior
         return True
@@ -1124,9 +1209,21 @@ class ChatPanelElement(unohelper.Base, XUIElement):
         self._populate_model_combos(model_selector, image_model_selector)
 
         if model_selector:
-            from plugin.chatbot.config_ui_helpers import sync_sidebar_text_model
 
-            _wire_selector_sync_listeners(self, model_selector, lambda: sync_sidebar_text_model(model_selector), commit_on_focus_lost=True)
+            def _sync_model() -> None:
+                from plugin.chatbot.config_ui_helpers import sync_sidebar_model_selector
+                from plugin.acp.registry import normalize_backend_id
+
+                backend = self._retained_acp_backend()
+                model_id = sync_sidebar_model_selector(model_selector, backend)
+                if model_id and backend is not None and normalize_backend_id(get_config("agent_backend.backend_id")) != "builtin":
+                    # Persisted above, so the next send applies it anyway; switch
+                    # the live session now without blocking the UI thread on the RPC.
+                    from plugin.framework.worker_pool import run_in_background
+
+                    run_in_background(lambda: backend.set_session_model(model_id), name="acp-model-switch")
+
+            _wire_selector_sync_listeners(self, model_selector, _sync_model, commit_on_focus_lost=True)
 
         if image_model_selector:
             from plugin.chatbot.config_ui_helpers import sync_sidebar_image_model

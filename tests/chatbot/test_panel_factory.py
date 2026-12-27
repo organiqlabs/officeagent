@@ -860,6 +860,8 @@ def test_update_backend_indicator_external_swaps_model_row_for_agent_selector():
     backend.backend_id = "claude"
     backend.agent_modes.return_value = (("build", "Build"), ("plan", "Plan"))
     backend.current_agent_mode.return_value = "plan"
+    backend.session_models.return_value = ()
+    backend.current_session_model.return_value = None
     listener = MagicMock()
     listener._acp_backend = backend
     el.send_listener = listener
@@ -867,6 +869,7 @@ def test_update_backend_indicator_external_swaps_model_row_for_agent_selector():
     with (
         patch("plugin.chatbot.panel_factory.get_config", side_effect=lambda key: "claude" if key == "agent_backend.backend_id" else ""),
         patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)),
+        patch("plugin.acp.acp_backend.known_session_model_choices", return_value=()),
         patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items,
     ):
         el._update_backend_indicator(root)
@@ -908,11 +911,13 @@ def test_update_backend_indicator_opencode_lists_only_named_agents():
     backend.named_agents.return_value = (("ResearchSoftwareEngineer", "Research Software Engineer"), ("probabilist", "probabilist"))
     backend.agent_modes.return_value = (("build", "Build"), ("plan", "Plan"))
     backend.current_agent_mode.return_value = "ResearchSoftwareEngineer"
+    backend.session_models.return_value = ()
+    backend.current_session_model.return_value = None
     listener = MagicMock()
     listener._acp_backend = backend
     el.send_listener = listener
 
-    with patch("plugin.chatbot.panel_factory.get_config", return_value="opencode"), patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)), patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items:
+    with patch("plugin.chatbot.panel_factory.get_config", side_effect=lambda key: "opencode" if key == "agent_backend.backend_id" else ""), patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)), patch("plugin.acp.acp_backend.known_session_model_choices", return_value=()), patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items:
         el._update_backend_indicator(root)
 
     mock_items.assert_called_once_with(controls["agent_selector"], ["Research Software Engineer", "probabilist"])
@@ -933,6 +938,7 @@ def test_update_backend_indicator_opencode_named_agents_without_session():
         patch("plugin.chatbot.panel_factory.get_config", side_effect=lambda key: "opencode" if key == "agent_backend.backend_id" else ""),
         patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)),
         patch("plugin.acp.acp_backend.named_opencode_agents", return_value=(("ResearchSoftwareEngineer", "Research Software Engineer"), ("probabilist", "probabilist"))),
+        patch("plugin.acp.acp_backend.known_session_model_choices", return_value=()),
         patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items,
     ):
         el._update_backend_indicator(root)
@@ -955,6 +961,7 @@ def test_update_backend_indicator_hides_agent_selector_when_no_agents():
         patch("plugin.chatbot.panel_factory.get_config", side_effect=lambda key: "opencode" if key == "agent_backend.backend_id" else ""),
         patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)),
         patch("plugin.acp.acp_backend.named_opencode_agents", return_value=()),
+        patch("plugin.acp.acp_backend.known_session_model_choices", return_value=()),
         patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items,
     ):
         el._update_backend_indicator(root)
@@ -983,6 +990,96 @@ def test_agent_selector_sync_applies_to_retained_backend_on_send_listener():
 
     backend.set_agent_mode.assert_called_once_with("plan")
     assert mock_sync.call_args.args[1] == backend.agent_modes.return_value
+
+
+def test_update_backend_indicator_shows_acp_models_and_splits_row():
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock, patch
+
+    el = _thin_panel_element()
+    el._current_mode = "chat"
+    root = MagicMock()
+    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector", "btn_new_session")}
+    backend = MagicMock()
+    backend.backend_id = "opencode"
+    backend.named_agents.return_value = (("build", "Build"), ("plan", "Plan"))
+    backend.agent_modes.return_value = (("build", "Build"), ("plan", "Plan"))
+    backend.current_agent_mode.return_value = "build"
+    backend.session_models.return_value = (("m-one", "Model One"), ("m-two", "Model Two"))
+    backend.current_session_model.return_value = "m-two"
+    listener = MagicMock()
+    listener._acp_backend = backend
+    el.send_listener = listener
+    resize_listener = SimpleNamespace(acp_split_row=False, relayout_now=MagicMock())
+    el.toolpanel = SimpleNamespace(resize_listener=resize_listener)
+
+    with (
+        patch("plugin.chatbot.panel_factory.get_config", side_effect=lambda key: "opencode" if key == "agent_backend.backend_id" else ""),
+        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)),
+        patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items,
+    ):
+        el._update_backend_indicator(root)
+
+    assert mock_items.call_args_list[0].args == (controls["agent_selector"], ["Build", "Plan"])
+    assert mock_items.call_args_list[1].args == (controls["model_selector"], ["Model One", "Model Two"])
+    controls["model_selector"].selectItemPos.assert_called_once_with(1, True)
+    controls["model_selector"].setVisible.assert_called_once_with(True)
+    controls["reasoning_effort_selector"].setVisible.assert_called_once_with(False)
+    assert resize_listener.acp_split_row is True
+    resize_listener.relayout_now.assert_called_once_with(root)
+
+
+def test_update_backend_indicator_acp_model_falls_back_to_cached_choices():
+    """No retained session yet: last session's advertised models still list in chat."""
+    from unittest.mock import MagicMock, patch
+
+    el = _thin_panel_element()
+    el._current_mode = "chat"
+    el.send_listener = None
+    root = MagicMock()
+    controls = {name: MagicMock(name=name) for name in ("backend_indicator", "model_selector", "reasoning_effort_selector", "chat_mode_selector", "agent_selector")}
+
+    with (
+        patch("plugin.chatbot.panel_factory.get_config", side_effect=lambda key: "opencode" if key == "agent_backend.backend_id" else "m-two" if key == "agent_backend.model" else ""),
+        patch("plugin.chatbot.panel_factory.get_optional_control", side_effect=lambda _root, name: controls.get(name)),
+        patch("plugin.acp.acp_backend.named_opencode_agents", return_value=()),
+        patch("plugin.acp.acp_backend.known_session_model_choices", return_value=(("m-one", "Model One"), ("m-two", "Model Two"))),
+        patch("plugin.chatbot.panel_factory.set_combo_items") as mock_items,
+    ):
+        el._update_backend_indicator(root)
+
+    mock_items.assert_called_once_with(controls["model_selector"], ["Model One", "Model Two"])
+    controls["model_selector"].selectItemPos.assert_called_once_with(1, True)
+    controls["model_selector"].setVisible.assert_called_once_with(True)
+
+
+def test_model_selector_sync_applies_acp_model_to_retained_backend():
+    from unittest.mock import MagicMock, patch
+
+    el = _thin_panel_element()
+    el._populate_model_combos = MagicMock()
+    backend = MagicMock()
+    backend.backend_id = "opencode"
+    listener = MagicMock()
+    listener._acp_backend = backend
+    el.send_listener = listener
+    model_ctrl = MagicMock()
+    captured = {}
+    model_ctrl.addItemListener.side_effect = lambda lst: captured.update(listener=lst)
+
+    with (
+        patch("plugin.chatbot.config_ui_helpers.sync_sidebar_model_selector", return_value="m-two") as mock_sync,
+        patch("plugin.chatbot.panel_factory.get_config", return_value="opencode"),
+        patch("plugin.framework.worker_pool.run_in_background") as mock_bg,
+    ):
+        el._wire_model_selectors({"model_selector": model_ctrl})
+        captured["listener"].on_item_state_changed(MagicMock())
+        assert mock_bg.call_count == 1
+        mock_bg.call_args.args[0]()
+
+    backend.set_session_model.assert_called_once_with("m-two")
+    assert mock_sync.call_args.args[0] is model_ctrl
+    assert mock_sync.call_args.args[1] is backend
 
 
 def test_element_selector_button_inserts_picked_refs_into_ask():

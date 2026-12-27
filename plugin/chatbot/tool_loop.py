@@ -33,7 +33,7 @@ from plugin.framework.client.api_config import fill_api_key, get_api_config, val
 from plugin.framework.client.auth import resolve_auth_for_config
 from plugin.framework.client import model_fetcher
 from plugin.framework.client.model_fetcher import resolve_context_window, set_image_model, get_stt_model, set_native_audio_support, get_text_model, set_native_vision_support
-from plugin.chatbot.config_ui_helpers import sync_sidebar_text_model
+from plugin.chatbot.config_ui_helpers import sync_sidebar_model_selector
 from plugin.framework.config import get_config, get_current_endpoint
 from plugin.framework.constants import CHAT_DOCUMENT_CONTEXT_MAX_CHARS
 from plugin.framework.i18n import _
@@ -447,7 +447,7 @@ class ToolCallingMixin:
             return
         execute_fn = build_tool_execute_fn(self._panel, doc_type_str)
 
-        synced_model = sync_sidebar_text_model(self._panel.model_selector)
+        synced_model = sync_sidebar_model_selector(self._panel.model_selector, getattr(self._panel, "_acp_backend", None) or getattr(self, "_acp_backend", None))
         if synced_model:
             log.debug("_do_send: text model updated to %s" % synced_model)
         if self._panel.image_model_selector:

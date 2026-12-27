@@ -482,7 +482,7 @@ def test_reused_llm_client_registers_on_current_send_scope(test_instance, mock_g
     test_instance._start_tool_calling_async = MagicMock()
 
     with (
-        patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None),
+        patch("plugin.chatbot.tool_loop.sync_sidebar_model_selector", return_value=None),
         patch("plugin.chatbot.tool_loop.get_config", return_value=128),
         patch("plugin.chatbot.tool_loop.LlmClient") as mock_llm_cls,
         patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=False),
@@ -507,7 +507,7 @@ def test_send_setup_does_not_pump_vcl_or_run_queued_work(test_instance, mock_get
     test_instance._start_tool_calling_async = MagicMock()
     toolkit = MagicMock()
 
-    with patch("plugin.chatbot.tool_loop.get_toolkit", return_value=toolkit), patch.object(queue_executor.main, "process_queue") as pq, patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None), patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=False):
+    with patch("plugin.chatbot.tool_loop.get_toolkit", return_value=toolkit), patch.object(queue_executor.main, "process_queue") as pq, patch("plugin.chatbot.tool_loop.sync_sidebar_model_selector", return_value=None), patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=False):
         test_instance._do_send_chat_with_tools("hello", MagicMock(), "writer")
 
     toolkit.processEventsToIdle.assert_not_called()
@@ -981,7 +981,7 @@ def test_text_send_without_wav_stamps_turn_model(test_instance, mock_get_tools):
     with (
         patch("plugin.chatbot.tool_loop.get_api_config", return_value=api_config),
         patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),
-        patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None),
+        patch("plugin.chatbot.tool_loop.sync_sidebar_model_selector", return_value=None),
         patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=False),
     ):
         test_instance._do_send_chat_with_tools("hello", MagicMock(), "writer")
@@ -1003,7 +1003,7 @@ def test_text_only_model_does_not_attach_image(test_instance, mock_get_tools):
     with (
         patch("plugin.chatbot.tool_loop.get_api_config", return_value=api_config),
         patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),
-        patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None),
+        patch("plugin.chatbot.tool_loop.sync_sidebar_model_selector", return_value=None),
         patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=False),
         patch("plugin.writer.images.image_tools.get_selected_image_base64") as mock_get_img,
     ):
@@ -1026,7 +1026,7 @@ def test_ui_thread_send_never_calls_fetch_for_cold_model(test_instance, mock_get
         patch("plugin.framework.queue_executor.main.is_current", return_value=True),
         patch("plugin.chatbot.tool_loop.get_api_config", return_value=api_config),
         patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),
-        patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None),
+        patch("plugin.chatbot.tool_loop.sync_sidebar_model_selector", return_value=None),
         patch("plugin.framework.client.requests.sync_request") as mock_sync,
         patch("plugin.framework.client.model_fetcher.fetch_available_models") as mock_fetch,
         patch("plugin.writer.images.image_tools.get_selected_image_base64", return_value="FAKE_B64") as mock_get_img,
@@ -1086,7 +1086,7 @@ def test_first_send_cold_model_real_lookup_sends_image(test_instance, mock_get_t
             patch("plugin.framework.client.model_fetcher.run_in_background"),
             patch("plugin.chatbot.tool_loop.get_api_config", return_value=api_config),
             patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),
-            patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None),
+            patch("plugin.chatbot.tool_loop.sync_sidebar_model_selector", return_value=None),
             patch("plugin.writer.images.image_tools.get_selected_image_base64", return_value="FAKE_B64"),
         ):
             test_instance._do_send_chat_with_tools("describe the image", MagicMock(), "writer")
@@ -1523,7 +1523,7 @@ def test_do_send_pins_writer_selection(test_instance, mock_get_tools):
     with (
         patch("plugin.chatbot.tool_loop.get_api_config", return_value=api_config),
         patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),
-        patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None),
+        patch("plugin.chatbot.tool_loop.sync_sidebar_model_selector", return_value=None),
         patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=False),
         patch("plugin.doc.text_helpers.selection_cursor_snapshot", return_value=snap),
     ):
@@ -1542,7 +1542,7 @@ def test_do_send_calc_has_no_pin(test_instance, mock_get_tools):
     with (
         patch("plugin.chatbot.tool_loop.get_api_config", return_value=api_config),
         patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),
-        patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None),
+        patch("plugin.chatbot.tool_loop.sync_sidebar_model_selector", return_value=None),
         patch("plugin.framework.client.model_fetcher.has_native_vision", return_value=False),
     ):
         test_instance._do_send_chat_with_tools("hello", MagicMock(), "calc")
@@ -1587,7 +1587,7 @@ def _send_with_keystore(test_instance, mock_get_tools, fake_keystore, *, locked:
         patch("plugin.chatbot.tool_loop.get_api_config", side_effect=client_api_config.get_api_config),
         patch("plugin.framework.config.get_config", side_effect=get_config_wrapper),
         patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),
-        patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None),
+        patch("plugin.chatbot.tool_loop.sync_sidebar_model_selector", return_value=None),
         patch.object(model_fetcher, "run_in_background") as bg_lookup,
     ):
         test_instance._do_send_chat_with_tools("hello", MagicMock(), "writer")
@@ -1671,7 +1671,7 @@ def test_stop_during_unlock_prompt_ends_turn_stopped(test_instance, mock_get_too
         patch("plugin.chatbot.tool_loop.get_api_config", side_effect=client_api_config.get_api_config),
         patch("plugin.framework.config.get_config", side_effect=get_config_wrapper),
         patch("plugin.chatbot.tool_loop.validate_api_config", return_value=(True, "")),
-        patch("plugin.chatbot.tool_loop.sync_sidebar_text_model", return_value=None),
+        patch("plugin.chatbot.tool_loop.sync_sidebar_model_selector", return_value=None),
     ):
         test_instance._do_send_chat_with_tools("hello", MagicMock(), "writer")
 
