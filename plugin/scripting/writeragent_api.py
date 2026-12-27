@@ -347,6 +347,7 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                     'section_set_protection',
                     'section_set_visibility'],
     'shapes': [   'page_get_info',
+                  'shape3d_create',
                   'shape_align',
                   'shape_connect',
                   'shape_count',
@@ -574,6 +575,7 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'section_set_visibility': ('section', 'set_visibility'),
     'set_selection': ('writer', 'set_selection'),
     'set_style': ('calc', 'set_style'),
+    'shape3d_create': ('draw', 'shape3d_create'),
     'shape_align': ('shape', 'align'),
     'shape_connect': ('shape', 'connect'),
     'shape_count': ('shape', 'count'),
@@ -1333,6 +1335,24 @@ class _DrawProxy:
             description (optional): New description text.
         """
         return _result(call_host_tool("layer_update", name=name, new_name=new_name, is_visible=is_visible, is_locked=is_locked, is_printable=is_printable, title=title, description=description))
+
+    def shape3d_create(self, kind: str, *, page: int | None = None, name: str | None = None, size: list[int] | None = None, position: list[int] | None = None, depth: int | None = None, polygon: list[list[int]] | None = None, end_angle: float | None = None, horizontal_segments: int | None = None, vertical_segments: int | None = None, into_scene: str | None = None) -> _Item:
+        """Create a 3D shape on a Draw/Impress page (all lengths in 1/100 mm, the unit shapes use). cube/sphere take size [w, h, d] and position [x, y, z] (the stored minimum-corner vector); extrude takes a closed `polygon` ([x, y] points) and `depth`; lathe takes a profile `polygon` plus optional end_angle (degrees) and segment counts; polygon takes 3D points [[x, y, z], ...]; scene creates an empty scene for later shapes. With `into_scene` naming an existing scene on the page, the new shape goes into that scene instead of onto the page. Scenes take no size/position.
+
+        Args:
+            kind (required): Which 3D shape service to create. One of: cube, sphere, extrude, lathe, polygon, scene.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+            name (optional): Shape name (unique on the page). Auto-named when omitted.
+            size (optional): cube/sphere only: [width, height, depth] in 1/100 mm (D3DSize).
+            position (optional): cube/sphere only: [x, y, z] stored position in 1/100 mm (D3DPosition).
+            depth (optional): extrude only: extrusion depth in 1/100 mm (D3DDepth).
+            polygon (optional): extrude/lathe: [[x, y], ...] profile points in 1/100 mm (closed automatically); polygon: [[x, y, z], ...] points.
+            end_angle (optional): lathe only: sweep angle in degrees (default 360).
+            horizontal_segments (optional): sphere/lathe only: horizontal segment count.
+            vertical_segments (optional): sphere/lathe only: vertical segment count.
+            into_scene (optional): Name of an existing 3D scene on the page: add the new shape into it instead of onto the page.
+        """
+        return _result(call_host_tool("shape3d_create", kind=kind, page=page, name=name, size=size, position=position, depth=depth, polygon=polygon, end_angle=end_angle, horizontal_segments=horizontal_segments, vertical_segments=vertical_segments, into_scene=into_scene))
 
 draw = _DrawProxy()
 

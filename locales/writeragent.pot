@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 16:16+0100\n"
+"POT-Creation-Date: 2026-12-27 16:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -348,7 +348,7 @@ msgid "No sheet named %r. Available sheets: %s"
 msgstr ""
 
 #: plugin/calc/data_tables.py plugin/draw/custom_presentations.py
-#: plugin/writer/specialized/autotext.py
+#: plugin/draw/layers.py plugin/writer/specialized/autotext.py
 msgid "(none)"
 msgstr ""
 
@@ -2543,6 +2543,66 @@ msgstr ""
 
 #: plugin/draw/editselection.py
 msgid "Could not register undo for this edit. The change was not applied."
+msgstr ""
+
+#: plugin/draw/layers.py
+msgid "Layer management is not available in this document type."
+msgstr ""
+
+#: plugin/draw/layers.py
+#, python-format
+msgid "No layer %r. Available layers: %s"
+msgstr ""
+
+#: plugin/draw/layers.py
+msgid "Layer name is required."
+msgstr ""
+
+#: plugin/draw/layers.py
+#, python-format
+msgid "Index %d is out of range; the document has %d layer(s)."
+msgstr ""
+
+#: plugin/draw/layers.py
+#, python-format
+msgid "Layer %r already exists."
+msgstr ""
+
+#: plugin/draw/layers.py
+msgid "OfficeAgent: Create layer"
+msgstr ""
+
+#: plugin/draw/layers.py
+#, python-format
+msgid "Could not create layer %r: %s"
+msgstr ""
+
+#: plugin/draw/layers.py
+msgid "new_name must not be empty."
+msgstr ""
+
+#: plugin/draw/layers.py
+msgid ""
+"Nothing to update: pass new_name and/or is_visible, is_locked, is_printable,"
+" title, description."
+msgstr ""
+
+#: plugin/draw/layers.py
+msgid "OfficeAgent: Update layer"
+msgstr ""
+
+#: plugin/draw/layers.py
+#, python-format
+msgid "Could not update layer %r: %s"
+msgstr ""
+
+#: plugin/draw/layers.py
+msgid "OfficeAgent: Delete layer"
+msgstr ""
+
+#: plugin/draw/layers.py
+#, python-format
+msgid "Could not delete layer %r: %s"
 msgstr ""
 
 #: plugin/draw/shapes.py
