@@ -387,3 +387,95 @@ def test_remove_watermark_keeps_picture_removal_undoable_uno(ctx: Any, doc: Any)
 
     names = [s.getName() for s in iter_draw_shapes(doc.getDrawPage())]
     assert names == ["WordPictureWatermark1"]
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_set_picture_watermark_uno(ctx: Any, doc: Any) -> None:
+    import base64
+
+    from plugin.writer.watermark import PageSetPictureWatermark
+
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx)
+    fd, png_path = tempfile.mkstemp(suffix=".png")
+    try:
+        os.write(fd, base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
+        os.close(fd)
+
+        res = PageSetPictureWatermark().execute(tool_ctx, graphic_path=png_path, angle=30, transparency=40, width_mm=80, height_mm=40, position_x_mm=20, position_y_mm=30)
+        assert res["status"] == "ok", res
+        assert res["picture_watermark"] is True
+        assert res["shapes_placed"] >= 1
+        info = res["picture_watermark_info"]
+        assert info["angle"] == 30, info
+        assert info["transparency"] == 40, info
+        assert abs(info["size_mm"]["width"] - 80) < 0.1, info
+        assert abs(info["size_mm"]["height"] - 40) < 0.1, info
+        assert abs(info["position_mm"]["x"] - 20) < 0.1, info
+        assert abs(info["position_mm"]["y"] - 30) < 0.1, info
+
+        pic_shapes = [s for s in iter_draw_shapes(doc.getDrawPage()) if s.getName().startswith("WordPictureWatermark")]
+        assert len(pic_shapes) == res["shapes_placed"]
+        for shape in pic_shapes:
+            assert str(shape.getPropertyValue("AnchorType").value) == "AT_CHARACTER"
+            # GraphicURL reads back as LibreOffice's internal graphic URL, not the source path.
+            assert str(shape.getPropertyValue("GraphicURL"))
+            assert shape.getPropertyValue("RotateAngle") == 3000
+            assert shape.getPropertyValue("Transparency") == 40
+            assert str(shape.getPropertyValue("TextWrap").value) == "THROUGH"
+            assert shape.getPropertyValue("Opaque") is False
+
+        standard = doc.getStyleFamilies().getByName("PageStyles").getByName("Standard")
+        assert standard.getPropertyValue("HeaderIsOn") is True
+
+        got = PageGetWatermark().execute(tool_ctx)
+        assert got["status"] == "ok", got
+        assert got["watermark"] is None
+        assert got["picture_watermark"] is True
+        assert got["picture_watermark_info"]["angle"] == 30
+
+        # DOCX round-trip: exported as a picture watermark and reimported with its name.
+        desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+        fd2, docx_path = tempfile.mkstemp(suffix=".docx")
+        os.close(fd2)
+        reloaded = None
+        try:
+            import uno
+
+            doc.storeToURL(uno.systemPathToFileUrl(docx_path), (create_property_value("FilterName", "MS Word 2007 XML"),))
+            with zipfile.ZipFile(docx_path) as zf:
+                header_names = [n for n in zf.namelist() if n.startswith("word/header") and n.endswith(".xml")]
+                joined = "\n".join(zf.read(n).decode("utf-8", errors="ignore") for n in header_names)
+                assert "WordPictureWatermark" in joined
+                assert "imagedata" in joined
+            reloaded = desktop.loadComponentFromURL(uno.systemPathToFileUrl(docx_path), "_blank", 0, (create_property_value("Hidden", True),))
+            back = [s for s in iter_draw_shapes(reloaded.getDrawPage()) if s.getName().startswith("WordPictureWatermark")]
+            assert back, [s.getName() for s in iter_draw_shapes(reloaded.getDrawPage())]
+            assert back[0].getPropertyValue("RotateAngle") == 3000
+        finally:
+            if reloaded is not None:
+                TestingFactory.close_doc(reloaded)
+            os.unlink(docx_path)
+
+        # Setting a text watermark removes the picture (existing behavior, unchanged).
+        text_set = PageSetWatermark().execute(tool_ctx, text="DRAFT")
+        assert text_set["status"] == "ok", text_set
+        assert text_set["picture_watermark"] is False
+        assert not [s for s in iter_draw_shapes(doc.getDrawPage()) if s.getName().startswith("WordPictureWatermark")]
+
+        # Setting a picture removes the text watermark; clear removes the picture.
+        pic_set = PageSetPictureWatermark().execute(tool_ctx, graphic_path=png_path)
+        assert pic_set["status"] == "ok", pic_set
+        got = PageGetWatermark().execute(tool_ctx)
+        assert got["watermark"] is None, got
+        assert got["picture_watermark"] is True
+        assert got["picture_watermark_info"]["angle"] == 45
+
+        cleared = PageSetPictureWatermark().execute(tool_ctx, clear=True)
+        assert cleared["status"] == "ok", cleared
+        assert cleared["picture_watermark"] is False
+        assert cleared["removed"] >= 1
+        assert not [s for s in iter_draw_shapes(doc.getDrawPage()) if s.getName().startswith("WordPictureWatermark")]
+    finally:
+        if os.path.exists(png_path):
+            os.unlink(png_path)

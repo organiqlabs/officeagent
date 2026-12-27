@@ -39,6 +39,7 @@ from .page import _page_graphic_url
 from plugin.framework.errors import best_effort, is_disposal, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import create_property_value, execute_dispatch, resolve_uno_context
+from plugin.doc.text_helpers import iter_elements
 from .recorded_edit import flag_style_unreviewed
 from .shape_text_search import iter_draw_shapes
 from .specialized_base import ToolWriterPageBase
@@ -154,6 +155,34 @@ def _picture_watermark_info(doc: Any) -> dict[str, Any] | None:
     if position is not None:
         info["position_mm"] = {"x": position.X / 100, "y": position.Y / 100}
     return info
+
+
+def _used_page_style_names(doc: Any) -> list[str]:
+    """Page styles the document actually uses: the first paragraph's effective style plus every break's PageDescName.
+
+    Picture shapes are only placed in these styles. Changing a header shape's
+    AnchorType to AT_CHARACTER in a never-used page style crashes LibreOffice
+    (verified live: the bridge dies for the unused 'First Page' style, while the
+    same change on the in-use 'Standard' and on a break-used 'Landscape' sticks).
+    The text watermark has no such limit because SetWatermark writes internally.
+    """
+    names: list[str] = []
+    text = doc.getText()
+    first = text.createTextCursor()
+    first.gotoStart(False)
+    first_style = uno_read(lambda: first.getPropertyValue("PageStyleName"), None)
+    if isinstance(first_style, str) and first_style:
+        names.append(first_style)
+    try:
+        for para in iter_elements(text.createEnumeration()):
+            pd_name = uno_read(lambda p=para: p.getPropertyValue("PageDescName"), None)
+            if isinstance(pd_name, str) and pd_name and pd_name not in names:
+                names.append(pd_name)
+    except Exception as e:
+        if is_disposal(e):
+            raise
+        log.warning("Failed to walk paragraphs for used page styles", exc_info=True)
+    return names
 
 
 def _dispose_shapes(shapes: list[Any]) -> int:
@@ -342,7 +371,7 @@ class PageSetWatermark(ToolWriterPageBase):
 
 
 class PageSetPictureWatermark(ToolWriterPageBase):
-    """Set or remove a picture watermark (a graphic shape named WordPictureWatermark* in every page style's header).
+    """Set or remove a picture watermark (a graphic shape named WordPictureWatermark* in the header of every page style in use).
 
     The ``.uno:Watermark`` dispatch has no image fields in this LibreOffice build
     (its status carries exactly Text/Font/Angle/Transparency/Color - verified live),
@@ -356,7 +385,7 @@ class PageSetPictureWatermark(ToolWriterPageBase):
     is_mutation: bool | None = True
     description: str = (
         "Set or remove the document's picture watermark. Pass a local image via graphic_path or a file:// graphic_url (the file must exist). "
-        "The image is placed as a WordPictureWatermark graphic shape in every page style's header (first/left variants when unshared), "
+        "The image is placed as a WordPictureWatermark graphic shape in the header of every page style the document uses (first/left variants when unshared; unused styles are skipped because re-anchoring a shape there crashes LibreOffice), "
         "anchored at the header start; position_x_mm/position_y_mm offset it from that anchor, width_mm+height_mm set its size (omit both for the image's natural size). "
         "Angle is anticlockwise degrees (0-359, default 45); transparency is a percentage (0-100, default 50). "
         "Setting a picture watermark removes any text watermark first (Word shows one watermark per document). "
@@ -427,11 +456,14 @@ class PageSetPictureWatermark(ToolWriterPageBase):
         angle = 45 if angle_val is None else angle_val
         transparency = 50 if tr_val is None else tr_val
         page_styles = doc.getStyleFamilies().getByName("PageStyles")
+        used_styles = [name for name in _used_page_style_names(doc) if page_styles.hasByName(name)]
+        if not used_styles:
+            return self._tool_error("No page style in use could be determined for this document.", code="UNSUPPORTED")
         placed = 0
         with WriterCompoundUndo(doc, _("OfficeAgent: Set picture watermark")):
             _dispose_shapes(_watermark_shapes(doc, PICTURE_WATERMARK_PREFIX))
             counter = 1
-            for style_name in page_styles.getElementNames():
+            for style_name in used_styles:
                 style = page_styles.getByName(style_name)
                 if uno_read(lambda: style.getPropertyValue("HeaderIsOn"), False) is not True:
                     style.setPropertyValue("HeaderIsOn", True)
