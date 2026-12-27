@@ -151,7 +151,7 @@ if TYPE_CHECKING:
 from com.sun.star.ui import XUIElementFactory, XUIElement, XToolPanel, XSidebarPanel
 from com.sun.star.ui.UIElementType import TOOLPANEL  # ty: ignore[unresolved-import]
 
-from plugin.framework.uno_listeners import BaseActionListener, BaseFocusListener, BaseItemListener, BaseSelectionChangeListener
+from plugin.framework.uno_listeners import BaseActionListener, BaseFocusListener, BaseItemListener, BaseMouseListener, BaseSelectionChangeListener
 from plugin.framework.config import get_config, get_current_endpoint
 from plugin.framework.client.model_fetcher import get_image_model, get_text_model, memo_image_models_or_fetch, memo_text_models_or_fetch, set_image_model, set_text_model
 from plugin.framework.i18n import _
@@ -378,6 +378,30 @@ class _PickSelectionListener(BaseSelectionChangeListener):
         self._on_changed()
 
 
+# com.sun.star.awt.KeyModifier.MOD1: Ctrl on Linux, Cmd on macOS. Probed
+# against the UNO typelibrary (same value as panel.KEY_MODIFIER_CTRL).
+_MOD1 = 2
+
+
+class _DocumentMouseListener(BaseMouseListener):
+    """Records real mouse presses on the frame window while pick mode is armed.
+
+    Selection-change events carry no modifiers, so Ctrl+click multi-select
+    cannot be told from a plain click after the fact. The press arrives
+    first, with its Modifiers bitmask, and the selection change that
+    follows consumes it: plain click replaces the picked Writer refs,
+    Ctrl+click adds to them.
+    """
+
+    _on_pressed: Callable[[Any], None]
+
+    def __init__(self, on_pressed: Callable[[Any], None]) -> None:
+        self._on_pressed = on_pressed
+
+    def on_mouse_pressed(self, e: Any) -> None:
+        self._on_pressed(e)
+
+
 def _capture_section_pin(panel: Any, doc: Any) -> None:
     """Pin the current Writer selection so the next send edits only this section.
 
@@ -450,14 +474,19 @@ class ElementSelectorButtonListener(BaseActionListener):
 
     Click opens the list dialog. Its “Pick in document” button arms pick
     mode: subsequent document selections (mouse click, or Ctrl+click
-    multi-selection in Calc/Draw) insert their element references; Writer
-    clicks accumulate distinct references. Clicking ◎ again finishes.
+    multi-selection in Calc/Draw) insert their element references. In
+    Writer a plain click replaces the picked references and Ctrl+click
+    (recorded by the document mouse listener) adds to them. Clicking ◎
+    again finishes.
     """
 
     panel: Any
     _pick_armed: bool
     _pick_listener: _PickSelectionListener | None
     _pick_controller: Any
+    _pick_mouse_listener: _DocumentMouseListener | None
+    _pick_mouse_window: Any
+    _pick_press_modifiers: int | None
     _picked_refs: list[ElementRef]
     _inserted: str
 
@@ -466,6 +495,9 @@ class ElementSelectorButtonListener(BaseActionListener):
         self._pick_armed = False
         self._pick_listener = None
         self._pick_controller = None
+        self._pick_mouse_listener = None
+        self._pick_mouse_window = None
+        self._pick_press_modifiers = None
         self._picked_refs = []
         self._inserted = ""
 
@@ -524,17 +556,49 @@ class ElementSelectorButtonListener(BaseActionListener):
             self._pick_armed = True
             self._picked_refs = []
             self._inserted = ""
+            self._attach_document_mouse_listener(panel)
             log.info("element pick mode armed")
             if listener is not None:
-                best_effort(lambda: listener._set_status(_("Click elements in the document to insert them; ◎ again to finish.")), "pick mode status")
+                best_effort(lambda: listener._set_status(_("Click elements in the document (Ctrl+click adds); ◎ again to finish.")), "pick mode status")
             return
         if self._pick_controller is not None and self._pick_listener is not None:
             uno_read(lambda: self._pick_controller.removeSelectionChangeListener(self._pick_listener), None)
+        self._detach_document_mouse_listener()
         self._pick_listener = None
         self._pick_controller = None
         self._pick_armed = False
         if listener is not None:
             best_effort(lambda: listener._set_status(_("Ready")), "pick mode done status")
+
+    def _attach_document_mouse_listener(self, panel: Any) -> None:
+        """Listen for mouse presses on this frame's container window.
+
+        The container window is the frame window the document edit view
+        lives in; its ``XMouseListener`` sees every press in the frame
+        with modifiers, unlike the controller's selection-change events.
+        Presses on sidebar controls are harmless: they only record
+        modifiers the next document selection change may consume.
+        """
+        window = uno_read(lambda: panel.xFrame.getContainerWindow(), None)
+        if window is None or not hasattr(window, "addMouseListener"):
+            return
+        mouse_listener = _DocumentMouseListener(self._on_document_mouse_pressed)
+        uno_read(lambda: window.addMouseListener(mouse_listener), None)
+        self._pick_mouse_window = window
+        self._pick_mouse_listener = mouse_listener
+
+    def _detach_document_mouse_listener(self) -> None:
+        if self._pick_mouse_window is not None and self._pick_mouse_listener is not None:
+            window, mouse_listener = self._pick_mouse_window, self._pick_mouse_listener
+            uno_read(lambda: window.removeMouseListener(mouse_listener), None)
+        self._pick_mouse_window = None
+        self._pick_mouse_listener = None
+        self._pick_press_modifiers = None
+
+    def _on_document_mouse_pressed(self, e: Any) -> None:
+        if not self._pick_armed or e.PopupTrigger:
+            return
+        self._pick_press_modifiers = int(e.Modifiers)
 
     def _on_pick_selection_changed(self) -> None:
         if not self._pick_armed:
@@ -552,12 +616,20 @@ class ElementSelectorButtonListener(BaseActionListener):
         if not refs:
             return
         if doc_type == "writer":
-            # Repeated clicks accumulate; the same element picked twice stays once.
-            merged = list(self._picked_refs)
-            for ref in refs:
-                if ref not in merged:
-                    merged.append(ref)
-            self._picked_refs = merged
+            press_modifiers = self._pick_press_modifiers
+            self._pick_press_modifiers = None
+            if press_modifiers is not None and not press_modifiers & _MOD1:
+                # A plain document click (recorded by the mouse listener)
+                # starts over; Ctrl+click — and selection changes with no
+                # recorded press, e.g. keyboard navigation — accumulate.
+                # The same element picked twice stays once.
+                self._picked_refs = list(refs)
+            else:
+                merged = list(self._picked_refs)
+                for ref in refs:
+                    if ref not in merged:
+                        merged.append(ref)
+                self._picked_refs = merged
             _capture_section_pin(panel, doc)
         else:
             # Calc/Draw: the selection itself is the multi-selection (Ctrl+click).

@@ -1067,6 +1067,63 @@ def test_element_selector_pick_mode_accumulates_writer_clicks_and_disarms():
     controller.removeSelectionChangeListener.assert_called_once()
 
 
+def test_element_selector_pick_mode_uses_document_mouse_modifiers():
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock, patch
+
+    from plugin.chatbot.panel_factory import ElementSelectorButtonListener
+    from plugin.doc.element_refs import ElementRef
+
+    class FakeQuery:
+        def __init__(self) -> None:
+            self.text = "Summarize "
+
+        def getText(self) -> str:
+            return self.text
+
+        def setText(self, text: str) -> None:
+            self.text = text
+
+        def setFocus(self) -> None:
+            pass
+
+    query = FakeQuery()
+    send_listener = MagicMock()
+    send_listener.query_control = query
+    controller = MagicMock()
+    window = MagicMock()
+    panel = MagicMock()
+    panel.send_listener = send_listener
+    panel.get_document_model.return_value = MagicMock()
+    panel._doc_type_label = "writer"
+    panel._released = False
+    panel.xFrame.getController.return_value = controller
+    panel.xFrame.getContainerWindow.return_value = window
+    heading = ElementRef("heading", "Chapter 1", "Heading 1: Chapter 1")
+    bookmark = ElementRef("bookmark", "bm1", "Bookmark: bm1")
+    pick = ElementSelectorButtonListener(panel)
+
+    def press(modifiers: int) -> None:
+        pick._on_document_mouse_pressed(SimpleNamespace(Modifiers=modifiers, PopupTrigger=False))
+
+    with patch("plugin.chatbot.panel_factory.refs_for_selection", side_effect=[[heading], [bookmark], [heading]]), patch("plugin.doc.text_helpers.selection_cursor_snapshot", return_value="picked-pin"):
+        pick._set_pick_armed(True)
+        # The mouse listener is attached to the frame container window.
+        window.addMouseListener.assert_called_once()
+        changed = controller.addSelectionChangeListener.call_args.args[0]
+        press(0)
+        changed.on_selection_changed(MagicMock())
+        assert query.text == "Summarize [heading: Chapter 1]"
+        press(2)  # KeyModifier.MOD1 (Ctrl): accumulate
+        changed.on_selection_changed(MagicMock())
+        assert query.text == "Summarize [heading: Chapter 1] [bookmark: bm1]"
+        press(0)
+        changed.on_selection_changed(MagicMock())
+        assert query.text == "Summarize [heading: Chapter 1]"
+        pick._set_pick_armed(False)
+    window.removeMouseListener.assert_called_once()
+
+
 def test_ask_selection_watcher_shows_button_only_for_writer_selection():
     from unittest.mock import MagicMock, patch
 
