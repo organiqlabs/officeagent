@@ -1246,14 +1246,15 @@ design = _DesignProxy()
 class _DocumentProxy:
     """Proxy for document tools."""
 
-    def export(self, path: str, *, sheet: str | None = None) -> _Item:
-        """Write a copy of the target document to path (absolute or file:// URL) in the format the extension picks: Writer .odt, .ott, .docx, .doc, .rtf, .txt, .html, .pdf; Calc .ods, .ots, .xlsx, .xls, .csv, .html, .pdf; Impress .odp, .otp, .pptx, .ppt, .pdf; Draw .odg, .otg, .pdf, .png, .svg. The open document keeps its current file and format. An existing file is overwritten.
+    def export(self, path: str, *, sheet: str | None = None, page: int | None = None) -> _Item:
+        """Write a copy of the target document to path (absolute or file:// URL) in the format the extension picks: Writer .odt, .ott, .docx, .doc, .rtf, .txt, .html, .pdf; Calc .ods, .ots, .xlsx, .xls, .csv, .html, .pdf; Impress .odp, .otp, .pptx, .ppt, .pdf, .png, .jpg, .gif, .svg; Draw .odg, .otg, .pdf, .png, .svg. The open document keeps its current file and format. An existing file is overwritten. Impress image formats (.png/.jpg/.gif/.svg) export one slide: the slide named by page (0-based), or the editor's current slide when omitted (the view is restored afterwards).
 
         Args:
             path (required): Target absolute file path or file:// URL.
             sheet (optional): Calc .csv only: name of the sheet to export (active sheet if omitted).
+            page (optional): Impress image exports only: 0-based slide to export (editor's current slide if omitted).
         """
-        return _result(call_host_tool("document_export", path=path, sheet=sheet))
+        return _result(call_host_tool("document_export", path=path, sheet=sheet, page=page))
 
     def get_properties(self) -> _Item:
         """Read document metadata: title, subject, author, description, keywords, and custom user-defined properties. Internal OfficeAgent product properties are listed by name only."""
