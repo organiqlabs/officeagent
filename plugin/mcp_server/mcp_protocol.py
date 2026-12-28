@@ -59,9 +59,8 @@ log = logging.getLogger(__name__)
 
 # Longest an SSE keepalive wait goes without checking HttpServer.stop's flag.
 _SSE_STOP_POLL_SEC = 0.5
-# event: message is what python-sdk _handle_sse_event reads. One process-wide
-# session means every connected stream gets the same notification (the spec's
-# "one stream per message" rule assumes one client per session).
+# event: message is what python-sdk _handle_sse_event reads. Each connected
+# stream is written this frame separately (one delivery per stream).
 _TOOLS_LIST_CHANGED_EVENT = b"event: message\ndata: " + json.dumps({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}).encode("utf-8") + b"\n\n"
 
 _SUPPORTED_HTTP_PROTOCOL_VERSIONS = frozenset({wire_types.MCP_PROTOCOL_VERSION, "2024-11-05", "2025-06-18", "2025-03-26"})
@@ -373,12 +372,12 @@ class MCPProtocolHandler:
     def _extract_session(self, transport: McpTransport) -> Any:
         """Cancellation key: echoed session header plus client IP.
 
-        The header is the process-wide Mcp-Session-Id when the client sends it
-        (every spec client after initialize). X-Session-Id is used only when that
-        header is absent. The peer is the IP, not the source port: a cancel is a
-        second HTTP request and cannot be paired with the in-flight tools/call by
-        TCP port. Loopback clients share one Mcp-Session-Id and one IP, so they
-        share this key. That is the one-session contract, not a second session id.
+        The header is the client's own Mcp-Session-Id when it sends one
+        (every spec client after initialize); distinct clients hold distinct
+        ids, so their keys differ. X-Session-Id is used only when that header
+        is absent. The peer is the IP, not the source port: a cancel is a
+        second HTTP request and cannot be paired with the in-flight tools/call
+        by TCP port.
         """
         if transport is None:
             return None
