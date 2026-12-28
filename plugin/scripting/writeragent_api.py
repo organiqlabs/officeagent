@@ -430,7 +430,12 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
     'slide_masters': ['slide_get_master', 'slide_list_masters', 'slide_set_master'],
     'slide_transitions': ['slide_get_transition', 'slide_set_transition'],
     'speaker_notes': ['slide_get_notes', 'slide_set_notes'],
-    'structural': ['nav_get_heading', 'nav_get_surroundings', 'nav_goto_page', 'nav_list_heading_children'],
+    'structural': [   'nav_get_heading',
+                      'nav_get_surroundings',
+                      'nav_goto_page',
+                      'nav_list_heading_children',
+                      'nav_list_references',
+                      'nav_list_revisions'],
     'styles': [   'style_clone',
                   'style_create',
                   'style_format_text',
@@ -621,6 +626,8 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'nav_get_surroundings': ('nav', 'get_surroundings'),
     'nav_goto_page': ('nav', 'goto_page'),
     'nav_list_heading_children': ('nav', 'list_heading_children'),
+    'nav_list_references': ('nav', 'list_references'),
+    'nav_list_revisions': ('nav', 'list_revisions'),
     'ole_shape_get': ('draw', 'ole_shape_get'),
     'ole_shape_insert': ('draw', 'ole_shape_insert'),
     'page_comment_add': ('page_comment', 'add'),
@@ -2668,6 +2675,14 @@ class _NavProxy:
             depth (optional): Max sub-heading depth.
         """
         return _result(call_host_tool("nav_list_heading_children", locator=locator, para_index=para_index, bookmark=bookmark, strategy=strategy, depth=depth))
+
+    def list_references(self) -> _Item:
+        """List the document's cross-references: every GetReference and SetReference text field with its source name, displayed text, reference_source/field_part codes, and the paragraph it sits in. For a bookmark-sourced GetReference, target_paragraph_index is the paragraph holding the target bookmark (target_missing when the bookmark is gone). Read-only; refresh fields with field_update_all and insert references with field_insert."""
+        return _result(call_host_tool("nav_list_references"))
+
+    def list_revisions(self) -> _Item:
+        """List every tracked change (revision mark) in the document: type (Insert/Delete/Format/Table), author, comment, date/time, affected text, and the paragraph where it starts. change_bar_paragraphs lists the paragraphs carrying a margin change bar (the distinct start paragraphs). Read-only: accepting or rejecting changes stays with the user."""
+        return _result(call_host_tool("nav_list_revisions"))
 
 nav = _NavProxy()
 

@@ -205,7 +205,7 @@ class ToolWriterBookmarkBase(ToolWriterSpecialBase):
 
 class ToolWriterStructuralBase(ToolWriterSpecialBase):
     specialized_domain: ClassVar[str | None] = "structural"
-    specialized_domain_description: ClassVar[str | None] = "Document navigation, headings, and structural summary."
+    specialized_domain_description: ClassVar[str | None] = "Document navigation, headings, revisions, cross-references, and structural summary."
     # Discussion #2029: pull page_get_objects into the structural delegate toolset
     # so the delegate can resolve physical page locations without failing over to
     # full-document reads. The tool stays tier core so main chat still exposes it.
