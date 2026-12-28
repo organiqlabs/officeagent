@@ -1310,9 +1310,10 @@ def test_anthropic_cache_diagnostics_stream_wiring(client):
     assert len(sent_requests) == 1
     assert sent_requests[0]["diagnostics"] == {"previous_message_id": None}
 
-    # After the call, client remembered msg_turn1 for sess-1, and None for unset session
-    assert client.anthropic_previous_message_id("sess-1") == "msg_turn1"
-    assert client.anthropic_previous_message_id(None) is None
+    # After the call, the Anthropic shim remembered msg_turn1 for sess-1, and None for unset session
+    anthropic_shim = client._get_shim()
+    assert anthropic_shim.previous_cache_message_id("sess-1") == "msg_turn1"
+    assert anthropic_shim.previous_cache_message_id(None) is None
 
     # A second request with sess-1 sends previous_message_id: msg_turn1
     with patch("plugin.framework.client.llm_client.LlmClient.resolve_auth", return_value={"provider": "anthropic"}):
@@ -1341,13 +1342,14 @@ def test_anthropic_cache_diagnostics_stream_wiring(client):
         client.stream_request_with_tools(messages=[{"role": "user", "content": "Grammar prompt"}], max_tokens=10)
 
     # sess-1 id is preserved and not overwritten
-    assert client.anthropic_previous_message_id("sess-1") == "msg_turn1"
+    assert anthropic_shim.previous_cache_message_id("sess-1") == "msg_turn1"
 
-    # Patch provider to openrouter: remember does not write and anthropic_previous_message_id returns None
+    # Patch provider to openrouter: its shim records nothing and replays nothing.
     with patch.object(client, "provider", return_value="openrouter"):
-        client.remember_anthropic_message_id("sess-openrouter", "msg_never_write")
-        assert client.anthropic_previous_message_id("sess-1") is None
-        assert client.anthropic_previous_message_id("sess-openrouter") is None
+        openrouter_shim = client._get_shim()
+        assert openrouter_shim.note_cache_facts({"type": "message", "id": "msg_never_write"}, "sess-openrouter") is None
+        assert openrouter_shim.previous_cache_message_id("sess-1") is None
+        assert openrouter_shim.previous_cache_message_id("sess-openrouter") is None
 
 
 def test_anthropic_cache_diagnostics_sync_wiring(client):
@@ -1369,7 +1371,7 @@ def test_anthropic_cache_diagnostics_sync_wiring(client):
         result = client.request_with_tools(messages=[{"role": "user", "content": "Hello sync"}], stream=False, cache_session_id="sess-sync-1")
 
     assert result["content"] == "Sync reply"
-    assert client.anthropic_previous_message_id("sess-sync-1") == "msg_sync"
+    assert client._get_shim().previous_cache_message_id("sess-sync-1") == "msg_sync"
 
 
 @pytest.mark.parametrize("candidate,expected", [("msg_abc", True), ("msg_" + "x" * 252, True), ("msg_" + "x" * 253, False), ("chatcmpl-1", False), ("", False), (True, False), (None, False), (123, False)])
@@ -1379,19 +1381,20 @@ def test_is_anthropic_message_id(candidate, expected):
     assert is_anthropic_message_id(candidate) is expected
 
 
-def test_remember_anthropic_message_id_rejects_invalid_ids(client):
+def test_anthropic_shim_rejects_invalid_message_ids(client):
     client.config["provider"] = "anthropic"
     client.config["api_key"] = "test-key"
     client.config["endpoint"] = "https://api.anthropic.com"
+    shim = client._get_shim()
 
-    client.remember_anthropic_message_id("sess-1", "chatcmpl-invalid")
-    assert client.anthropic_previous_message_id("sess-1") is None
+    shim.note_cache_facts({"type": "message", "id": "chatcmpl-invalid"}, "sess-1")
+    assert shim.previous_cache_message_id("sess-1") is None
 
-    client.remember_anthropic_message_id("sess-1", "msg_" + "x" * 300)
-    assert client.anthropic_previous_message_id("sess-1") is None
+    shim.note_cache_facts({"type": "message", "id": "msg_" + "x" * 300}, "sess-1")
+    assert shim.previous_cache_message_id("sess-1") is None
 
-    client.remember_anthropic_message_id("sess-1", "msg_valid_1")
-    assert client.anthropic_previous_message_id("sess-1") == "msg_valid_1"
+    shim.note_cache_facts({"type": "message", "id": "msg_valid_1"}, "sess-1")
+    assert shim.previous_cache_message_id("sess-1") == "msg_valid_1"
 
 
 def test_make_chat_request_coalesces_mixed_system_messages(client):

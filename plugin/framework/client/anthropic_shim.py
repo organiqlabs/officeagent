@@ -13,7 +13,7 @@ from typing import Any
 from plugin.framework.errors import NetworkError
 from plugin.framework.i18n import _
 from plugin.framework.url_utils import is_http_url
-from .shim_helpers import dict_parts, is_snapshot_block, normalize_usage, system_text, annotate_anthropic_cache, fold_trailing_user_message, split_snapshot_text, tool_call_delta
+from .shim_helpers import anthropic_response_cache_facts, cache_read_count, dict_parts, is_snapshot_block, normalize_usage, system_text, annotate_anthropic_cache, fold_trailing_user_message, split_snapshot_text, tool_call_delta
 from .base_provider_shim import OUR_EFFORTS, BaseProviderShim, coerce_raw_b64, effort_payload, inline_image_mime
 
 log = logging.getLogger(__name__)
@@ -301,6 +301,32 @@ def _thinking_text(content_parts: list[dict[str, Any]]) -> str | None:
 class AnthropicShim(BaseProviderShim):
     """Shim for Anthropic native Messages API."""
 
+    def __init__(self, client: Any) -> None:
+        super().__init__(client)
+        self._prev_message_id: dict[str, str] = {}
+
+    def previous_cache_message_id(self, cache_session_id: str | None) -> str | None:
+        """Most recent Anthropic message id recorded for this cache session, or None."""
+        if not cache_session_id or not isinstance(cache_session_id, str):
+            return None
+        return self._prev_message_id.get(cache_session_id)
+
+    def note_cache_facts(self, source: Any, cache_session_id: str | None) -> Any:
+        """Record the response message id for replay and return its diagnostics object, if any."""
+        facts = anthropic_response_cache_facts(source)
+        if facts is None:
+            return None
+        msg_id, diag = facts
+        if msg_id is not None and cache_session_id and isinstance(cache_session_id, str):
+            self._prev_message_id[cache_session_id] = msg_id
+        return diag
+
+    def log_cache_diagnostics(self, diag: Any, usage: Any) -> None:
+        """Log Anthropic cache diagnostics and token metrics if available."""
+        cache_miss_reason = diag.get("cache_miss_reason") if isinstance(diag, dict) else None
+        usage_dict = usage if isinstance(usage, dict) else {}
+        log.info("Anthropic cache diagnostics: cache_miss_reason=%s cache_read_input_tokens=%s cache_creation_input_tokens=%s cache_read=%s", cache_miss_reason, usage_dict.get("cache_read_input_tokens"), usage_dict.get("cache_creation_input_tokens"), cache_read_count(usage_dict))
+
     def keeps_tool_images(self, model_name: str | None, tools: list[dict[str, Any]] | None) -> bool:
         """A ``tool_result`` block may hold image blocks.
 
@@ -375,7 +401,7 @@ class AnthropicShim(BaseProviderShim):
                     # (https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use,
                     # .../tool-use/define-tools).
                     data["tool_choice"] = {"type": "auto", "disable_parallel_tool_use": True}
-        prev_id = self.client.anthropic_previous_message_id(cache_session_id)
+        prev_id = self.previous_cache_message_id(cache_session_id)
         data["diagnostics"] = {"previous_message_id": prev_id}
         # effort_payload sends only documented Anthropic levels and logs anything else, including none.
         data.update(effort_payload("anthropic", level))

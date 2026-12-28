@@ -574,6 +574,17 @@ class BaseProviderShim:
             return headers
         return None
 
+    def previous_cache_message_id(self, cache_session_id: str | None) -> str | None:
+        """Provider message id to replay for *cache_session_id*, or None when this provider has none."""
+        return None
+
+    def note_cache_facts(self, source: Any, cache_session_id: str | None) -> Any:
+        """Record cache state from one streamed or sync response; return its diagnostics object, or None."""
+        return None
+
+    def log_cache_diagnostics(self, diag: Any, usage: Any) -> None:
+        """Log this provider's cache diagnostics for *diag* and *usage*; the default logs nothing."""
+
     def keeps_tool_images(self, model_name: str | None, tools: list[dict[str, Any]] | None) -> bool:
         """True when this request's wire format accepts images inside a tool result.
 

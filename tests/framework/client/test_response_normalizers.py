@@ -161,7 +161,6 @@ def test_anthropic_json_object_is_a_system_hint_not_a_request_field():
     client = MagicMock()
     client.endpoint.return_value = "https://api.anthropic.com"
     client.headers.return_value = {}
-    client.anthropic_previous_message_id.return_value = None
     shim = AnthropicShim(client)
     _method, _path, body, _headers = shim.build_chat_request([{"role": "system", "content": "Be brief."}, {"role": "user", "content": "hi"}], 32, None, None, False, "claude-test", {"type": "json_object"})
     data = json.loads(body)
@@ -184,7 +183,6 @@ def test_anthropic_build_skips_missing_tool_arguments():
     client = MagicMock()
     client.endpoint.return_value = "https://api.anthropic.com"
     client.headers.return_value = {}
-    client.anthropic_previous_message_id.return_value = None
     shim = AnthropicShim(client)
     _method, _path, body, _headers = shim.build_chat_request([{"role": "user", "content": None}, {"role": "assistant", "content": None, "tool_calls": [{"id": "t1", "function": {"name": "do_work"}}]}], 32, None, None, False, "claude-test", None)
     data = json.loads(body)

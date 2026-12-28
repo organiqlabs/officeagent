@@ -32,9 +32,6 @@ class _DummyClientBase:
     def headers(self) -> dict[str, str]:
         return {}
 
-    def anthropic_previous_message_id(self, cache_session_id: str | None = None) -> str | None:
-        return None
-
 
 def test_anthropic_shim_build_chat():
     shim = AnthropicShim(_DummyClientBase())
@@ -527,11 +524,8 @@ def test_anthropic_cache_breakpoints(has_system: bool, tool_count: int, multi_tu
 
 
 def test_anthropic_diagnostics_previous_message_id_passthrough():
-    class DummyClient(_DummyClientBase):
-        def anthropic_previous_message_id(self, cache_session_id: str | None = None) -> str | None:
-            return "msg_abc" if cache_session_id == "conv-1" else None
-
-    shim = AnthropicShim(DummyClient())
+    shim = AnthropicShim(_DummyClientBase())
+    shim.note_cache_facts({"type": "message_start", "message": {"id": "msg_abc"}}, "conv-1")
     messages = [{"role": "user", "content": "hi"}]
     _method, _path, body, _headers = shim.build_chat_request(messages, 100, None, None, False, "claude-3-5-sonnet", None, cache_session_id="conv-1")
     data = json.loads(body)

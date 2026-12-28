@@ -77,7 +77,7 @@ from . import model_fetcher
 from .base_provider_shim import LOWEST_SENTINEL, accepted_effort_body, closest_named_aspect, effort_omit_body, effort_parameter_unsupported, effort_retry_bodies, remember_accepted_effort
 
 from .openai_shim import get_provider_shim_class
-from .shim_helpers import anthropic_response_cache_facts, cache_read_count, is_anthropic_message_id
+from .shim_helpers import cache_read_count
 
 # Requests already at or below low gain nothing from the low-effort retry.
 _LOW_OR_LESS: frozenset[str] = frozenset({"none", LOWEST_SENTINEL, "low"})
@@ -211,7 +211,6 @@ class LlmClient:
         self.ctx = ctx
         self._transport = LlmHttpTransport(self.endpoint, self._timeout, openrouter_getter=lambda: bool(self.config.get("is_openrouter")))
         self._shims: dict[str, BaseProviderShim] = {}
-        self._anthropic_prev_message_id: dict[str, str] = {}
         # Stop before the first byte: close() alone is a no-op when sock is None;
         # the worker must not open a new connection (B13 / llm_request_lane).
         self._owned = SendCancellation()
@@ -359,40 +358,6 @@ class LlmClient:
     def provider(self) -> str:
         """Get the provider ID from resolved auth."""
         return self.resolve_auth()["provider"]
-
-    def anthropic_previous_message_id(self, cache_session_id: str | None) -> str | None:
-        """Return the most recent Anthropic message ID recorded for this session ID, or None."""
-        if self.provider() != "anthropic":
-            return None
-        if not cache_session_id or not isinstance(cache_session_id, str):
-            return None
-        return self._anthropic_prev_message_id.get(cache_session_id)
-
-    def remember_anthropic_message_id(self, cache_session_id: str | None, message_id: str | None) -> None:
-        """Store the Anthropic message ID for the given session ID when running on native Anthropic."""
-        if self.provider() != "anthropic":
-            return
-        if not cache_session_id or not isinstance(cache_session_id, str):
-            return
-        if not is_anthropic_message_id(message_id):
-            return
-        self._anthropic_prev_message_id[cache_session_id] = message_id
-
-    def _note_anthropic_cache_facts(self, source: Any, cache_session_id: str | None) -> Any:
-        """Record the Anthropic message ID and return any cache diagnostics object."""
-        facts = anthropic_response_cache_facts(source)
-        if facts is None:
-            return None
-        msg_id, diag = facts
-        if msg_id is not None:
-            self.remember_anthropic_message_id(cache_session_id, msg_id)
-        return diag
-
-    def _log_anthropic_cache_diagnostics(self, diag: Any, usage: Any) -> None:
-        """Log Anthropic cache diagnostics and token metrics if available."""
-        cache_miss_reason = diag.get("cache_miss_reason") if isinstance(diag, dict) else None
-        usage_dict = usage if isinstance(usage, dict) else {}
-        log.info("Anthropic cache diagnostics: cache_miss_reason=%s cache_read_input_tokens=%s cache_creation_input_tokens=%s cache_read=%s", cache_miss_reason, usage_dict.get("cache_read_input_tokens"), usage_dict.get("cache_creation_input_tokens"), cache_read_count(usage_dict))
 
     def _timeout(self) -> int | float:
         """Settings read/stall budget. Connect uses ``LLM_CONNECT_TIMEOUT_SEC``."""
@@ -637,7 +602,6 @@ class LlmClient:
                 think_tag_splitter = ThinkTagStreamSplitter()
                 requested_model = request_model_from_body(body)
                 used_model = None
-                native_anthropic = provider == "anthropic"
                 stream_state: dict[str, Any] = {}
                 last_usage_obj: dict[str, Any] | None = None
                 last_diagnostics: Any = None
@@ -666,10 +630,9 @@ class LlmClient:
                     if type(chunk) is not dict:
                         continue
 
-                    if native_anthropic:
-                        diag = self._note_anthropic_cache_facts(chunk, cache_session_id)
-                        if diag is not None:
-                            last_diagnostics = diag
+                    diag = shim.note_cache_facts(chunk, cache_session_id)
+                    if diag is not None:
+                        last_diagnostics = diag
 
                     chunk_model = chunk.get("model")
                     if chunk_model and used_model is None:
@@ -825,8 +788,7 @@ class LlmClient:
                         raise ConnectionResetError("Stream truncated without [DONE] or finish_reason")
 
                 log.info("LLM response stream finished: provider=%s requested_model=%r used_model=%r finish_reason=%s cache_read=%s", provider, requested_model, used_model or requested_model, last_finish_reason, cache_read_count(last_usage_obj))
-                if native_anthropic:
-                    self._log_anthropic_cache_diagnostics(last_diagnostics, last_usage_obj)
+                shim.log_cache_diagnostics(last_diagnostics, last_usage_obj)
 
                 # A clean finish flushes the splitter's held text, which may be an
                 # open-tag prefix like "<thi" or, before any <think>, the whole
@@ -1041,8 +1003,7 @@ class LlmClient:
 
             used_model = str(result.get("model") or requested_model)
 
-            native_anthropic = provider == "anthropic"
-            sync_diag = self._note_anthropic_cache_facts(result, cache_session_id) if native_anthropic else None
+            sync_diag = shim.note_cache_facts(result, cache_session_id)
 
             # Use unified extraction for shims/native providers
             try:
@@ -1055,8 +1016,7 @@ class LlmClient:
                 _raise_unexpected(e, path, "parse_sync_response failed", code="BAD_RESPONSE")
 
             log.info("LLM sync response received: provider=%s requested_model=%r used_model=%r cache_read=%s", provider, requested_model, used_model, cache_read_count(usage))
-            if native_anthropic:
-                self._log_anthropic_cache_diagnostics(sync_diag, usage)
+            shim.log_cache_diagnostics(sync_diag, usage)
             content, extracted_thinking = strip_think_tags(raw_parsed_content)
             if extracted_thinking and "reasoning" not in message:
                 message["reasoning"] = extracted_thinking
