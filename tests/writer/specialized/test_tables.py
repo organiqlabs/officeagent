@@ -13,7 +13,7 @@ from plugin.framework.errors import ToolExecutionError
 from tests.testing_utils import DisposedException, FakeUndoManager, FakeUnoEnum
 
 
-from plugin.writer.specialized.tables import TableDelete, TableGetCells, TableInsert, TableList, ManageTableStructure, TableMergeCells, TableSetCell, TableSplitCell, _TEXT_CONTENT, _cell_content, _hosted_in_band, _unknown_cell_message
+from plugin.writer.specialized.tables import TableDelete, TableFormatCell, TableGetCells, TableInsert, TableList, ManageTableStructure, TableMergeCells, TableSetCell, TableSplitCell, _TEXT_CONTENT, _cell_content, _hosted_in_band, _unknown_cell_message
 from plugin.writer.table_redlines import record_table_deletions
 from plugin.writer.range_copy import writer_cell_position, _writer_table_copy_layout
 from tests.writer.table_fakes import FakeBodyText, FakeTable, FakeTables, FakeWriterDoc
@@ -916,6 +916,48 @@ def test_split_cell_parts_out_of_range(parts):
     res = TableSplitCell().execute(ctx, name="T", cell="A1", direction="rows", parts=parts)
     assert res["status"] == "error"
     assert res["code"] == "INVALID_PARAM"
+
+
+def _formatting_ctx(recorded):
+    class _FormattingTable(FakeTable):
+        def getCellByName(self, unused_name):
+            return SimpleNamespace(
+                getString=lambda: "x",
+                getPropertyValue=lambda prop: False if prop == "IsProtected" else None,
+                setPropertyValue=lambda key, value: recorded.__setitem__(key, value),
+            )
+
+    table = _FormattingTable(2, 2, name="T")
+    return SimpleNamespace(doc=FakeWriterDoc({"T": table}))
+
+
+def test_format_cell_background_and_vertical_alignment():
+    recorded = {}
+    res = TableFormatCell().execute(_formatting_ctx(recorded), name="T", cell="B2", background="#336699", vertical_alignment="center")
+    assert res["status"] == "ok", res
+    assert recorded == {"BackColor": 0x336699, "BackTransparent": False, "VertOrient": 2}
+    assert res["cell"] == "B2" and res["background"] == "#336699" and res["vertical_alignment"] == "center"
+
+
+def test_format_cell_clears_background():
+    recorded = {}
+    res = TableFormatCell().execute(_formatting_ctx(recorded), name="T", cell="A1", background="none")
+    assert res["status"] == "ok", res
+    assert recorded == {"BackTransparent": True}
+    assert res["background"] is None
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"background": "not-a-color"}, {"background": ""}])
+def test_format_cell_rejects_missing_or_bad_change(kwargs):
+    res = TableFormatCell().execute(_formatting_ctx({}), name="T", cell="A1", **kwargs)
+    assert res["status"] == "error"
+    assert res["code"] == "INVALID_PARAM"
+
+
+def test_format_cell_unknown_cell_lists_cells():
+    res = TableFormatCell().execute(_formatting_ctx({}), name="T", cell="Z9", background="#112233")
+    assert res["status"] == "error"
+    assert "Its cells are" in res["message"]
 
 
 def test_merge_cells_reports_lo_refusal():

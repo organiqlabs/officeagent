@@ -17,7 +17,7 @@ from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import native_writer_tool_context, pinned_writer_tool_context, TestingFactory, with_native_doc
 from plugin.writer import review_authors, write_report
 from plugin.writer.replace_refusals import OWN_FORMAT_CHANGE_WARNING
-from plugin.writer.specialized.tables import ManageTableStructure, TableDelete, TableGetCells, TableInsert, TableList, TableMergeCells, TableSetCell, TableSplitCell
+from plugin.writer.specialized.tables import ManageTableStructure, TableDelete, TableFormatCell, TableGetCells, TableInsert, TableList, TableMergeCells, TableSetCell, TableSplitCell
 from plugin.writer.apply_document_content import ApplyDocumentContent
 from plugin.writer.table_nesting import host_paragraphs
 from tests.writer.doc_builders import accept_all_changes, body_paragraphs, insert_form_field, insert_named_table, list_redline_types, list_redlines, merged_portions, recording_as, reject_all_changes, reloaded_as, strike_substring
@@ -3792,3 +3792,38 @@ def test_table_set_cell_nested_host_blank_line_keeps_formatting_and_idempotence_
     non_empty = [h for h in hosts_after if h.getString()]
     assert [(p.getString(), float(p.getPropertyValue("CharWeight"))) for p in iter_elements(non_empty[1].createEnumeration()) if p.getPropertyValue("TextPortionType") == "Text" and p.getString()] == [("Net ", 100.0), ("30", 150.0), (" days", 100.0)]
     assert TableGetCells().execute(tool_ctx, name="BlankHost")["cells"]["A1"] == "Terms\n\nNet 30 days"
+
+
+@native_test
+@with_native_doc("writer")
+def test_table_format_cell_background_and_vertical_alignment_uno(ctx, doc):
+    tbl = insert_named_table(doc, "FmtTbl", 2, 2, {"A1": "Title", "B2": "body"})
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    cell = tbl.getCellByName("A1")
+    assert (cell.getPropertyValue("BackColor"), cell.getPropertyValue("BackTransparent")) == (-1, True)
+
+    res = TableFormatCell().execute(tool_ctx, name="FmtTbl", cell="A1", background="#336699", vertical_alignment="center")
+    assert res["status"] == "ok", res
+    assert res["background"] == "#336699" and res["vertical_alignment"] == "center"
+    assert (cell.getPropertyValue("BackColor"), cell.getPropertyValue("BackTransparent")) == (0x336699, False)
+    assert cell.getPropertyValue("VertOrient") == 2
+    assert cell.getString() == "Title"
+
+    # Clearing the fill leaves kind of alignment alone; one Ctrl+Z per call undoes each change.
+    cleared = TableFormatCell().execute(tool_ctx, name="FmtTbl", cell="A1", background="none")
+    assert cleared["status"] == "ok" and cleared["background"] is None, cleared
+    assert cell.getPropertyValue("BackTransparent") is True
+    doc.getUndoManager().undo()
+    assert (cell.getPropertyValue("BackColor"), cell.getPropertyValue("BackTransparent")) == (0x336699, False)
+    doc.getUndoManager().undo()
+    assert (cell.getPropertyValue("BackColor"), cell.getPropertyValue("BackTransparent"), cell.getPropertyValue("VertOrient")) == (-1, True, 0)
+
+
+@native_test
+@with_native_doc("writer")
+def test_table_format_cell_refuses_protected_cell_uno(ctx, doc):
+    tbl = insert_named_table(doc, "ProtFmt", 1, 1, {"A1": "keep"})
+    tbl.getCellByName("A1").setPropertyValue("IsProtected", True)
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    res = TableFormatCell().execute(tool_ctx, name="ProtFmt", cell="A1", background="#112233")
+    assert res["status"] == "error" and res["code"] == "CELLS_PROTECTED", res

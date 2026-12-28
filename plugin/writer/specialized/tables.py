@@ -18,7 +18,8 @@ from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK  # type: ignore
 
 _T = TypeVar("_T")
 
-from plugin.doc.compound_undo import UndoStepOrRollback
+from plugin.doc.compound_undo import UndoStepOrRollback, WriterCompoundUndo
+from plugin.framework.color import parse_color_to_uno_int
 from plugin.doc.text_helpers import FAILED, TrackedDeletions, cell_paragraphs, get_string_without_tracked_deletions, normalize_linebreaks
 from plugin.draw import tables as draw_tables
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE, is_draw
@@ -951,6 +952,79 @@ class TableSplitCell(ToolWriterTableBase):
             flag_tracked(result)
         else:
             flag_untracked(result, ctx.doc, _("LibreOffice records splitting a table cell into rows but not into columns, so this split was made directly and rejecting changes does not undo it (Ctrl+Z does). Tell the user."))
+        return result
+
+
+class TableFormatCell(ToolWriterTableBase):
+    """Format one Writer table cell: background color and vertical alignment."""
+
+    name: str | None = "table_format_cell"
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+    is_mutation: bool | None = True
+    description: str = (
+        "Format ONE cell of a Writer table (addressed A1-style, e.g. 'B2'): its background and its "
+        "vertical alignment. Pass background as a hex color like '#336699', or 'none'/'transparent' "
+        "to clear the fill; pass vertical_alignment as top, center or bottom. At least one of the "
+        "two is required. Cell text is not changed (use table_set_cell for text). The change is one "
+        "Ctrl+Z undo step and is not a tracked change even while changes are recorded. "
+        "Refuses a protected cell or one in a protected section."
+    )
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "description": "Table name from table_list."},
+            "cell": {"type": "string", "description": "A1-style cell address from cell_names."},
+            "background": {"type": "string", "description": "Hex color like '#336699', or 'none'/'transparent' to clear the fill."},
+            "vertical_alignment": enum_param(["top", "center", "bottom"], "Where the cell text sits vertically."),
+        },
+        "required": ["name", "cell"],
+    }
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        name = kwargs["name"].strip()
+        cell_raw = kwargs["cell"].strip()
+        background = kwargs.get("background")
+        vertical_alignment = kwargs.get("vertical_alignment")
+        if background is None and vertical_alignment is None:
+            return self._tool_error("Pass background and/or vertical_alignment to change.", code="INVALID_PARAM")
+        fill: int | None = None
+        clear_fill = False
+        if background is not None:
+            if not isinstance(background, str) or not background.strip():
+                return self._tool_error("background must be a hex color like '#336699', or 'none'/'transparent' to clear the fill.", code="INVALID_PARAM")
+            if background.strip().lower() in ("none", "transparent"):
+                clear_fill = True
+            else:
+                fill = parse_color_to_uno_int(background)
+                if fill is None:
+                    return self._tool_error("background '%s' is not a color; use a hex color like '#336699', or 'none'/'transparent' to clear the fill." % background, code="INVALID_PARAM")
+        try:
+            table, (cell_name,) = _resolve_writer_cells(ctx.doc, name, [cell_raw])
+        except ValueError as ve:
+            return self._tool_error(str(ve))
+        cell = table.getCellByName(cell_name)
+        if (lock := edit_lock(ctx.doc, cell, cells=(cell_name,), table=table, replacing=True)) is not None:
+            return lock.error()
+
+        def _apply() -> None:
+            if clear_fill:
+                cell.setPropertyValue("BackTransparent", True)
+            elif fill is not None:
+                cell.setPropertyValue("BackColor", fill)
+                cell.setPropertyValue("BackTransparent", False)
+            if vertical_alignment is not None:
+                # CellVertOrientation values (NONE=0, TOP=1, CENTER=2, BOTTOM=3), probed by
+                # set/readback on the cell: the enum type name does not resolve in PyUNO here.
+                cell.setPropertyValue("VertOrient", {"top": 1, "center": 2, "bottom": 3}[str(vertical_alignment).lower()])
+
+        with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Format table cell")):
+            _apply()
+        result: dict[str, Any] = {"status": "ok", "table_name": name, "cell": cell_name}
+        if background is not None:
+            result["background"] = None if clear_fill else "#%06X" % fill if fill is not None else None
+        if vertical_alignment is not None:
+            result["vertical_alignment"] = str(vertical_alignment).lower()
+        flag_untracked(result, ctx.doc, _("LibreOffice does not record table-cell formatting as a tracked change, so the cell was formatted directly and rejecting changes does not undo it (Ctrl+Z does). Tell the user."))
         return result
 
 
