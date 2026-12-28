@@ -81,3 +81,45 @@ def test_insert_math_names_shape(ctx, doc):
     assert name1 and name2 and name1 != name2, f"math shape names: data1={data1!r} data2={data2!r}"
     assert actual1 == name1, f"first math shape name: actual={actual1!r} expected={name1!r}"
     assert actual2 == name2, f"second math shape name: actual={actual2!r} expected={name2!r}"
+
+
+@native_test
+@with_native_doc("draw", reuse=False)
+def test_math_shape_get_and_list_uno(ctx, doc):
+    from com.sun.star.awt import Point, Size
+
+    from plugin.app import get_tools
+    from plugin.framework.tool import ToolContext
+    from plugin.tests.testing_utils import mark_windows_math_ole_doc
+
+    tctx = ToolContext(doc, ctx, "draw", get_tools().services, "test", active_page_index=0)
+    res = get_tools().execute("math_insert", tctx, formula_type="latex", formula="E = mc^2", page=0, x=1500, y=1500)
+    data = res if isinstance(res, dict) else json.loads(res)
+    assert data.get("status") == "ok", data
+    page = doc.getDrawPages().getByIndex(0)
+    rect = doc.createInstance("com.sun.star.drawing.RectangleShape")
+    rect.setPosition(Point(9000, 1500))
+    rect.setSize(Size(2000, 1000))
+    rect.setPropertyValue("Name", "PlainRect")
+    page.add(rect)
+
+    got = get_tools().execute("math_shape_get", tctx, shape=data["name"], page=0)
+    got = got if isinstance(got, dict) else json.loads(got)
+    assert got["status"] == "ok", got
+    assert got["name"] == data["name"] and got["x"] == 1500 and got["width"] > 0, got
+    assert got["starmath"] and "mc" not in got["starmath"] or "E" in got["starmath"], got
+    assert got["latex"] and "E" in got["latex"], got
+
+    by_index = get_tools().execute("math_shape_get", tctx, shape=got["index"], page=0)
+    by_index = by_index if isinstance(by_index, dict) else json.loads(by_index)
+    assert by_index["name"] == data["name"], by_index
+
+    listed = get_tools().execute("math_shape_list", tctx, page=0)
+    listed = listed if isinstance(listed, dict) else json.loads(listed)
+    assert listed["count"] == 1 and listed["formulas"][0]["name"] == data["name"], listed
+
+    refused = get_tools().execute("math_shape_get", tctx, shape="PlainRect", page=0)
+    refused = refused if isinstance(refused, dict) else json.loads(refused)
+    assert refused["status"] == "error" and refused["code"] == "NOT_MATH_SHAPE", refused
+
+    mark_windows_math_ole_doc(doc)

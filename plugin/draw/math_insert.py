@@ -2,7 +2,7 @@
 # Copyright (c) 2026 KeithCu
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Insert LibreOffice Math (OLE) on Draw/Impress pages."""
+"""Insert, read, list, and update LibreOffice Math (OLE) on Draw/Impress pages."""
 
 from __future__ import annotations
 
@@ -12,11 +12,15 @@ from typing import TYPE_CHECKING, Any
 import uno
 from com.sun.star.awt import Point, Size
 
-from plugin.draw.base import DRAW_REQUIRED_PAGE_PROPERTY, ToolDrawMathBase
+from plugin.draw.base import DRAW_PAGE_PROPERTY, DRAW_REQUIRED_PAGE_PROPERTY, ToolDrawMathBase
 from plugin.draw.bridge import DrawBridge
+from plugin.draw.shapes import _lookup_ref
 from plugin.draw.tree import ensure_shape_name
-from plugin.framework.errors import best_effort, is_disposal
+from plugin.framework.errors import best_effort, is_disposal, reraise_if_disposed, uno_read
+from plugin.framework.uno_context import uno_same
+from plugin.framework.i18n import _
 from plugin.writer.math.math_mml_convert import MATH_CLSID, convert_latex_to_starmath, convert_mathml_to_starmath
+from plugin.writer.math.math_mml_export import MathExportBatch
 
 if TYPE_CHECKING:
     from plugin.framework.tool import ToolContext
@@ -115,6 +119,52 @@ def _heuristic_size_hmm(formula: str) -> tuple[int, int]:
     return n * 55, 800 + lines * 450
 
 
+def _is_math_shape(shape: Any) -> bool:
+    """True when *shape* is a Math OLE2Shape (its model carries a ``Formula``)."""
+    try:
+        model = getattr(shape, "Model", None)
+    except Exception as exc:
+        reraise_if_disposed(exc)
+        return False
+    return model is not None and hasattr(model, "Formula")
+
+
+def _resolve_math_shape(page: Any, ref: Any) -> tuple[Any | None, Any | None, dict[str, Any] | None]:
+    """(shape, index, error) for a Math OLE shape addressed by index or Name."""
+    _addr, shape, _parent, err = _lookup_ref(page, ref)
+    if err is not None:
+        return None, None, err
+    assert shape is not None
+    if not _is_math_shape(shape):
+        return None, None, {"status": "error", "code": "NOT_MATH_SHAPE", "message": _("Shape %r is not a LibreOffice Math formula object.") % (ref,)}
+    count = uno_read(lambda: page.getCount(), 0) or 0
+    for i in range(count):
+        if uno_read(lambda i=i: uno_same(page.getByIndex(i), shape), False):
+            return shape, i, None
+    return shape, None, None
+
+
+def _math_shape_entry(page: Any, shape: Any, index: Any, batch: MathExportBatch) -> dict[str, Any]:
+    """Readback entry for one Math OLE shape: StarMath, LaTeX, position and size."""
+    model = getattr(shape, "Model", None)
+    starmath = str(getattr(model, "Formula", "") or "")
+    converted = batch.convert_starmath_to_latex(starmath) if starmath else None
+    pos, size = shape.getPosition(), shape.getSize()
+    entry: dict[str, Any] = {
+        "index": index,
+        "name": uno_read(lambda: str(shape.getPropertyValue("Name") or ""), ""),
+        "starmath": starmath,
+        "latex": converted.latex if converted is not None and converted.ok else None,
+        "x": pos.X,
+        "y": pos.Y,
+        "width": size.Width,
+        "height": size.Height,
+    }
+    if converted is not None and not converted.ok:
+        entry["latex_error"] = converted.error_message
+    return entry
+
+
 class InsertMathDraw(ToolDrawMathBase):
     name: str | None = "math_insert"
     description: str = "Inserts an editable LibreOffice Math formula on a Draw or Impress page. Use formula_type 'latex' or 'mathml' with the corresponding formula string; position with page, x and y. Size is derived from the formula when possible."
@@ -183,3 +233,48 @@ class InsertMathDraw(ToolDrawMathBase):
             return self._tool_error(f"Failed to insert math shape: {exc}")
 
         return {"status": "ok", "message": "Math formula inserted successfully", "index": page.getCount() - 1, "page": actual_idx, "name": shape_name}
+
+
+class MathShapeGet(ToolDrawMathBase):
+    """Read one existing Math OLE shape's formula, LaTeX form, position and size."""
+
+    name: str | None = "math_shape_get"
+    description: str = "Read one LibreOffice Math formula object on a Draw/Impress page (by shape index or Name): its StarMath command string, LaTeX form (latex_error when conversion failed), position and size in 1/100 mm. Use math_shape_update to change the formula."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "shape": {"type": ["integer", "string"], "description": "Index or Name of the Math shape."},
+            "page": DRAW_PAGE_PROPERTY,
+        },
+        "required": ["shape"],
+    }
+    is_mutation: bool | None = False
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        page, actual_idx = DrawBridge(ctx.doc).resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
+        shape, index, err = _resolve_math_shape(page, kwargs["shape"])
+        if err is not None:
+            return err
+        assert shape is not None
+        with MathExportBatch(getattr(ctx, "ctx", ctx)) as batch:
+            entry = _math_shape_entry(page, shape, index, batch)
+        return {"status": "ok", "page": actual_idx, **entry}
+
+
+class MathShapeList(ToolDrawMathBase):
+    """List all Math OLE shapes on a page with their formulas."""
+
+    name: str | None = "math_shape_list"
+    description: str = "List every LibreOffice Math formula object on a Draw/Impress page: index, name, StarMath, LaTeX form, position and size (1/100 mm) for each. Defaults to the active page."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"page": DRAW_PAGE_PROPERTY}, "required": []}
+    is_mutation: bool | None = False
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        page, actual_idx = DrawBridge(ctx.doc).resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
+        formulas: list[dict[str, Any]] = []
+        with MathExportBatch(getattr(ctx, "ctx", ctx)) as batch:
+            for index in range(page.getCount()):
+                shape = page.getByIndex(index)
+                if _is_math_shape(shape):
+                    formulas.append(_math_shape_entry(page, shape, index, batch))
+        return {"status": "ok", "page": actual_idx, "count": len(formulas), "formulas": formulas}

@@ -158,7 +158,7 @@ class ToolDrawMathBase(ToolDrawSpecialBase):
     """Catalog row for math_insert (plugin/draw/math_insert.py)."""
 
     specialized_domain: ClassVar[str | None] = "math"
-    specialized_domain_description: ClassVar[str | None] = "Insert an editable LibreOffice Math formula from LaTeX or MathML on a page."
+    specialized_domain_description: ClassVar[str | None] = "Insert, read, list, and update editable LibreOffice Math formulas on a page."
     uno_services: list[str] | None = DRAW_AND_IMPRESS
 
 
