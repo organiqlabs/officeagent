@@ -439,6 +439,7 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                   'style_list',
                   'style_update'],
     'tables': [   'table_delete',
+                  'table_format_cell',
                   'table_get_cells',
                   'table_insert',
                   'table_list',
@@ -738,6 +739,7 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'style_list': ('style', 'list'),
     'style_update': ('style', 'update'),
     'table_delete': ('table', 'delete'),
+    'table_format_cell': ('table', 'format_cell'),
     'table_get_cells': ('table', 'get_cells'),
     'table_insert': ('table', 'insert'),
     'table_list': ('table', 'list'),
@@ -3920,6 +3922,18 @@ class _TableProxy:
             index (optional): Draw/Impress: shape index on the page.
         """
         return _result(call_host_tool("table_delete", name=name, page=page, index=index))
+
+    def format_cell(self, name: str, cell: str, *, background: str | None = None, vertical_alignment: str | None = None, borders: dict[str, Any] | None = None) -> _Item:
+        """Format ONE cell of a Writer table (addressed A1-style, e.g. 'B2'): its background, its vertical alignment and its borders. Pass background as a hex color like '#336699', or 'none'/'transparent' to clear the fill; vertical_alignment as top, center or bottom; borders as per-side BorderLine2 objects keyed top/bottom/left/right (Color is a hex string or -1, LineWidth is in 1/100 mm), with null clearing that side. At least one of background, vertical_alignment or borders is required. Cell text is not changed (use table_set_cell for text). The change is one Ctrl+Z undo step and is not a tracked change even while changes are recorded. Refuses a protected cell or one in a protected section.
+
+        Args:
+            name (required): Table name from table_list.
+            cell (required): A1-style cell address from cell_names.
+            background (optional): Hex color like '#336699', or 'none'/'transparent' to clear the fill.
+            vertical_alignment (optional): Where the cell text sits vertically. One of: top, center, bottom.
+            borders (optional): Per-side BorderLine2 objects keyed top/bottom/left/right, e.g. {"top": {"Color": "#FF0000", "LineWidth": 100}, "left": null} (null clears that side). Color is a hex string or -1; LineWidth is in 1/100 mm.
+        """
+        return _result(call_host_tool("table_format_cell", name=name, cell=cell, background=background, vertical_alignment=vertical_alignment, borders=borders))
 
     def get_cells(self, *, name: str | None = None, cell: str | None = None, page: int | None = None, index: int | None = None) -> _Item:
         """Return Writer cell text as cells (name map) and Draw/Impress as matrix (row-major by position). Empty string is an empty cell; a missing name is not a cell. Writer: deleted_rows (0-based) lists rows pending deletion as a tracked change; their cells read empty, and table_set_cell refuses to write into them. A failed Draw/Impress cell read is an error, not an empty string. Writer: rows and cols can be smaller than the real grid when cells are merged — follow cells. Draw/Impress: read matrix; when cell is set, matrix is that one cell only. Optional cell reads one address (Writer via getCellNames, Draw via A1). Writer host cells that contain nested tables return only the host cell's own paragraphs; nested_in_cells names those cells. table_set_cell on a host cell updates that host text and leaves nested tables.
