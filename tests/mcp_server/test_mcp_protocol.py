@@ -424,25 +424,32 @@ class _NoHeaders:
         return default
 
 
-def test_notification_batch_includes_session_id(monkeypatch):
+def test_notification_batch_includes_session_id():
     """HTTP 202 for a notifications-only batch must refresh Mcp-Session-Id."""
 
-    monkeypatch.setattr(mcp_session, "current_session_id", lambda: "sess-batch")
-    handler = MagicMock()
-    handler.headers = _NoHeaders()
-    sent: list[tuple[str, str]] = []
-    handler.send_header.side_effect = lambda key, value: sent.append((key, value))
-    services = MagicMock()
-    services.tools = MagicMock()
-    mcp = MCPProtocolHandler(services)
-    batch = [{"jsonrpc": "2.0", "method": "notifications/initialized"}, {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {}}]
-    mcp._handle_mcp(batch, HttpTransport(handler))
-    handler.send_response.assert_called_with(202)
-    assert ("Mcp-Session-Id", "sess-batch") in sent
+    mcp_session.set_session_id_for_tests("sess-batch")
+
+    class _SessionHeaders:
+        def get(self, name, default=None):
+            return "sess-batch" if name == "Mcp-Session-Id" else default
+
+    try:
+        handler = MagicMock()
+        handler.headers = _SessionHeaders()
+        sent: list[tuple[str, str]] = []
+        handler.send_header.side_effect = lambda key, value: sent.append((key, value))
+        services = MagicMock()
+        services.tools = MagicMock()
+        mcp = MCPProtocolHandler(services)
+        batch = [{"jsonrpc": "2.0", "method": "notifications/initialized"}, {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {}}]
+        mcp._handle_mcp(batch, HttpTransport(handler))
+        handler.send_response.assert_called_with(202)
+        assert ("Mcp-Session-Id", "sess-batch") in sent
+    finally:
+        mcp_session.terminate_session("sess-batch")
 
 
-def test_stale_batch_containing_initialize_is_404(monkeypatch):
-    monkeypatch.setattr(mcp_session, "current_session_id", lambda: "live-session")
+def test_stale_batch_containing_initialize_is_404():
 
     class _DeadHeaders:
         def get(self, name, default=None):
@@ -1153,7 +1160,7 @@ def test_batch_initialize_rejected():
 
     msg = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}}]
 
-    with patch.object(mcp_session, "mint_session_id_once") as mock_mint, patch.object(MCPProtocolHandler, "_process_jsonrpc") as mock_process:
+    with patch.object(mcp_session, "mint_session_id") as mock_mint, patch.object(MCPProtocolHandler, "_process_jsonrpc") as mock_process:
         handler._handle_mcp(msg, HttpTransport(mock_handler))
 
     mock_mint.assert_not_called()

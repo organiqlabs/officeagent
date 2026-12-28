@@ -436,14 +436,17 @@ class MCPProtocolHandler:
         self._open_sse_stream(transport, label="mcp-sse", check_accept=True)
 
     def handle_mcp_delete(self, transport: McpTransport) -> None:
-        """DELETE /mcp — not supported: one process-wide session must stay alive."""
+        """DELETE /mcp — terminate the presented session, if it is live."""
         # A Streamable HTTP client may DELETE /mcp to end its session.
-        # WriterAgent has one session id for the whole soffice process, shared by
-        # every client, so the session cannot end for one of them: 200 would be
-        # false and clearing the id would cut every other client off. 405 says
-        # the session is still here. Clients recover from a stale id on 404.
+        # Each client holds its own session id, so terminating the presented
+        # one leaves every other client connected; later requests carrying
+        # the terminated id get 404 and re-initialize.
         log_mcp_transport_entry(transport, "mcp")
-        _send_405(transport, "GET, POST, OPTIONS")
+        session_id = mcp_session.get_request_session_id(transport)
+        if session_id is not None and mcp_session.terminate_session(session_id):
+            self._send_empty(transport, 200)
+            return
+        _send_405(transport, "GET, POST, DELETE, OPTIONS")
 
     def handle_sse_stream(self, transport: McpTransport) -> None:
         """GET /sse — legacy SSE transport (keepalive only)."""
@@ -657,11 +660,17 @@ class MCPProtocolHandler:
             return
         status, response = result
 
+        minted_session_id = None
         if is_initialize and status == 200:
-            mcp_session.mint_session_id_once()
+            negotiated = ""
+            if isinstance(response, dict):
+                result_obj = response.get("result")
+                if isinstance(result_obj, dict):
+                    negotiated = result_obj.get("protocolVersion") or ""
+            minted_session_id = mcp_session.mint_session_id(negotiated or wire_types.MCP_PROTOCOL_VERSION)
 
         log.info("[MCP] >>> %s (id=%s) -> %d", method, req_id, status)
-        self._send_json(transport, status, response)
+        self._send_json(transport, status, response, session_id=minted_session_id)
 
     # ── MCP method handlers ──────────────────────────────────────────
 
@@ -1083,14 +1092,18 @@ class MCPProtocolHandler:
 
     # ── Helpers ───────────────────────────────────────────────────────
 
-    @staticmethod
-    def _mcp_session_headers(transport: McpTransport) -> None:
-        mcp_session.send_mcp_response_headers(transport, session_id=mcp_session.current_session_id())
+    def _mcp_session_headers(self, transport: McpTransport, *, session_id: str | None = None) -> None:
+        """Response headers carrying this client's live session id, when one is in play."""
+        if session_id is None:
+            requested = mcp_session.get_request_session_id(transport)
+            if requested is not None and mcp_session.is_live_session(requested):
+                session_id = requested
+        mcp_session.send_mcp_response_headers(transport, session_id=session_id)
 
-    def _send_empty(self, transport: McpTransport, status: int) -> None:
+    def _send_empty(self, transport: McpTransport, status: int, *, session_id: str | None = None) -> None:
         """Send an empty response via the transport."""
-        transport.write_empty(status, extra_headers=self._mcp_session_headers)
+        transport.write_empty(status, extra_headers=lambda h: self._mcp_session_headers(h, session_id=session_id))
 
-    def _send_json(self, transport: McpTransport, status: int, data: Any) -> None:
+    def _send_json(self, transport: McpTransport, status: int, data: Any, *, session_id: str | None = None) -> None:
         """Send a JSON response via the transport."""
-        transport.write_json(status, data, extra_headers=self._mcp_session_headers)
+        transport.write_json(status, data, extra_headers=lambda h: self._mcp_session_headers(h, session_id=session_id))

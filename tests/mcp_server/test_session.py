@@ -86,14 +86,43 @@ def test_initialize_with_stale_id_returns_200_and_session_header(mcp_server):
         assert session_id != "deadbeef"
 
 
-def test_second_initialize_keeps_the_same_session_id(mcp_server):
+def test_second_initialize_mints_a_new_session_id(mcp_server):
+    """Each client gets its own session; the first stays live alongside the second."""
     with _post_mcp(mcp_server, _initialize_payload(10)) as first:
         assert first.status == 200
         first_id = first.headers.get("Mcp-Session-Id")
         first.read()
     with _post_mcp(mcp_server, _initialize_payload(11)) as second:
         assert second.status == 200
-        assert second.headers.get("Mcp-Session-Id") == first_id
+        second_id = second.headers.get("Mcp-Session-Id")
+        second.read()
+    assert first_id and second_id and second_id != first_id
+    with _post_mcp(mcp_server, {"jsonrpc": "2.0", "id": 12, "method": "ping"}, session_id=first_id) as response:
+        assert response.status == 200
+        response.read()
+
+
+def test_delete_terminates_only_the_presented_session(mcp_server):
+    with _post_mcp(mcp_server, _initialize_payload(30)) as first:
+        first_id = first.headers.get("Mcp-Session-Id")
+        first.read()
+    with _post_mcp(mcp_server, _initialize_payload(31)) as second:
+        second_id = second.headers.get("Mcp-Session-Id")
+        second.read()
+    assert first_id and second_id and first_id != second_id
+
+    req = urllib.request.Request(f"{mcp_server}/mcp", method="DELETE")
+    req.add_header("Mcp-Session-Id", first_id)
+    with urllib.request.urlopen(req, timeout=5) as response:
+        assert response.status == 200
+        response.read()
+
+    with pytest.raises(urllib.error.HTTPError) as exc_info:
+        _post_mcp(mcp_server, {"jsonrpc": "2.0", "id": 32, "method": "ping"}, session_id=first_id)
+    assert exc_info.value.code == 404
+    with _post_mcp(mcp_server, {"jsonrpc": "2.0", "id": 33, "method": "ping"}, session_id=second_id) as response:
+        assert response.status == 200
+        response.read()
 
 
 def test_post_without_session_id_still_works(mcp_server):
@@ -104,13 +133,13 @@ def test_post_without_session_id_still_works(mcp_server):
 
 
 def test_restart_makes_old_session_id_404(mcp_server):
-    previous = mcp_session.current_session_id()
+    previous = mcp_session.live_session_ids()
     try:
         with _post_mcp(mcp_server, _initialize_payload(20)) as first:
             old_id = first.headers.get("Mcp-Session-Id")
             first.read()
         assert old_id
-        mcp_session.reset_session_id_for_tests()
+        mcp_session.reset_sessions_for_tests()
         with _post_mcp(mcp_server, _initialize_payload(21)) as second:
             new_id = second.headers.get("Mcp-Session-Id")
             second.read()
@@ -120,8 +149,8 @@ def test_restart_makes_old_session_id_404(mcp_server):
             _post_mcp(mcp_server, {"jsonrpc": "2.0", "id": 22, "method": "tools/list"}, session_id=old_id)
         assert exc_info.value.code == 404
     finally:
-        if mcp_session.current_session_id() is None:
-            mcp_session.set_session_id_for_tests(previous)
+        for session_id in previous:
+            mcp_session.set_session_id_for_tests(session_id)
 
 
 def test_stale_session_id_on_get_sse_is_404(mcp_server):

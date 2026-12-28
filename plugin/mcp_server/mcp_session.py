@@ -13,11 +13,12 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
-"""Process-wide MCP session management and the process-wide tool-catalog generation.
+"""Per-client MCP session management and the process-wide tool-catalog generation.
 
-One session id for the whole soffice process, shared by every MCP client.
-Minted on first successful initialize; never rotated; never cleared on DELETE.
-Stale session ids return HTTP 404, which never repeats the live id.
+Each successful initialize mints a fresh session id for that client,
+recorded with the protocol version it negotiated. DELETE terminates only
+the presented session. Stale or terminated ids return HTTP 404, which
+never repeats a live id.
 """
 
 from __future__ import annotations
@@ -33,7 +34,8 @@ from plugin.mcp_server.server import write_http_json_and_close
 
 log = logging.getLogger(__name__)
 
-_mcp_session_id: str | None = None
+# Live session id -> protocol version negotiated at its initialize.
+_sessions: dict[str, str] = {}
 _mcp_session_lock = threading.Lock()
 _catalog_generation = 0
 _catalog_doc_types: frozenset[str] | None = None
@@ -53,32 +55,54 @@ def send_mcp_response_headers(handler: Any, *, session_id: str | None = None) ->
         handler.send_header("Mcp-Session-Id", session_id)
 
 
-def current_session_id() -> str | None:
-    """Process-wide MCP session id, or None before the first successful initialize."""
-    return _mcp_session_id
-
-
-def reset_session_id_for_tests() -> None:
-    """Clear the session id (tests simulating LibreOffice restart)."""
-    global _mcp_session_id
+def is_live_session(session_id: str | None) -> bool:
+    """True when *session_id* names a session this process still holds."""
+    if not session_id:
+        return False
     with _mcp_session_lock:
-        _mcp_session_id = None
+        return session_id in _sessions
 
 
-def set_session_id_for_tests(session_id: str | None) -> None:
-    """Assign the process session id directly (tests only)."""
-    global _mcp_session_id
+def session_protocol_version(session_id: str | None) -> str | None:
+    """Protocol version *session_id* negotiated at initialize, or None when not live."""
+    if not session_id:
+        return None
     with _mcp_session_lock:
-        _mcp_session_id = session_id
+        return _sessions.get(session_id)
 
 
-def mint_session_id_once() -> str:
-    """Assign uuid4 on first successful initialize; later calls keep that id."""
-    global _mcp_session_id
+def live_session_ids() -> frozenset[str]:
+    """Snapshot of live session ids (tests and diagnostics)."""
     with _mcp_session_lock:
-        if _mcp_session_id is None:
-            _mcp_session_id = str(uuid.uuid4())
-        return _mcp_session_id
+        return frozenset(_sessions)
+
+
+def reset_sessions_for_tests() -> None:
+    """Drop every live session (tests simulating LibreOffice restart)."""
+    with _mcp_session_lock:
+        _sessions.clear()
+
+
+def set_session_id_for_tests(session_id: str) -> None:
+    """Register *session_id* as live at the latest protocol version (tests only)."""
+    with _mcp_session_lock:
+        _sessions[session_id] = wire_types.MCP_PROTOCOL_VERSION
+
+
+def mint_session_id(protocol_version: str) -> str:
+    """Mint a fresh session id for one successful initialize and record its negotiated version."""
+    session_id = str(uuid.uuid4())
+    with _mcp_session_lock:
+        _sessions[session_id] = protocol_version
+    return session_id
+
+
+def terminate_session(session_id: str | None) -> bool:
+    """Drop *session_id* when live. True when a session was actually terminated."""
+    if not session_id:
+        return False
+    with _mcp_session_lock:
+        return _sessions.pop(session_id, None) is not None
 
 
 def tool_catalog_generation() -> int:
@@ -123,7 +147,7 @@ def reset_tool_catalog_for_tests() -> None:
 
 
 def reject_stale_session(handler: Any, msg: Any = None) -> bool:
-    """Write HTTP 404 when Mcp-Session-Id is present and not the process id.
+    """Write HTTP 404 when Mcp-Session-Id is present but not a live session.
 
     Spec clients re-initialize on 404, not 409 or silent success. No header is
     allowed (CLI / first contact). A single ``initialize`` is always allowed —
@@ -132,13 +156,12 @@ def reject_stale_session(handler: Any, msg: Any = None) -> bool:
     gone, so it sends Mcp-Protocol-Version and CORS but not Mcp-Session-Id.
     """
     incoming = get_request_session_id(handler)
-    current = _mcp_session_id
-    if incoming is None or incoming == current:
+    if incoming is None or is_live_session(incoming):
         return False
     if isinstance(msg, dict) and msg.get("method") == "initialize":
         return False
     req_id = msg.get("id") if isinstance(msg, dict) else None
-    log.info("[MCP] stale session id %r (current=%r) — 404", incoming, current)
+    log.info("[MCP] stale session id %r — 404", incoming)
     # Drain any unread body (when msg was not parsed yet) and close cleanly.
     write_http_json_and_close(handler, 404, wire_types.jsonrpc_failure(req_id, wire_types.INVALID_REQUEST, _SESSION_EXPIRED_MSG), extra_headers=send_mcp_response_headers, drain=msg is None)
     return True
