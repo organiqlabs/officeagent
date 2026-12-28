@@ -1,7 +1,8 @@
 from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import with_native_doc
-from plugin.writer.navigation import NavHeading, NavSurroundings
+from plugin.writer.navigation import NavHeading, NavListRevisions, NavSurroundings
+from tests.writer.doc_builders import body_paragraphs, recording_as, reset_body
 from com.sun.star.awt import Point, Size
 from com.sun.star.text.TextContentAnchorType import AS_CHARACTER, AT_PAGE, AT_PARAGRAPH
 
@@ -241,3 +242,28 @@ def test_surroundings_keeps_content_control_text_uno(ctx, doc):
     res = NavSurroundings().execute(MockContext(doc, ctx), locator="paragraph:0", radius=0, include=["paragraphs"])
     assert res.get("status") == "ok", res
     assert res["paragraphs"] == [{"para_index": 0, "text": "Name: John", "outline_level": 0}]
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_nav_list_revisions_uno(ctx, doc):
+    reset_body(doc, ctx, "The Supplier shall deliver.", "Buyer pays too.")
+    text = doc.getText()
+    with recording_as(doc, ctx, "Alice"):
+        cur = text.createTextCursorByRange(body_paragraphs(text)[0].getStart())
+        cur.goRight(5, False)
+        text.insertString(cur, "new ", False)
+        dcur = text.createTextCursorByRange(body_paragraphs(text)[1].getStart())
+        dcur.goRight(6, False)
+        dcur.goRight(4, True)
+        dcur.setString("")
+
+    res = NavListRevisions().execute(MockContext(doc, ctx))
+    assert res["status"] == "ok", res
+    assert res["count"] == 2, res
+    by_type = {entry["type"]: entry for entry in res["revisions"]}
+    assert set(by_type) == {"Insert", "Delete"}, res
+    assert by_type["Insert"]["author"] == "Alice" and by_type["Insert"]["paragraph_index"] == 0, res
+    assert by_type["Delete"]["paragraph_index"] == 1, res
+    assert "datetime" in by_type["Insert"], res
+    assert res["change_bar_paragraphs"] == [0, 1], res

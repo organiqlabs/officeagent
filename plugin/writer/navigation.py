@@ -14,14 +14,16 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
-"""Navigation tools: nav_get_heading, nav_get_surroundings, nav_list_heading_children."""
+"""Navigation tools: nav_get_heading, nav_get_surroundings, nav_list_heading_children,
+nav_list_revisions, nav_list_references."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Callable
 
+from plugin.doc.text_helpers import held_redlines
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
-from plugin.framework.errors import ToolExecutionError, make_tool_error
+from plugin.framework.errors import ToolExecutionError, make_tool_error, reraise_if_disposed, uno_read
 
 from .specialized_base import ToolWriterStructuralBase, enum_param
 
@@ -77,6 +79,54 @@ class NavSurroundings(ToolWriterStructuralBase):
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         prox_svc = ctx.services.writer_proximity
         return _nav_result(lambda: prox_svc.get_surroundings(ctx.doc, kwargs["locator"], radius=kwargs["radius"], include=kwargs.get("include")))
+
+
+def _redline_datetime(value: Any) -> str | None:
+    """ISO-like timestamp from a com.sun.star.util.DateTime struct, or None when unreadable."""
+    try:
+        return "%04d-%02d-%02dT%02d:%02d:%02d" % (value.Year, value.Month, value.Day, value.Hours, value.Minutes, value.Seconds)
+    except Exception as exc:
+        reraise_if_disposed(exc)
+        return None
+
+
+class NavListRevisions(ToolWriterStructuralBase):
+    """List tracked changes (revision marks) and the paragraphs carrying change bars."""
+
+    name: str | None = "nav_list_revisions"
+    is_mutation: bool | None = False
+    description: str = "List every tracked change (revision mark) in the document: type (Insert/Delete/Format/Table), author, comment, date/time, affected text, and the paragraph where it starts. change_bar_paragraphs lists the paragraphs carrying a margin change bar (the distinct start paragraphs). Read-only: accepting or rejecting changes stays with the user."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        def _list() -> dict[str, Any]:
+            doc = ctx.doc
+            ranges = ctx.services.document.get_paragraph_ranges(doc)
+            text_obj = doc.getText()
+            revisions: list[dict[str, Any]] = []
+            for redline in held_redlines(doc.getRedlines()):
+                start = uno_read(lambda: redline.getPropertyValue("RedlineStart"), None)
+                entry: dict[str, Any] = {
+                    "index": len(revisions),
+                    "type": str(uno_read(lambda: redline.getPropertyValue("RedlineType"), "") or ""),
+                    "author": str(uno_read(lambda: redline.getPropertyValue("RedlineAuthor"), "") or ""),
+                    "paragraph_index": ctx.services.document.find_paragraph_for_range(start, ranges, text_obj) if start is not None else None,
+                }
+                comment = uno_read(lambda: redline.getPropertyValue("RedlineComment"), "")
+                if comment:
+                    entry["comment"] = str(comment)
+                moment = _redline_datetime(uno_read(lambda: redline.getPropertyValue("RedlineDateTime"), None))
+                if moment is not None:
+                    entry["datetime"] = moment
+                affected = uno_read(lambda: redline.getPropertyValue("RedlineText"), "")
+                if affected:
+                    entry["text"] = str(affected)[:200]
+                revisions.append(entry)
+            change_bars = sorted({entry["paragraph_index"] for entry in revisions if entry["paragraph_index"] is not None})
+            return {"count": len(revisions), "revisions": revisions, "change_bar_paragraphs": change_bars}
+
+        return _nav_result(_list)
 
 
 class NavHeadingChildren(ToolWriterStructuralBase):
