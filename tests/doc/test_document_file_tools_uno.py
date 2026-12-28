@@ -577,3 +577,45 @@ def test_document_export_impress_image_formats_uno(ctx):
             assert rejected["code"] == "PAGE_NOT_SUPPORTED", rejected
         finally:
             TestingFactory.close_doc(doc)
+
+
+def _pdf_page_count(path):
+    import re
+
+    with open(path, "rb") as fh:
+        data = fh.read()
+    counts = [int(c) for c in re.findall(rb"/Count\s+(\d+)", data)]
+    return max(counts) if counts else 0
+
+
+@native_test
+def test_document_export_pdf_filter_options_uno(ctx):
+    with tempfile.TemporaryDirectory(prefix="wa_pdf_opts_") as tmp_dir:
+        doc = TestingFactory.create_native_doc(ctx, "impress")
+        tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="impress")
+        try:
+            pages = doc.getDrawPages()
+            pages.insertNewByIndex(1)
+            pages.insertNewByIndex(2)
+            pages.getByIndex(1).setPropertyValue("Visible", False)
+
+            def export_pdf(name, **options):
+                out = os.path.join(tmp_dir, name)
+                res = DocumentExport().execute(tool_ctx, path=out, **options)
+                assert res["status"] == "ok", res
+                return out, res
+
+            default_path, _ = export_pdf("default.pdf")
+            assert _pdf_page_count(default_path) == 2
+            hidden_path, hidden_res = export_pdf("hidden.pdf", export_hidden_slides=True)
+            assert _pdf_page_count(hidden_path) == 3
+            assert hidden_res["pdf_options"] == {"export_hidden_slides": True}
+            range_path, _ = export_pdf("range.pdf", page_range="1")
+            assert _pdf_page_count(range_path) == 1
+            notes_path, _ = export_pdf("notes.pdf", export_notes_pages=True)
+            assert _pdf_page_count(notes_path) == 4
+
+            rejected = DocumentExport().execute(tool_ctx, path=os.path.join(tmp_dir, "deck.odp"), page_range="1")
+            assert rejected["code"] == "INVALID_PARAM", rejected
+        finally:
+            TestingFactory.close_doc(doc)

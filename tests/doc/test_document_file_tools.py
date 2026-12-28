@@ -332,6 +332,41 @@ def test_document_export(tmp_path):
     assert any(p.Name == "InteractionHandler" for p in call_props)
 
 
+def test_document_export_pdf_options_typed_filter_data(tmp_path):
+    doc = _make_model(url="file:///tmp/src.odt", uid="uid-pdf-opts")
+    pdf_path = tmp_path / "out.pdf"
+    with (
+        patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.WRITER),
+        patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)),
+        patch("plugin.doc.document_file_tools.uno_any", return_value="TYPED") as uno_any,
+        patch("plugin.doc.document_file_tools.unwrap_uno", side_effect=lambda d: d),
+        patch("plugin.doc.document_file_tools.uno.invoke") as invoke,
+        patch("plugin.doc.document_research.system_path_from_url", return_value="/tmp/src.odt"),
+    ):
+        res = DocumentExport().execute(_make_ctx(doc), path=str(pdf_path), page_range="1;3-5", export_notes=True)
+
+    assert res["status"] == "ok", res
+    assert res["pdf_options"] == {"page_range": "1;3-5", "export_notes": True}
+    invoke.assert_called_once()
+    _obj, _method, args = invoke.call_args.args
+    url, props = args
+    assert url == pdf_path.as_uri()
+    assert next(p.Value for p in props if p.Name == "FilterName") == "writer_pdf_Export"
+    assert next(p.Value for p in props if p.Name == "FilterData") == "TYPED"
+    data_arg = uno_any.call_args.args[1]
+    assert [(p.Name, p.Value) for p in data_arg] == [("PageRange", "1;3-5"), ("ExportNotes", True)]
+
+
+def test_document_export_pdf_options_rejected_for_non_pdf(tmp_path):
+    doc = _make_model(url="file:///tmp/src.odt", uid="uid-pdf-opts2")
+    with patch("plugin.doc.document_file_tools.get_document_type", return_value=DocumentType.WRITER):
+        res = DocumentExport().execute(_make_ctx(doc), path=str(tmp_path / "out.odt"), page_range="1")
+        empty = DocumentExport().execute(_make_ctx(doc), path=str(tmp_path / "out.pdf"), page_range="  ")
+    assert res["status"] == "error" and res["code"] == "INVALID_PARAM", res
+    assert empty["status"] == "error" and empty["code"] == "INVALID_PARAM", empty
+    doc.storeToURL.assert_not_called()
+
+
 def test_document_save_and_export_missing_folder(tmp_path):
     doc = _make_model(url="file:///tmp/src.odt", uid="uid-1")
     missing_dir = tmp_path / "does-not-exist"

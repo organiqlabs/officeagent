@@ -13,10 +13,11 @@ import logging
 import os
 import shutil
 import tempfile
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 import uno
 import unohelper
+from com.sun.star.beans import PropertyValue
 from com.sun.star.document import ChangedByOthersRequest, LockedOnSavingRequest, OwnLockOnDocumentRequest
 from com.sun.star.task import XInteractionHandler
 
@@ -26,8 +27,9 @@ from plugin.doc.document_research import document_entry, resolve_file_target
 from plugin.framework.constants import HTML_WRITER_FILTER
 from plugin.framework.doc_type import DOCUMENT_SERVICES, doc_type_label_for_enum, get_document_type
 from plugin.framework.errors import best_effort, is_disposal
+from plugin.framework.thread_guard import unwrap_uno
 from plugin.framework.tool import ToolBase, ToolContext
-from plugin.framework.uno_context import create_property_value, get_desktop, resolve_document_by_url, uno_same
+from plugin.framework.uno_context import create_property_value, get_desktop, resolve_document_by_url, uno_any, uno_same
 from plugin.framework.url_utils import path_to_file_url
 
 log = logging.getLogger("writeragent.document_file_tools")
@@ -376,6 +378,24 @@ class DocumentSave(ToolBase):
         return _save_result(doc)
 
 
+def _pdf_filter_data(kwargs: Any) -> tuple[dict[str, Any] | None, dict[str, Any], _FilterError | None]:
+    """Validate PDF-only export options; return (LO FilterData dict, tool-param echo, error)."""
+    data: dict[str, Any] = {}
+    echo: dict[str, Any] = {}
+    page_range = kwargs.get("page_range")
+    if page_range is not None:
+        if not isinstance(page_range, str) or not page_range.strip():
+            return None, {}, _FilterError("INVALID_PARAM", "page_range must be a non-empty string like '1;3-5' (1-based, as in the PDF dialog).")
+        data["PageRange"] = page_range.strip()
+        echo["page_range"] = page_range.strip()
+    for param, key in (("export_hidden_slides", "ExportHiddenSlides"), ("export_notes", "ExportNotes"), ("export_notes_pages", "ExportNotesPages")):
+        value = kwargs.get(param)
+        if value is not None:
+            data[key] = bool(value)
+            echo[param] = bool(value)
+    return (data or None), echo, None
+
+
 class DocumentExport(ToolBase):
     """Export a copy of the target document without changing its current file or format."""
 
@@ -387,7 +407,8 @@ class DocumentExport(ToolBase):
         f"Impress {_format_list('impress', save=False)}; "
         f"Draw {_format_list('draw', save=False)}. "
         "The open document keeps its current file and format. An existing file is overwritten. "
-        "Impress image formats (.png/.jpg/.gif/.svg) export one slide: the slide named by page (0-based), or the editor's current slide when omitted (the view is restored afterwards)."
+        "Impress image formats (.png/.jpg/.gif/.svg) export one slide: the slide named by page (0-based), or the editor's current slide when omitted (the view is restored afterwards). "
+        "PDF exports accept page_range ('1;3-5', 1-based), export_hidden_slides, export_notes, and export_notes_pages (Impress notes pages) via the PDF filter options."
     )
     tier: str = "mcp"
     is_mutation: bool | None = False
@@ -397,6 +418,10 @@ class DocumentExport(ToolBase):
             "path": {"type": "string", "description": "Target absolute file path or file:// URL."},
             "sheet": {"type": "string", "description": "Calc .csv only: name of the sheet to export (active sheet if omitted)."},
             "page": {"type": "integer", "description": "Impress image exports only: 0-based slide to export (editor's current slide if omitted)."},
+            "page_range": {"type": "string", "description": "PDF exports only: pages to include, 1-based like '1;3-5' (omitted exports all pages)."},
+            "export_hidden_slides": {"type": "boolean", "description": "PDF exports only: include hidden Impress slides (default: exclude them)."},
+            "export_notes": {"type": "boolean", "description": "PDF exports only: include notes/comments in the PDF as the filter supports them."},
+            "export_notes_pages": {"type": "boolean", "description": "PDF exports only (Impress): also export each slide's notes page after the slide."},
         },
         "required": ["path"],
     }
@@ -414,6 +439,11 @@ class DocumentExport(ToolBase):
         if isinstance(resolved, _FilterError):
             return self._tool_error(resolved.message, code=resolved.code)
         path, url, filter_name = resolved
+        pdf_data, pdf_echo, pdf_err = _pdf_filter_data(kwargs)
+        if pdf_err is not None:
+            return self._tool_error(pdf_err.message, code=pdf_err.code)
+        if pdf_data is not None and not filter_name.endswith("_pdf_Export"):
+            return self._tool_error("page_range/export_hidden_slides/export_notes/export_notes_pages apply only to PDF exports.", code="INVALID_PARAM")
 
         # Overwriting an open document's file makes its next save fail or prompt
         # (SfxMedium::CheckFileDate in sfx2/source/doc/docfile.cxx). LibreOffice refuses only
@@ -452,6 +482,12 @@ class DocumentExport(ToolBase):
                 bridge.set_current_page_index(page_index)
             if use_sheet_filter:
                 _export_sheet_csv(doc, sheet_obj.getRangeAddress().Sheet + 1, path)
+            elif pdf_data is not None:
+                # FilterData must travel as a typed Any through uno.invoke; a plain tuple of
+                # PropertyValue is dropped by PyUNO and the PDF filter exports with defaults
+                # (same pattern as writer/page_png.py).
+                typed_data = uno_any("[]com.sun.star.beans.PropertyValue", tuple(PropertyValue(Name=key, Value=value) for key, value in pdf_data.items()))
+                uno.invoke(unwrap_uno(doc), "storeToURL", cast("tuple[Any, ...]", (url, (PropertyValue(Name="FilterName", Value=filter_name), PropertyValue(Name="InteractionHandler", Value=prompts), PropertyValue(Name="FilterData", Value=typed_data)))))
             else:
                 doc.storeToURL(url, (create_property_value("FilterName", filter_name), create_property_value("InteractionHandler", prompts)))
         except Exception as exc:
@@ -463,6 +499,8 @@ class DocumentExport(ToolBase):
             if is_image_export and page_index is not None and previous_page is not None:
                 best_effort(lambda: bridge.set_current_page_index(previous_page), "restore page after image export")
         result: dict[str, Any] = {"status": "ok", "path": path, "url": url, "document": document_entry(doc)}
+        if pdf_data is not None:
+            result["pdf_options"] = pdf_echo
         if is_image_export:
             result["page"] = exported_page
             result["message"] = f"Exported slide {exported_page} as an image to {path}."
