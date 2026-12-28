@@ -1,9 +1,9 @@
-# Writer form database binding (LO Base)
+# Form database binding (LO Base)
 
-Writer form controls (ControlShapes) can store LibreOffice Base binding metadata: a
-form-level data source and command plus a per-control column. The form tools expose
-that metadata for Writer documents only. They do **not** open a database connection,
-run a query, or drive a live form controller.
+Form controls (ControlShapes) on Writer, Calc, and Draw/Impress pages can store
+LibreOffice Base binding metadata: a form-level data source and command plus a
+per-control column. The form tools expose that metadata on all of those hosts.
+They do **not** open a database connection, run a query, or drive a live form controller.
 
 ## Probed UNO surface
 
@@ -17,16 +17,16 @@ Probes on LibreOffice 26.8.4.1 with the existing `form_create_control` path foun
 | Control model                                                      | `DataField`      | `string`                          | yes      | Database column bound to this control. Empty clears it.                                                                                                |
 | Control model                                                      | `BoundField`     | `com.sun.star.beans.XPropertySet` | **no**   | Read-only; returns `None` without a live result set and raises `PropertyVetoException` on assignment. Not used.                                        |
 
-Writer controls created by the form tools all join the draw page's default DataForm
-named `Form`; `model.getParent()` returns it. A Writer draw page can hold additional
+Controls created by the form tools all join the page's default DataForm
+named `Form`; `model.getParent()` returns it. A draw page can hold additional
 DataForms (`dp.getForms().insertByName(...)`), and each control's parent form is the
 owner of its binding. Form-level properties are shared by every control in that form.
 `DataSourceName`, `Command`, `CommandType`, and `DataField` survive an ODT save/reload.
 
 ## Tool API
 
-Writer-only parameters on `form_create_control`, `form_create` items, and
-`form_edit_control`:
+Parameters on `form_create_control`, `form_create` items, and
+`form_edit_control` (all hosts):
 
 - `data_source_name` (string) → form `DataSourceName`
 - `command` (string) → form `Command`
@@ -35,7 +35,9 @@ Writer-only parameters on `form_create_control`, `form_create` items, and
 
 Validation:
 
-- Any binding parameter on a non-Writer document returns `UNSUPPORTED_DOC_TYPE`.
+- Binding writes go to the control's parent DataForm; probed writable (with `DataField`
+  on the control model) on Writer, Calc, Draw, and Impress. A control type without a
+  `DataField` property is rejected on edit.
 - `data_source_name`, `command`, and `data_field` must be strings; `command_type`
   accepts the enum string (and integer 0/1/2 for direct callers).
 - On create, `data_source_name` is required when `command`, `command_type`, or
@@ -52,7 +54,7 @@ Readback:
 - Create/edit results include the same `binding` dict when binding is effective.
   Clearing the binding omits the key.
 - `form_create_control` and `form_create` apply form binding to the control's parent
-  DataForm; in Writer every control created by the tools shares the page's default
+  DataForm; every control created by the tools shares the page's default
   `Form`, so setting form-level binding on one control affects its siblings.
 
 ## Unsupported cases
@@ -67,13 +69,12 @@ Readback:
 - No validation that `data_source_name` is a registered data source, and no
   connection, row set, form controller, or SQL execution. A field-control type that
   lacks a `DataField` property is rejected.
-- Non-Writer documents (Calc, Draw, Impress) reject binding parameters; their
-  form-control paths remain unbound here.
 
 ## Tests
 
 - Unit: `tests/writer/specialized/test_forms.py` (binding readback, schema keys,
   create/edit validation and clearing).
-- UNO: `tests/writer/specialized/test_forms_uno.py`
+- UNO: `tests/writer/specialized/test_forms_uno.py` (Writer) and
+  `tests/draw/test_form_binding_uno.py` (Draw, Impress, Calc create/edit/clear round-trips)
   (`test_form_list_controls_reports_binding_uno`, `test_form_create_database_binding_uno`,
   `test_form_edit_database_binding_and_reload_uno` including ODT save/reload).

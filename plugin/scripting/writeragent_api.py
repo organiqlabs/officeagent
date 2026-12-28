@@ -1998,7 +1998,7 @@ class _FormProxy:
         return _result(call_host_tool("form_create", fields=fields))
 
     def create_control(self, control: str, name: str, *, label: str | None = None, group_name: str | None = None, items: list[str] | str | None = None, placeholder: str | None = None, default_value: str | None = None, width: int | None = None, height: int | None = None, page: int | None = None, data_source_name: str | None = None, command: str | None = None, command_type: str | None = None, data_field: str | None = None) -> _Item:
-        """Create one live LibreOffice form widget (checkbox, text field, radio, date, combobox, list box, or button) because the user asked for an interactive ControlShape. Writer: anchored As Character at the cursor; optional database binding via data_source_name/command/command_type (parent form DataForm) and data_field (control column). Calc: stacked on the active sheet draw page. Draw/Impress: stacked on the active page (or page=). Do not use this to fill paper-form blanks (empty TextShapes) — those are shape_fill_fields / shape_upsert targets.
+        """Create one live LibreOffice form widget (checkbox, text field, radio, date, combobox, list box, or button) because the user asked for an interactive ControlShape. Writer: anchored As Character at the cursor. Optional database binding via data_source_name/command/command_type (parent form DataForm) and data_field (control column), on Writer, Calc, and Draw/Impress. Calc: stacked on the active sheet draw page. Draw/Impress: stacked on the active page (or page=). Do not use this to fill paper-form blanks (empty TextShapes) — those are shape_fill_fields / shape_upsert targets.
 
         Args:
             control (required): The type of form control to create. One of: checkbox, text, radio, date, combobox, button, listbox.
@@ -2011,10 +2011,10 @@ class _FormProxy:
             width (optional): Width, 1/100 mm (default varies by type).
             height (optional): Height, 1/100 mm (default varies by type).
             page (optional): 0-based page/slide index (the user's page 2 is page=1). Draw/Impress only; the active page if omitted. Ignored in Writer/Calc.
-            data_source_name (optional): Writer only: registered LibreOffice data source name (UNO form DataSourceName); applies to the control's parent DataForm.
-            command (optional): Writer only: table, query, or SQL command name (UNO form Command) for the bound data source.
-            command_type (optional): Writer only: how command is interpreted: 'table' (0), 'query' (1), or 'command' (2). One of: table, query, command.
-            data_field (optional): Writer only: database column bound to this control (UNO DataField). BoundField is read-only and cannot be set; empty clears it.
+            data_source_name (optional): Registered LibreOffice data source name (UNO form DataSourceName); applies to the control's parent DataForm.
+            command (optional): Table, query, or SQL command name (UNO form Command) for the bound data source.
+            command_type (optional): How command is interpreted: 'table' (0), 'query' (1), or 'command' (2). One of: table, query, command.
+            data_field (optional): Database column bound to this control (UNO DataField). BoundField is read-only and cannot be set; empty clears it.
         """
         return _result(call_host_tool("form_create_control", control=control, label=label, name=name, group_name=group_name, items=items, placeholder=placeholder, default_value=default_value, width=width, height=height, page=page, data_source_name=data_source_name, command=command, command_type=command_type, data_field=data_field))
 
@@ -2045,10 +2045,10 @@ class _FormProxy:
             width (optional):
             height (optional):
             page (optional): 0-based page/slide index (the user's page 2 is page=1). Draw/Impress only; the active page if omitted. Ignored in Writer/Calc.
-            data_source_name (optional): Writer only: registered LibreOffice data source name (UNO form DataSourceName); applies to the control's parent DataForm.
-            command (optional): Writer only: table, query, or SQL command name (UNO form Command) for the bound data source.
-            command_type (optional): Writer only: how command is interpreted: 'table' (0), 'query' (1), or 'command' (2). One of: table, query, command.
-            data_field (optional): Writer only: database column bound to this control (UNO DataField). BoundField is read-only and cannot be set; empty clears it.
+            data_source_name (optional): Registered LibreOffice data source name (UNO form DataSourceName); applies to the control's parent DataForm.
+            command (optional): Table, query, or SQL command name (UNO form Command) for the bound data source.
+            command_type (optional): How command is interpreted: 'table' (0), 'query' (1), or 'command' (2). One of: table, query, command.
+            data_field (optional): Database column bound to this control (UNO DataField). BoundField is read-only and cannot be set; empty clears it.
         """
         return _result(call_host_tool("form_edit_control", index=index, name=name, new_name=new_name, group_name=group_name, label=label, text=text, state=state, items=items, x=x, y=y, width=width, height=height, page=page, data_source_name=data_source_name, command=command, command_type=command_type, data_field=data_field))
 
@@ -2061,7 +2061,7 @@ class _FormProxy:
         return _result(call_host_tool("form_generate", description=description))
 
     def list_controls(self, *, page: int | None = None) -> _Item:
-        """List live form widgets (ControlShapes) with name, type, current text/date/State, and draw-page index so you can edit or delete by name. Writer: document draw page; a database-bound control includes a binding dict (data_source_name, command, command_type, data_field). Calc: active sheet only. Draw/Impress: active page, or page= for a specific slide. Index is the draw-page shape index — it shifts when non-controls sit between widgets; prefer name.
+        """List live form widgets (ControlShapes) with name, type, current text/date/State, and draw-page index so you can edit or delete by name. A database-bound control includes a binding dict (data_source_name, command, command_type, data_field). Writer: document draw page. Calc: active sheet only. Draw/Impress: active page, or page= for a specific slide. Index is the draw-page shape index — it shifts when non-controls sit between widgets; prefer name.
 
         Args:
             page (optional): 0-based page/slide index (the user's page 2 is page=1). Draw/Impress only; the active page if omitted. Ignored in Writer/Calc.
