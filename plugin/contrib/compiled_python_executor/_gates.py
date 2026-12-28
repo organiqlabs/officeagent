@@ -960,33 +960,57 @@ def _maybe_wrap_callable(val: Any) -> Any:
     return _wrapped
 
 
+def _safe_str_format_method(obj: Any, name: str, *, descriptor: bool) -> Any:
+    """Build the safe ``str.format``/``format_map`` replacement for *obj*.
+
+    Bound calls (``"x".format(...)`` on a string instance) capture *obj*;
+    descriptor calls (``str.format(template, ...)`` fetched off the type)
+    take the template as their first argument and reject a non-string
+    template with the same ``TypeError`` CPython raises. Both forms format
+    through ``_SafeFormatter`` so field access stays gated.
+    """
+
+    def _render(target: Any, args: tuple[Any, ...], extra: Any) -> str:
+        if descriptor and not isinstance(target, str):
+            raise TypeError(f"descriptor '{name}' requires a 'str' object but received a '{type(target).__name__}'")
+        if name == "format":
+            return _SafeFormatter().vformat(target, args, extra)
+        return _SafeFormatter().vformat(target, (), extra)
+
+    if descriptor:
+        if name == "format":
+
+            def _format_descriptor(self: Any, *args: Any, **kwargs: Any) -> str:
+                return _render(self, args, kwargs)
+
+            return _format_descriptor
+
+        def _format_map_descriptor(self: Any, mapping: Any) -> str:
+            return _render(self, (), mapping)
+
+        return _format_map_descriptor
+    if name == "format":
+
+        def _format_bound(*args: Any, **kwargs: Any) -> str:
+            return _render(obj, args, kwargs)
+
+        return _format_bound
+
+    def _format_map_bound(mapping: Any) -> str:
+        return _render(obj, (), mapping)
+
+    return _format_map_bound
+
+
 def safe_getattr(obj: Any, name: str, default: Any = _GETATTR_SENTINEL) -> Any:
     if is_forbidden_dunder_attribute(name):
         raise InterpreterError(f"Forbidden access to dunder attribute: {name}")
 
     if name in ("format", "format_map"):
         if isinstance(obj, str):
-            if name == "format":
-                def _str_format(*args: Any, **kwargs: Any) -> str:
-                    return _SafeFormatter().vformat(obj, args, kwargs)
-                return _str_format
-            else:
-                def _str_format_map(mapping: Any) -> str:
-                    return _SafeFormatter().vformat(obj, (), mapping)
-                return _str_format_map
-        elif isinstance(obj, type) and issubclass(obj, str):
-            if name == "format":
-                def _type_str_format(self: Any, *args: Any, **kwargs: Any) -> str:
-                    if not isinstance(self, str):
-                        raise TypeError(f"descriptor 'format' requires a 'str' object but received a '{type(self).__name__}'")
-                    return _SafeFormatter().vformat(self, args, kwargs)
-                return _type_str_format
-            else:
-                def _type_str_format_map(self: Any, mapping: Any) -> str:
-                    if not isinstance(self, str):
-                        raise TypeError(f"descriptor 'format_map' requires a 'str' object but received a '{type(self).__name__}'")
-                    return _SafeFormatter().vformat(self, (), mapping)
-                return _type_str_format_map
+            return _safe_str_format_method(obj, name, descriptor=False)
+        if isinstance(obj, type) and issubclass(obj, str):
+            return _safe_str_format_method(obj, name, descriptor=True)
 
     if default is _GETATTR_SENTINEL:
         val = getattr(obj, name)
