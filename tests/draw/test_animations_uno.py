@@ -11,6 +11,39 @@ from plugin.tests.testing_utils import with_native_doc
 
 @native_test
 @with_native_doc("impress", reuse=False)
+def test_slide_animation_motion_and_color_uno(ctx, doc):
+    page = doc.getDrawPages().getByIndex(0)
+    shape = doc.createInstance("com.sun.star.drawing.RectangleShape")
+    shape.setPosition(Point(1000, 1000))
+    shape.setSize(Size(3000, 2000))
+    shape.setPropertyValue("Name", "AnimRect")
+    page.add(shape)
+    tctx = ToolContext(doc=doc, ctx=ctx, doc_type="impress", services=None, caller="test")
+
+    missing_path = SlideAnimationAdd().execute(tctx, shape="AnimRect", page=0, effect="motion")
+    assert missing_path["status"] == "error", missing_path
+    missing_color = SlideAnimationAdd().execute(tctx, shape="AnimRect", page=0, effect="color", color_from="#FF0000")
+    assert missing_color["status"] == "error", missing_color
+
+    motion = SlideAnimationAdd().execute(tctx, shape="AnimRect", page=0, effect="motion", path="M 0 0 L 0.5 0", by_x=500, by_y=-250, duration_s=2.0)
+    assert motion["status"] == "ok", motion
+    color = SlideAnimationAdd().execute(tctx, shape="AnimRect", page=0, effect="color", color_from="#FF0000", color_to="#0000FF", duration_s=1.5)
+    assert color["status"] == "ok", color
+
+    tree = SlideAnimationGet().execute(tctx, page=0)
+    sequence = tree["animation"]["children"][0]
+    assert sequence["type"] == "SequenceTimeContainer", tree
+    motion_leaf = sequence["children"][0]["children"][0]
+    assert motion_leaf["type"] == "AnimateMotion", motion_leaf
+    assert motion_leaf["path"] == "M 0 0 L 0.5 0" and motion_leaf["by"] == {"x": 500, "y": -250}, motion_leaf
+    assert motion_leaf["target"] == "AnimRect" and motion_leaf["duration"] == 2.0, motion_leaf
+    color_leaf = sequence["children"][1]["children"][0]
+    assert color_leaf["type"] == "AnimateColor", color_leaf
+    assert color_leaf["attribute_name"] == "FillColor" and color_leaf["from"] == 0xFF0000 and color_leaf["to"] == 0x0000FF, color_leaf
+
+
+@native_test
+@with_native_doc("impress", reuse=False)
 def test_slide_animation_add_get_clear(ctx, doc):
     page = doc.getDrawPages().getByIndex(0)
     shape = doc.createInstance("com.sun.star.drawing.RectangleShape")

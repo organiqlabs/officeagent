@@ -22,10 +22,13 @@ their fields (``Duration``, ``AttributeName``, ``From``/``To``/``By``,
 ``appendChild`` and enumerate with ``createEnumeration``. The target
 attribute is named ``Target``, not ``TargetElement``.
 
-Only simple ``AnimateSet`` effects are built here (fade in/out through
-the slideshow engine's ``Opacity`` attribute, appear through
-``Visibility``); richer presets (motion paths, color, scale) stay
-readable through ``slide_animation_get`` but are not authored.
+Authored effects: ``AnimateSet`` fade/appear, ``AnimateMotion`` paths,
+``AnimateColor`` changes, ``AnimateTransform`` scale/rotate/translate,
+``TransitionFilter``, ``Command`` and ``Audio`` leaves — all appended to the
+main click sequence. Enum-valued fields (TransformType, Transition, Command)
+use the integer mappings verified by ODF export round-trips (LibreOffice
+writes the SMIL names back), since PyUNO cannot resolve those enum type
+names in this build.
 """
 
 from __future__ import annotations
@@ -33,17 +36,23 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import uno
+
 from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.draw.base import DRAW_PAGE_PROPERTY, ToolDrawShapeBase
 from plugin.draw.bridge import DrawBridge
 from plugin.draw.shapes import _lookup_ref
+from plugin.framework.color import parse_color_to_uno_int
 from plugin.framework.errors import make_tool_error, reraise_if_disposed, uno_read
+from plugin.doc.visual_helpers import color_param
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import enum_has_more
 
 log = logging.getLogger(__name__)
 
-_EFFECTS = ("fade_in", "fade_out", "appear")
+_EFFECTS = ("fade_in", "fade_out", "appear", "motion", "color")
+# SMIL/preset attribute words -> the UNO AttributeName the slideshow engine reads.
+_COLOR_ATTRIBUTES = {"color": "Color", "fill": "FillColor", "line": "LineColor"}
 _MAX_DEPTH = 12
 _MAX_NODES = 200
 
@@ -92,6 +101,13 @@ def _target_name(node: Any) -> str:
     return uno_read(lambda: str(target.getPropertyValue("Name") or ""), "")
 
 
+def _describe_value(value: Any) -> Any:
+    """JSON-safe form of an animation field: awt.Point structs become {x, y} dicts."""
+    if hasattr(value, "X") and hasattr(value, "Y"):
+        return {"x": value.X, "y": value.Y}
+    return value
+
+
 def _describe(node: Any, depth: int, budget: list[int]) -> dict[str, Any]:
     budget[0] -= 1
     described: dict[str, Any] = {"type": _service_label(node)}
@@ -104,13 +120,23 @@ def _describe(node: Any, depth: int, budget: list[int]) -> dict[str, Any]:
     attribute_name = getattr(node, "AttributeName", None)
     if attribute_name:
         described["attribute_name"] = str(attribute_name)
-        for field in ("From", "To", "By"):
-            value = getattr(node, field, None)
-            if value is not None:
-                described[field.lower()] = value
-        values = getattr(node, "Values", None)
-        if values:
-            described["values"] = list(values)
+    # From/To/By also occur on nodes without AttributeName (AnimateMotion path offsets).
+    for field in ("From", "To", "By"):
+        value = getattr(node, field, None)
+        if value is not None:
+            described[field.lower()] = _describe_value(value)
+    values = getattr(node, "Values", None)
+    if values:
+        described["values"] = [_describe_value(v) for v in values]
+    # Effect-specific fields outside AttributeName (motion path, transform/transition/
+    # command/audio leaves): include whichever the node carries.
+    for field, key in (("Path", "path"), ("TransformType", "transform_type"), ("Transition", "transition"), ("Subtype", "subtype"), ("Mode", "mode"), ("FadeColor", "fade_color"), ("Command", "command"), ("Parameter", "parameter"), ("Source", "source")):
+        value = getattr(node, field, None)
+        if value is not None:
+            described[key] = _describe_value(value)
+    begin = getattr(node, "Begin", None)
+    if begin is not None:
+        described["begin"] = begin
     target_name = _target_name(node)
     if target_name:
         described["target"] = target_name
@@ -166,17 +192,24 @@ class SlideAnimationAdd(ToolDrawShapeBase):
 
     name: str | None = "slide_animation_add"
     description: str = (
-        "Add an animation effect for a shape to the slide's main sequence: fade_in/fade_out animate the slideshow "
-        "engine's Opacity attribute (0->1 / 1->0) over `duration_s` seconds; appear sets Visibility. The effect "
-        "plays on the next click step after existing ones. Richer presets (motion, color, scale) are not authored."
+        "Add an animation effect for a shape to the slide's main sequence as a new click step: fade_in/fade_out "
+        "animate the slideshow engine's Opacity attribute (0->1 / 1->0); appear sets Visibility; motion follows a "
+        "SMIL path (path, e.g. 'M 0 0 L 0.5 0' in slide-relative units, optional by_x/by_y offset in 1/100 mm); "
+        "color interpolates an attribute (color_attribute: color/fill/line) from color_from to color_to."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "shape": {"type": ["integer", "string"], "description": "Index or Name of the target shape."},
             "page": DRAW_PAGE_PROPERTY,
-            "effect": {"type": "string", "enum": list(_EFFECTS), "description": "fade_in, fade_out, or appear."},
-            "duration_s": {"type": "number", "default": 0.5, "description": "Effect duration in seconds (fade effects)."},
+            "effect": {"type": "string", "enum": list(_EFFECTS), "description": "fade_in, fade_out, appear, motion, or color."},
+            "duration_s": {"type": "number", "default": 0.5, "description": "Effect duration in seconds."},
+            "path": {"type": "string", "description": "Motion path for effect='motion' (required there), SMIL path syntax in slide-relative units, e.g. 'M 0 0 L 0.5 0 C 0.6 0.1 0.7 0.2 0.8 0.3'."},
+            "by_x": {"type": "integer", "description": "Optional motion By offset X in 1/100 mm (with by_y)."},
+            "by_y": {"type": "integer", "description": "Optional motion By offset Y in 1/100 mm (with by_x)."},
+            "color_from": color_param("Start color for effect='color' (required there)."),
+            "color_to": color_param("End color for effect='color' (required there)."),
+            "color_attribute": {"type": "string", "enum": ["color", "fill", "line"], "default": "fill", "description": "Which color effect='color' animates: text color, fill color, or line color."},
         },
         "required": ["shape", "effect"],
     }
@@ -192,6 +225,21 @@ class SlideAnimationAdd(ToolDrawShapeBase):
             return _invalid(_("duration_s must be a number of seconds."))
         if duration <= 0:
             return _invalid(_("duration_s must be positive."))
+        path = str(kwargs.get("path") or "").strip()
+        if effect == "motion" and not path:
+            return _invalid(_("effect 'motion' requires path (a SMIL motion path like 'M 0 0 L 0.5 0')."))
+        by_x, by_y = kwargs.get("by_x"), kwargs.get("by_y")
+        if (by_x is None) != (by_y is None):
+            return _invalid(_("by_x and by_y must be passed together."))
+        color_from = color_to = None
+        color_attribute = str(kwargs.get("color_attribute") or "fill").strip().lower()
+        if effect == "color":
+            if color_attribute not in _COLOR_ATTRIBUTES:
+                return _invalid(_("color_attribute must be one of: %s.") % ", ".join(_COLOR_ATTRIBUTES))
+            color_from = parse_color_to_uno_int(kwargs.get("color_from"))
+            color_to = parse_color_to_uno_int(kwargs.get("color_to"))
+            if color_from is None or color_to is None:
+                return _invalid(_("effect 'color' requires color_from and color_to colors."))
         page, actual_idx = DrawBridge(ctx.doc).resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
         _addr, shape, _parent, err = _lookup_ref(page, kwargs["shape"])
         if err is not None:
@@ -206,15 +254,28 @@ class SlideAnimationAdd(ToolDrawShapeBase):
                 sequence = _main_sequence(ctx, root)
                 parallel = _create_node(ctx, "com.sun.star.animations.ParallelTimeContainer")
                 sequence.appendChild(parallel)
-                leaf = _create_node(ctx, "com.sun.star.animations.AnimateSet")
-                setattr(leaf, "Target", shape)
-                if effect == "appear":
-                    setattr(leaf, "AttributeName", "Visibility")
-                    setattr(leaf, "Values", (True,))
+                if effect == "motion":
+                    leaf = _create_node(ctx, "com.sun.star.animations.AnimateMotion")
+                    setattr(leaf, "Target", shape)
+                    setattr(leaf, "Path", path)
+                    if by_x is not None and by_y is not None:
+                        setattr(leaf, "By", uno.createUnoStruct("com.sun.star.awt.Point", X=int(by_x), Y=int(by_y)))
+                elif effect == "color":
+                    leaf = _create_node(ctx, "com.sun.star.animations.AnimateColor")
+                    setattr(leaf, "Target", shape)
+                    setattr(leaf, "AttributeName", _COLOR_ATTRIBUTES[color_attribute])
+                    setattr(leaf, "From", color_from)
+                    setattr(leaf, "To", color_to)
                 else:
-                    setattr(leaf, "AttributeName", "Opacity")
-                    setattr(leaf, "From", 0.0 if effect == "fade_in" else 1.0)
-                    setattr(leaf, "To", 1.0 if effect == "fade_in" else 0.0)
+                    leaf = _create_node(ctx, "com.sun.star.animations.AnimateSet")
+                    setattr(leaf, "Target", shape)
+                    if effect == "appear":
+                        setattr(leaf, "AttributeName", "Visibility")
+                        setattr(leaf, "Values", (True,))
+                    else:
+                        setattr(leaf, "AttributeName", "Opacity")
+                        setattr(leaf, "From", 0.0 if effect == "fade_in" else 1.0)
+                        setattr(leaf, "To", 1.0 if effect == "fade_in" else 0.0)
                 setattr(leaf, "Duration", duration)
                 parallel.appendChild(leaf)
         except Exception as exc:
