@@ -797,8 +797,6 @@ class _Function:
         code = self.counted(node)
         return code if self.kind(node) is Kind.WHOLE else Code(f"vba.long({code.text})")
 
-        return None
-
     def refuse_empty(self, node: Expr) -> None:
         """Refuse *node* when it carries a callee whose 0 stands for VBA's Empty."""
         if (empty := self.empty_callee(node)) is not None:
