@@ -940,6 +940,18 @@ def test_slideshow_status_and_configure():
     assert SlideshowConfigure().execute(ctx)["code"] == "INVALID_PARAM"
 
 
+def test_slideshow_settings_reads_back_every_bool_setting():
+    """The read-back list derives from _SLIDESHOW_BOOL_SETTINGS, so a new setting appears automatically."""
+    from plugin.draw.pages import _slideshow_settings
+
+    pres = _FakePresentation()
+    pres.props["BrandNewProp"] = 42
+    with patch("plugin.draw.pages._SLIDESHOW_BOOL_SETTINGS", (("is_endless", "IsEndless"), ("brand_new", "BrandNewProp"))):
+        settings = _slideshow_settings(pres)
+    assert settings["BrandNewProp"] == 42
+    assert settings["CustomShow"] == "" and settings["Pause"] is None
+
+
 def test_slideshow_start_refuses_without_window_and_when_running():
     from plugin.draw.pages import SlideshowStart, SlideshowStop
 

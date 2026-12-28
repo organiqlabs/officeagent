@@ -615,7 +615,7 @@ def _presentation(doc: Any) -> Any | None:
 
 def _slideshow_settings(pres: Any) -> dict[str, Any]:
     settings: dict[str, Any] = {}
-    for prop in ("CustomShow", "IsEndless", "AllowAnimations", "IsFullScreen", "IsMouseVisible", "IsAlwaysOnTop", "IsAutomatic", "Pause", "IsShowAll", "IsShowLogo", "IsTransitionOnClick", "UsePen", "StartWithNavigator"):
+    for prop in ("CustomShow", "Pause", *(prop for _param, prop in _SLIDESHOW_BOOL_SETTINGS)):
         settings[prop] = uno_read(lambda p=prop: pres.getPropertyValue(p), None)
     return settings
 
