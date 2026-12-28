@@ -74,3 +74,22 @@ def test_slide_layout_set_get_placeholders_match_autolayout(ctx, doc):
     labeled = exec_tool(doc, ctx, "slide_get_layout", {"page": page_idx})
     assert labeled.get("layout_name") == "blank", labeled
     assert labeled.get("layout_id") == 20, labeled
+
+
+@native_test
+@with_native_doc("impress")
+def test_slide_get_transition_reports_legacy_fields_uno(ctx, doc):
+    page = doc.getDrawPages().getByIndex(0)
+    page.setPropertyValue("TransitionType", 37)
+    page.setPropertyValue("TransitionSubtype", 2)
+    page.setPropertyValue("TransitionDirection", False)
+    page.setPropertyValue("TransitionFadeColor", 0xFF0000)
+    page.setPropertyValue("HighResDuration", 2.5)
+
+    got = exec_tool(doc, ctx, "slide_get_transition", {"page": 0})
+    assert got["status"] == "ok", got
+    assert got["transition_type"] == 37, got
+    assert got["transition_subtype"] == 2, got
+    assert got["transition_direction"] == "out", got
+    assert got["transition_fade_color"] == "#FF0000", got
+    assert got["high_res_duration"] == 2.5, got

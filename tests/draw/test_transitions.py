@@ -118,7 +118,7 @@ def test_get_slide_transition_defaults_when_properties_missing():
     with patch("plugin.draw.transitions.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (page, 0)
         out = GetSlideTransition().execute(ctx, page=0)
-    assert out == {"status": "ok", "page": 0, "effect": "none", "speed": "medium", "duration": 0, "transition_duration": None, "advance": "on_click"}
+    assert out == {"status": "ok", "page": 0, "effect": "none", "speed": "medium", "duration": 0, "transition_duration": None, "advance": "on_click", "transition_type": 0, "transition_subtype": 0, "transition_direction": "in", "high_res_duration": None}
 
 
 def test_get_slide_transition_defaults_only_the_failed_property():
@@ -146,7 +146,7 @@ def test_get_slide_transition_defaults_only_the_failed_property():
     with patch("plugin.draw.transitions.DrawBridge") as bridge_cls:
         bridge_cls.return_value.resolve_page.return_value = (page, 1)
         out = GetSlideTransition().execute(ctx, page=1)
-    assert out == {"status": "ok", "page": 1, "effect": "dissolve", "speed": "slow", "duration": 3, "transition_duration": None, "advance": "semi_auto"}
+    assert out == {"status": "ok", "page": 1, "effect": "dissolve", "speed": "slow", "duration": 3, "transition_duration": None, "advance": "semi_auto", "transition_type": 0, "transition_subtype": 0, "transition_direction": "in", "high_res_duration": None}
 
 
 def test_set_slide_transition_effect_and_speed():

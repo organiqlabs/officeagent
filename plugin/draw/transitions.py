@@ -70,7 +70,7 @@ class GetSlideTransition(ToolDrawSlideTransitionsBase):
     """Read the current transition settings from a slide."""
 
     name: str | None = "slide_get_transition"
-    description: str = "Get the transition effect, speed, duration, and advance mode for an Impress slide."
+    description: str = "Get the transition effect, speed, duration, and advance mode for an Impress slide, plus the legacy transition fields (transition_type/subtype ints, transition_direction in/out, transition_fade_color when set, high_res_duration)."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"page": DRAW_PAGE_PROPERTY}, "required": []}
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -83,8 +83,26 @@ class GetSlideTransition(ToolDrawSlideTransitionsBase):
         duration = uno_read(lambda: page.getPropertyValue("Duration"), 0)
         transition_duration = uno_read(lambda: page.getPropertyValue("TransitionDuration"), None)
         change = uno_read(lambda: page.getPropertyValue("Change"), 0)
-
-        return {"status": "ok", "page": page_idx, "effect": effect, "speed": speed, "duration": duration, "transition_duration": transition_duration, "advance": _ADVANCE_MODES.get(change, "on_click")}
+        # Legacy/alternate fields beside the modern Effect enum (probed defaults:
+        # type/subtype/fade 0, direction True=in, high-res 1.0s). Setting the modern
+        # Effect syncs TransitionType; setting TransitionType does not sync back.
+        fade_color = uno_read(lambda: page.getPropertyValue("TransitionFadeColor"), 0)
+        result: dict[str, Any] = {
+            "status": "ok",
+            "page": page_idx,
+            "effect": effect,
+            "speed": speed,
+            "duration": duration,
+            "transition_duration": transition_duration,
+            "advance": _ADVANCE_MODES.get(change, "on_click"),
+            "transition_type": uno_read(lambda: page.getPropertyValue("TransitionType"), 0),
+            "transition_subtype": uno_read(lambda: page.getPropertyValue("TransitionSubtype"), 0),
+            "transition_direction": "in" if uno_read(lambda: page.getPropertyValue("TransitionDirection"), True) else "out",
+            "high_res_duration": uno_read(lambda: page.getPropertyValue("HighResDuration"), None),
+        }
+        if isinstance(fade_color, int) and fade_color:
+            result["transition_fade_color"] = "#%06X" % fade_color
+        return result
 
 
 class SetSlideTransition(ToolDrawSlideTransitionsBase):
