@@ -31,7 +31,7 @@ from plugin.scripting import vba
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from plugin.calc.vba_import.nodes import Block, Module, Stmt, Variable
+    from plugin.calc.vba_import.nodes import Block, Module, Parameter, Stmt, Variable
     from plugin.calc.vba_import.scope import Project
 
 
@@ -117,13 +117,30 @@ def _case_values(select: Select) -> list[Expr]:
     return [part for test in tests for part in ((test.low, test.high) if isinstance(test, Span) else (test.value,) if isinstance(test, CaseIs) else (test,))]
 
 
-@final
 class _FunctionAnalysis:
     """Name/kind analysis state for one VBA function, computed before code generation.
 
-    _Function copies this state by reference after construction, so the
-    code-generation methods read the same dicts/sets this analysis filled.
+    ``_Function`` subclasses this, so code generation runs on the same
+    object (and the same dicts/sets) this analysis filled.
     """
+
+    ranges: set[str]
+    translator: Translator
+    module: Module
+    procedure: Procedure
+    cells: set[str | None]
+    me: str
+    line: int
+    params: dict[str, Parameter]
+    _memo_ready: bool
+    writes_numbers: bool
+    called: set[str]
+    keeps_result: bool
+    body: Block
+    fixed_arrays: list[Variable]
+    unset: list[str]
+    can_be_empty: bool
+    zero_for_empty: bool
 
     def __init__(self, translator: Translator, module: Module, procedure: Procedure) -> None:
         self.ranges = translator.ranges.get(key(procedure.name), set())
@@ -622,72 +639,17 @@ class _FunctionAnalysis:
 
 
 @final
-class _Function:
-    """One function: first what is known about its names, then its Python."""
+class _Function(_FunctionAnalysis):
+    """One function: first what is known about its names, then its Python.
+
+    The analysis state and queries are inherited, so every field the
+    analysis computes is directly readable here — including ``line`` and
+    ``writes_numbers``, which code generation updates in place on this same
+    object for the analysis queries that run afterwards.
+    """
 
     def __init__(self, translator: Translator, module: Module, procedure: Procedure) -> None:
-        analysis = _FunctionAnalysis(translator, module, procedure)
-        self.analysis = analysis
-        self.ranges = analysis.ranges
-        self.translator = analysis.translator
-        self.module = analysis.module
-        self.procedure = analysis.procedure
-        self.cells = analysis.cells
-        self.me = analysis.me
-        self.line = analysis.line
-        self.constants = analysis.constants
-        self.calls = analysis.calls
-        self.params = analysis.params
-        self.declared = analysis.declared
-        self.kinds = analysis.kinds
-        self.elements = analysis.elements
-        self.held = analysis.held
-        self.names = analysis.names
-        self.spelled = analysis.spelled
-        self.sources = analysis.sources
-        self.items = analysis.items
-        self.strict = analysis.strict
-        self.split_arrays = analysis.split_arrays
-        self.before_empty = analysis.before_empty
-        self.positive = analysis.positive
-        self.local_constants = analysis.local_constants
-        self.writes_numbers = analysis.writes_numbers
-        self.called = analysis.called
-        self.keeps_result = analysis.keeps_result
-        self.body = analysis.body
-        self.fixed_arrays = analysis.fixed_arrays
-        self.unset = analysis.unset
-        self.can_be_empty = analysis.can_be_empty
-        self.zero_for_empty = analysis.zero_for_empty
-        self.constant = analysis.constant
-        self.element_kind = analysis.element_kind
-        self.empty_callee = analysis.empty_callee
-        self.is_integer = analysis.is_integer
-        self.is_text_or_empty = analysis.is_text_or_empty
-        self.is_untyped = analysis.is_untyped
-        self.is_variant = analysis.is_variant
-        self.kind = analysis.kind
-        self.possible = analysis.possible
-        self.used_as = analysis.used_as
-
-    # line and writes_numbers are scalars the code-generation methods below
-    # update in place; delegating them keeps the analysis queries (which run
-    # after generation, for the argument kinds) reading the updated value.
-    @property
-    def line(self) -> int:
-        return self.analysis.line
-
-    @line.setter
-    def line(self, value: int) -> None:
-        self.analysis.line = value
-
-    @property
-    def writes_numbers(self) -> bool:
-        return self.analysis.writes_numbers
-
-    @writes_numbers.setter
-    def writes_numbers(self, value: bool) -> None:
-        self.analysis.writes_numbers = value
+        super().__init__(translator, module, procedure)
 
     def code(self, node: Expr) -> Code:
         if isinstance(node, Number):
