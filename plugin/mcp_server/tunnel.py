@@ -346,6 +346,7 @@ class FunnelReset:
 class Provider:
     name: str = ""
     label: str = ""
+    # Empty means the provider declares no version command; binary checks skip the probe.
     version_args: tuple[str, ...] = ()
     install_url: str = ""
     uses_token: bool = True
@@ -391,7 +392,7 @@ class CloudflareProvider(Provider):
     label: str = "Cloudflare"
     version_args: tuple[str, ...] = ("cloudflared", "--version")
     install_url: str = "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"
-    config_fields = (ProviderConfigField("token", "Tunnel token"),)
+    config_fields: tuple[ProviderConfigField, ...] = (ProviderConfigField("token", "Tunnel token"),)
     default_url: str = "https://<subdomain>.trycloudflare.com/mcp"
 
     def build_command(self, port: int, provider_token: str = "") -> list[str]:
@@ -418,7 +419,7 @@ class BoreProvider(Provider):
     label: str = "Bore"
     version_args: tuple[str, ...] = ("bore", "--version")
     install_url: str = "https://github.com/ekzhang/bore/releases"
-    config_fields = (ProviderConfigField("server", "Server", default=DEFAULT_BORE_SERVER), ProviderConfigField("secret", "Secret"))
+    config_fields: tuple[ProviderConfigField, ...] = (ProviderConfigField("server", "Server", default=DEFAULT_BORE_SERVER), ProviderConfigField("secret", "Secret"))
     config_hint: str = "server[:secret]"
     default_url: str = "http://bore.pub:<remote-port>/mcp"
 
@@ -457,7 +458,7 @@ class NgrokProvider(Provider):
     label: str = "Ngrok"
     version_args: tuple[str, ...] = ("ngrok", "version")
     install_url: str = "https://ngrok.com/download"
-    config_fields = (ProviderConfigField("token", "Authtoken"),)
+    config_fields: tuple[ProviderConfigField, ...] = (ProviderConfigField("token", "Authtoken"),)
     default_url: str = "https://<domain>.ngrok-free.app/mcp"
 
     def build_command(self, port: int, provider_token: str = "") -> list[str]:
@@ -599,6 +600,11 @@ def tunnel_provider_options(_services: Any = None) -> list[dict[str, str]]:
     return [{"value": name, "label": provider_label(name)} for name in registered_providers()]
 
 
+def _binary_name(version_args: tuple[str, ...], fallback: str) -> str:
+    """First version-probe word, or *fallback* when the provider declares no version command."""
+    return version_args[0] if version_args else fallback
+
+
 def _run_version_probe(version_args: tuple[str, ...], *, timeout: int) -> str:
     """Run *version_args* and return trimmed stdout/stderr output."""
     result = subprocess.run(version_args, capture_output=True, text=True, timeout=timeout, **get_subprocess_creationflags())
@@ -615,6 +621,10 @@ def binary_available(provider: str) -> str | None:
         log.error("Unknown tunnel provider: %s", provider)
         return "unknown tunnel provider: %s" % provider
     version_args = cls.version_args
+    if not version_args:
+        # No version command declared: nothing to probe, and the spawn path
+        # reports a missing binary with the real error.
+        return None
     binary = version_args[0]
     install_url = cls.install_url
     try:
@@ -901,7 +911,7 @@ class TunnelManager:
             self._process = None
             if provider.reset is not None:
                 provider.reset.clear_armed()
-            binary = provider.version_args[0]
+            binary = _binary_name(provider.version_args, cmd[0] if cmd else provider_name)
             if isinstance(e, FileNotFoundError) or (isinstance(e, ToolExecutionError) and isinstance(e.__cause__, FileNotFoundError)):
                 log.exception("%s binary not found", binary)
                 self._dispatch_unlocked(TunnelEvent(TunnelEventKind.PROCESS_EXITED, {"rc": 1, "auth_error": "%s binary not found on PATH" % binary}))
@@ -1191,10 +1201,10 @@ def test_tunnel_connectivity(provider: str = DEFAULT_PROVIDER, port: int = DEFAU
         return False, _("Unknown tunnel provider: {0}").format(provider), None
 
     pname = provider_label(provider)
-    binary = cls.version_args[0]
+    binary = _binary_name(cls.version_args, provider)
 
     try:
-        raw_ver = _run_version_probe(cls.version_args, timeout=5)
+        raw_ver = _run_version_probe(cls.version_args, timeout=5) if cls.version_args else ""
         version_str = raw_ver.splitlines()[0] if raw_ver else ""
     except FileNotFoundError:
         return False, _("Binary '{0}' for {1} not found on PATH.\n\nInstall from: {2}").format(binary, pname, cls.install_url), None

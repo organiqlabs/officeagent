@@ -1284,6 +1284,42 @@ def test_binary_available_unknown_provider():
     assert binary_available("not-a-provider") == "unknown tunnel provider: not-a-provider"
 
 
+def test_custom_provider_without_version_args(monkeypatch):
+    """A provider that leaves the empty version_args default does not crash any probe."""
+    from plugin.mcp_server.tunnel import test_tunnel_connectivity
+
+    monkeypatch.delenv("WRITERAGENT_TESTING", raising=False)
+
+    @register_provider
+    class _NoVersionProvider(Provider):
+        name = "noversion-test-tunnel"
+        label = "No Version Test"
+
+        def build_command(self, port: int, provider_token: str = "") -> list[str]:
+            return ["noversion-tunnel", "--port", str(int(port))]
+
+        def parse_line(self, line: str) -> str | None:
+            return line.strip() if line.strip().startswith("https://") else None
+
+    # No version command to probe: available without running anything.
+    with patch("subprocess.run", side_effect=AssertionError("must not probe")):
+        assert binary_available("noversion-test-tunnel") is None
+
+    # Settings' Test skips the version probe and still reports the health state.
+    with patch.dict("os.environ", {}, clear=True), patch("subprocess.run", side_effect=AssertionError("must not probe")), patch("urllib.request.urlopen", side_effect=Exception("Connection refused")):
+        ok, msg, pub_url = test_tunnel_connectivity("noversion-test-tunnel", port=18765)
+    assert ok is True
+    assert "MCP server is not currently running" in msg
+    assert pub_url is None
+
+    # A spawn failure names the spawned binary instead of raising IndexError.
+    mgr = TunnelManager()
+    with patch("plugin.framework.worker_pool.AsyncProcess", side_effect=FileNotFoundError("not found")):
+        assert mgr.start(18765, "noversion-test-tunnel") is False
+    assert mgr.status == TunnelStatus.FAILED
+    assert mgr.last_error == "noversion-tunnel binary not found on PATH"
+
+
 def test_start_uses_binary_probe_error_verbatim(monkeypatch):
     monkeypatch.delenv("WRITERAGENT_TESTING", raising=False)
 

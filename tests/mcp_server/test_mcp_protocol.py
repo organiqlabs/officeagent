@@ -450,7 +450,6 @@ def test_notification_batch_includes_session_id():
 
 
 def test_stale_batch_containing_initialize_is_404():
-
     class _DeadHeaders:
         def get(self, name, default=None):
             if name == "Mcp-Session-Id":

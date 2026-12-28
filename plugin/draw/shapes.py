@@ -845,16 +845,7 @@ def _apply_shadow_properties(shape: Any, kwargs: dict[str, Any], failed_props: l
             failed_props.append("shadow_color")
         else:
             _try(failed_props, "shadow_color", lambda: shape.setPropertyValue("ShadowColor", shadow_color))
-    _apply_scalar_properties(
-        shape,
-        kwargs,
-        failed_props,
-        (
-            ("shadow_blur", "ShadowBlur", int),
-            ("shadow_transparence", "ShadowTransparence", int),
-            ("soft_edge_radius", "SoftEdgeRadius", int),
-        ),
-    )
+    _apply_scalar_properties(shape, kwargs, failed_props, (("shadow_blur", "ShadowBlur", int), ("shadow_transparence", "ShadowTransparence", int), ("soft_edge_radius", "SoftEdgeRadius", int)))
 
 
 def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
@@ -1434,7 +1425,6 @@ def _edit_shape(ctx: ToolContext, page: Any, actual_idx: Any, kwargs: dict[str, 
 
     flag_untracked(result, ctx.doc, _(_SHAPE_EDIT_UNTRACKED_WARNING))
     return result
-
 
 
 def _execute_upsert_shape(ctx: ToolContext, *, taken_names: set[str] | None = None, invalidate: bool = True, **kwargs: Any) -> dict[str, Any]:

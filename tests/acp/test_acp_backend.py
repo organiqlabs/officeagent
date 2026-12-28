@@ -2342,10 +2342,7 @@ class TestSessionModelSelection:
         # Both surfaces offer the pick: the config option wins (current ACP);
         # the legacy set_model path is only the fallback when it does not.
         both = _model_choices(
-            {
-                "models": {"availableModels": [{"modelId": "m-one", "name": "Model One"}], "currentModelId": "m-one"},
-                "configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "Model One"}, {"value": "m-two", "name": "Model Two"}]}],
-            }
+            {"models": {"availableModels": [{"modelId": "m-one", "name": "Model One"}], "currentModelId": "m-one"}, "configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "Model One"}, {"value": "m-two", "name": "Model Two"}]}]}
         )
         assert _model_selection(both, "m-two") == ("session/set_config_option", {"configId": "model", "value": "m-two"}, "m-two")
         assert _model_selection(both, "m-one") == ("session/set_config_option", {"configId": "model", "value": "m-one"}, "m-one")
@@ -2499,9 +2496,7 @@ class TestSessionModelSelection:
         conn = _mock_conn()
         backend._conn = conn
         backend._session_id = "sess-oc"
-        backend._model_choices = _model_choices(
-            {"configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "One"}, {"value": "m-two", "name": "Two"}]}]}
-        )
+        backend._model_choices = _model_choices({"configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "One"}, {"value": "m-two", "name": "Two"}]}]})
 
         def send_request(method, params=None, timeout=120):
             # Agent reports it stayed on m-one (dependent option moved it back).
@@ -2524,9 +2519,7 @@ class TestSessionModelSelection:
     def test_config_option_update_adopts_reported_model_and_mode(self):
         backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
         backend.backend_id = "opencode"
-        backend._model_choices = _model_choices(
-            {"configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "One"}]}]}
-        )
+        backend._model_choices = _model_choices({"configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "One"}]}]})
         backend._session_model = "m-one"
         backend._handle_acp_update(
             {
