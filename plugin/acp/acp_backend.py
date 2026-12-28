@@ -1330,12 +1330,32 @@ class ACPBackend(AgentBackend):
                     with self._state_lock:
                         self._session_mode = mode_id
             elif session_update == "config_option_update":
-                # Another client changed this session's options; adopt the mode it reports.
+                # The notification carries the complete configuration state
+                # (another client changed it, or the agent fell back): adopt
+                # the reported model/mode currents and option lists so the
+                # selectors and next-send picks start from the live state.
                 parsed = _model_choices(update)
-                mode_id = parsed.current_mode_config_value or parsed.current_mode_id
-                if mode_id:
-                    with self._state_lock:
+                with self._state_lock:
+                    current = self._model_choices
+                    mode_id = parsed.current_mode_config_value or parsed.current_mode_id
+                    if mode_id:
                         self._session_mode = mode_id
+                    model_id = parsed.current_config_value or parsed.current_model_id
+                    if model_id:
+                        self._session_model = model_id
+                    if parsed.model_ids or parsed.config_values or parsed.modes or parsed.mode_config_values or parsed.config_id or parsed.mode_config_id:
+                        self._model_choices = _ModelChoices(
+                            model_ids=parsed.model_ids or current.model_ids,
+                            current_model_id=parsed.current_model_id or current.current_model_id,
+                            config_id=parsed.config_id or current.config_id,
+                            config_values=parsed.config_values or current.config_values,
+                            current_config_value=parsed.current_config_value or current.current_config_value,
+                            modes=parsed.modes or current.modes,
+                            current_mode_id=parsed.current_mode_id or current.current_mode_id,
+                            mode_config_id=parsed.mode_config_id or current.mode_config_id,
+                            mode_config_values=parsed.mode_config_values or current.mode_config_values,
+                            current_mode_config_value=parsed.current_mode_config_value or current.current_mode_config_value,
+                        )
             # user_message_chunk is already the user turn. plan / usage updates
             # are not the assistant answer, so they are not queued.
             return

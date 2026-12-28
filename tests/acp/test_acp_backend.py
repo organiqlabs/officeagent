@@ -2501,6 +2501,28 @@ class TestSessionModelSelection:
         with patch("plugin.framework.config.get_config", return_value="not-offered"):
             assert backend.current_session_model() == "m-one"
 
+    def test_config_option_update_adopts_reported_model_and_mode(self):
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        backend._model_choices = _model_choices(
+            {"configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "One"}]}]}
+        )
+        backend._session_model = "m-one"
+        backend._handle_acp_update(
+            {
+                "sessionUpdate": "config_option_update",
+                "configOptions": [
+                    {"id": "model", "category": "model", "currentValue": "m-two", "options": [{"value": "m-one", "name": "One"}, {"value": "m-two", "name": "Two"}]},
+                    {"id": "mode", "category": "mode", "currentValue": "plan", "options": [{"value": "build", "name": "Build"}, {"value": "plan", "name": "Plan"}]},
+                ],
+            },
+            queue.Queue(),
+        )
+        assert backend.session_models() == (("m-one", "One"), ("m-two", "Two"))
+        with patch("plugin.framework.config.get_config", return_value=""):
+            assert backend.current_session_model() == "m-two"
+        assert backend.current_agent_mode() == "plan"
+
     def test_named_agents_lists_config_dir_by_name(self, tmp_path):
         agents = tmp_path / "agents"
         agents.mkdir()
