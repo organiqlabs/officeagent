@@ -21,6 +21,7 @@ import logging
 from typing import TYPE_CHECKING, Any, Callable
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from pathlib import Path
 
     from plugin.framework.module_base import ModuleBase
@@ -68,6 +69,9 @@ def writeragent_finish(
     register_core_handlers: Callable[[], None] | None = None,
     arm_webview_probe: Callable[[], None] | None = None,
     config_path: str | Path | None = None,
+    service_registry: ServiceRegistry | None = None,
+    document_service: Any | None = None,
+    extra_modules: Iterable[ModuleBase] | None = None,
 ) -> None:
     """UNO-free bootstrap finish: services, tools and modules, no LibreOffice hooks.
 
@@ -76,9 +80,17 @@ def writeragent_finish(
     (``plugin.main``) passes its UNO pieces as the optional hooks above;
     each hook is skipped when not supplied. Deferred imports keep this
     module's import-only surface free of bootstrap weight until called.
+
+    Hosts with their own infrastructure pass ``service_registry`` (adopted
+    as-is instead of a fresh registry; names the host already registered
+    win over the finish defaults below), ``document_service`` (the instance
+    registered as ``"document"`` instead of the in-tree ``DocumentService``),
+    and/or ``extra_modules`` (host ``ModuleBase`` instances initialized
+    against the adopted registry after the in-tree modules load, then
+    started like them) — typically via ``functools.partial``:
+    ``bind_writeragent(finish=partial(writeragent_finish, service_registry=…))``.
     """
     from plugin import bootstrap as bootstrap_mod
-    from plugin.doc.document_helpers import DocumentService
     from plugin.framework.event_bus import get_event_bus
     from plugin.framework.module_base import ModuleLoader
     from plugin.framework.queue_executor import Policy, main
@@ -86,9 +98,9 @@ def writeragent_finish(
     from plugin.framework.tool import ToolRegistry
     from plugin.writeragent_hooks import register_writeragent_tool_filters
 
-    services = ServiceRegistry()
+    services = service_registry if service_registry is not None else ServiceRegistry()
     set_services(services)
-    if ctx is not None:
+    if ctx is not None and "uno" not in services:
         services.register("uno", ctx)
 
     # Out-of-office hosts pass their writeragent.json location here (or via
@@ -105,14 +117,22 @@ def writeragent_finish(
     if install_terminate_listener is not None and main.policy is not Policy.eval_harness:
         install_terminate_listener(ctx)
 
-    services.register("document", DocumentService())
-    services.register("events", get_event_bus())
+    if "document" not in services:
+        if document_service is None:
+            from plugin.doc.document_helpers import DocumentService
+
+            document_service = DocumentService()
+        services.register("document", document_service)
+    if "events" not in services:
+        services.register("events", get_event_bus())
 
     tools = ToolRegistry(services)
     set_tools(tools)
     register_writeragent_tool_filters(tools)
-    services.register("tools", tools)
-    services.register("main_thread", main)
+    if "tools" not in services:
+        services.register("tools", tools)
+    if "main_thread" not in services:
+        services.register("main_thread", main)
 
     bootstrap_mod.mark_initialized()
 
@@ -133,6 +153,19 @@ def writeragent_finish(
             return
     else:
         _extend_loaded_modules(new_modules)
+        # Host modules initialize against the adopted registry after the
+        # in-tree set, then join the same start_background pass below. A
+        # failed host module is omitted like a failed in-tree one.
+        for mod in extra_modules or ():
+            try:
+                mod.initialize(services)
+            except Exception as exc:
+                module_phase_failed = True
+                log.exception("host module %s failed to initialize", getattr(mod, "name", "?"))
+                if bootstrap_mod.bootstrap_error() is None:
+                    bootstrap_mod.set_bootstrap_error(exc)
+                continue
+            _extend_loaded_modules([mod])
 
     for mod in loaded_modules():
         try:

@@ -24,6 +24,46 @@ def test_out_of_office_host_sample_bootstraps_without_libreoffice() -> None:
     assert "bootstrapped out-of-office with" in result.stdout
 
 
+def test_writeragent_finish_adopts_host_registry_document_service_and_modules() -> None:
+    """Host seams: adopted registry, injected document service, extra modules initialized and started."""
+    program = """
+import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, ".")
+import plugin.app as app
+from plugin.framework.service import ServiceRegistry
+
+registry = ServiceRegistry()
+marker = object()
+registry.register("host_marker", marker)
+fake_document = object()
+seen = {}
+fake_module = SimpleNamespace(
+    name="hostprobe",
+    initialize=lambda services: seen.update(init_services=services),
+    start_background=lambda services: seen.update(started_services=services),
+)
+
+cfg = Path(tempfile.mkdtemp()) / "writeragent.json"
+app.writeragent_finish(None, config_path=cfg, service_registry=registry, document_service=fake_document, extra_modules=[fake_module])
+
+assert app.get_services() is registry, "host registry was not adopted"
+assert registry.get("host_marker") is marker, "pre-registered host service was lost"
+assert registry.get("document") is fake_document, "host document service was not registered"
+assert app.get_tools() is registry.get("tools"), "finish-built tools not published on the adopted registry"
+assert seen.get("init_services") is registry, "extra module not initialized against the adopted registry"
+assert seen.get("started_services") is registry, "extra module not started"
+assert any(m.name == "hostprobe" for m in app.loaded_modules()), "extra module not in loaded modules"
+print("HOST_SEAMS_OK")
+"""
+    result = subprocess.run([sys.executable, "-c", program], cwd=str(_ROOT), capture_output=True, text=True, timeout=180, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "HOST_SEAMS_OK" in result.stdout
+
+
 def test_failed_module_load_clears_published_registries_and_retries() -> None:
     """A load_modules failure leaves no half-built services/tools published.
 
