@@ -409,6 +409,9 @@ CHART_PROPERTIES: dict[str, Any] = {
     "title": {"type": "string", "description": "Chart title."},
     "subtitle": {"type": "string", "description": "Chart subtitle."},
     "is_3d": {"type": "boolean", "description": "Enable 3D mode."},
+    "rotation_horizontal": {"type": "integer", "minimum": -360, "maximum": 360, "description": "3D view horizontal rotation in degrees (diagram RotationHorizontal)."},
+    "rotation_vertical": {"type": "integer", "minimum": -360, "maximum": 360, "description": "3D view vertical rotation in degrees (diagram RotationVertical)."},
+    "perspective": {"type": "integer", "minimum": 0, "maximum": 100, "description": "3D perspective strength, 0 (orthographic) to 100 (diagram Perspective)."},
     "stacked": {"type": "boolean", "description": "Stacked data series."},
     "percent": {"type": "boolean", "description": "Percentage stacked."},
     "x_axis_title": {"type": "string", "description": "Title for X axis."},
@@ -494,8 +497,11 @@ def _apply_chart_styling(chart_doc: Any, **kwargs: Any) -> list[str]:
         log.warning("No diagram found on chart document.")
         return warnings
 
-    # 1. 3D Mode, Stacking, Percent
+    # 1. 3D Mode and view, Stacking, Percent
     _set_diagram_flag(diagram, "Dim3D", kwargs.get("is_3d"), warnings)
+    _set_diagram_flag(diagram, "RotationHorizontal", kwargs.get("rotation_horizontal"), warnings)
+    _set_diagram_flag(diagram, "RotationVertical", kwargs.get("rotation_vertical"), warnings)
+    _set_diagram_flag(diagram, "Perspective", kwargs.get("perspective"), warnings)
     _set_diagram_flag(diagram, "Stacked", kwargs.get("stacked"), warnings)
     _set_diagram_flag(diagram, "Percent", kwargs.get("percent"), warnings)
 
@@ -1388,6 +1394,9 @@ def get_chart_info(ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
             if diagram:
                 info["diagram_type"] = diagram.getDiagramType()
                 info["is_3d"] = getattr(diagram, "Dim3D", None)
+                info["rotation_horizontal"] = getattr(diagram, "RotationHorizontal", None)
+                info["rotation_vertical"] = getattr(diagram, "RotationVertical", None)
+                info["perspective"] = getattr(diagram, "Perspective", None)
                 info["stacked"] = getattr(diagram, "Stacked", None)
                 info["percent"] = getattr(diagram, "Percent", None)
 

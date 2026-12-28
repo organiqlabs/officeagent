@@ -246,6 +246,25 @@ def test_writer_chart_while_recording_reject_removes_uno(ctx, doc):
 
 @native_test
 @with_native_doc("writer", reuse=False)
+def test_writer_chart_3d_view_settings_uno(ctx, doc):
+    from plugin.calc.charts import ChartGetInfo, ChartUpsert
+
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="writer")
+    res = ChartUpsert().execute(tctx, chart_type="column", headers=["Cat", "S1"], rows=[["A", 1], ["B", 2]], is_3d=True, rotation_horizontal=33, rotation_vertical=44, perspective=55)
+    assert res["status"] == "ok", res
+    name = res["name"]
+    info = ChartGetInfo().execute(tctx, name=name)
+    assert info["is_3d"] is True, info
+    assert (info["rotation_horizontal"], info["rotation_vertical"], info["perspective"]) == (33, 44, 55), info
+
+    edit = ChartUpsert().execute(tctx, name=name, rotation_horizontal=10, perspective=20)
+    assert edit["status"] == "ok", edit
+    info2 = ChartGetInfo().execute(tctx, name=name)
+    assert (info2["rotation_horizontal"], info2["rotation_vertical"], info2["perspective"]) == (10, 44, 20), info2
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
 def test_chart_delete_writer_anchors_uno(ctx, doc):
     from plugin.calc.charts import CHART_CLSID_DRAW_OLE, ChartDelete
 

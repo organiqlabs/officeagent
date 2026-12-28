@@ -914,6 +914,18 @@ def test_unsupported_dim3d_yields_warning():
     assert any("Dim3D" in w for w in warnings)
 
 
+def test_chart_3d_view_settings_applied():
+    chart_doc = MagicMock()
+    diagram = MagicMock(spec=["Dim3D", "RotationHorizontal", "RotationVertical", "Perspective"])
+    chart_doc.getDiagram.return_value = diagram
+    warnings = _apply_chart_styling(chart_doc, is_3d=True, rotation_horizontal=33, rotation_vertical=44, perspective=55)
+    assert warnings == []
+    assert diagram.Dim3D is True
+    assert diagram.RotationHorizontal == 33
+    assert diagram.RotationVertical == 44
+    assert diagram.Perspective == 55
+
+
 def test_chart_upsert_name_hit_edits_without_create():
     doc = mark_calc(MagicMock())
     sheet = MagicMock()
