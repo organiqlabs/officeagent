@@ -175,11 +175,18 @@ def test_chart_upsert_edit_nonexistent_chart_returns_error():
         assert "not found" in res_edit_nf["message"]
 
 
-@pytest.mark.parametrize(("doc_type", "present", "absent"), [("calc", {"data_range"}, {"headers", "rows"}), ("impress", {"headers"}, {"data_range", "sheet", "has_header", "position"}), ("draw", set(), {"position"}), ("writer", {"position"}, set())])
+@pytest.mark.parametrize(("doc_type", "present", "absent"), [("calc", {"data_range", "sheet", "has_header", "position"}, {"headers", "rows", "page"}), ("impress", {"headers", "rows", "page"}, {"data_range", "sheet", "has_header", "position"}), ("draw", {"headers", "rows", "page"}, {"data_range", "sheet", "has_header", "position"}), ("writer", {"headers", "rows", "position"}, {"data_range", "sheet", "has_header", "page"})])
 def test_chart_upsert_parameters_per_doc_type(doc_type, present, absent):
     props = _tool("chart_upsert").get_parameters(doc_type)["properties"]
     assert present <= props.keys()
     assert absent.isdisjoint(props.keys())
+
+
+def test_chart_upsert_writer_position_is_cursor_end_enum():
+    writer_props = _tool("chart_upsert").get_parameters("writer")["properties"]
+    assert writer_props["position"]["enum"] == ["cursor", "end"]
+    calc_props = _tool("chart_upsert").get_parameters("calc")["properties"]
+    assert "enum" not in calc_props["position"]
 
 
 class _UnoRuntimeException(Exception):

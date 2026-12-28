@@ -198,7 +198,7 @@ def _strip_chart_schema_for_doc_type(properties: dict[str, Any], doc_type: str |
         if doc_type == "writer":
             properties.pop("page", None)
             if "position" in properties:
-                properties["position"] = {"type": "string", "description": "Insertion position: 'cursor' to insert at view cursor, or 'end' (default) to insert at end of document."}
+                properties["position"] = {"type": "string", "enum": ["cursor", "end"], "description": "Insertion position: 'cursor' to insert at view cursor, or 'end' (default) to insert at end of document."}
         else:
             properties.pop("position", None)
 
