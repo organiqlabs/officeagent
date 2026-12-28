@@ -3811,7 +3811,7 @@ class _SlideProxy:
         return _result(call_host_tool("slide_get_page_setup", page=page))
 
     def get_transition(self, *, page: int | None = None) -> _Item:
-        """Get the transition effect, speed, duration, and advance mode for an Impress slide.
+        """Get the transition effect, speed, duration, and advance mode for an Impress slide, plus the legacy transition fields (transition_type/subtype ints, transition_direction in/out, transition_fade_color when set, high_res_duration).
 
         Args:
             page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
@@ -3953,8 +3953,8 @@ class _SlideProxy:
         """
         return _result(call_host_tool("slide_set_page_setup", page=page, width=width, height=height, border_left=border_left, border_right=border_right, border_top=border_top, border_bottom=border_bottom, apply_to_all=apply_to_all))
 
-    def set_transition(self, *, page: int | None = None, effect: str | None = None, speed: str | None = None, duration: int | None = None, transition_duration: float | None = None, advance: str | None = None) -> _Item:
-        """Set the transition effect on an Impress slide. Effects: none, fade_from_left/top/right/bottom, move_from_left/top/right/bottom, dissolve, random, open_vertical/horizontal, close_vertical/horizontal, roll_from_left/top/right/bottom, uncover_to_left/top/right/bottom, fade_to_center, fade_from_center. Speed: slow, medium, fast. Advance: on_click, auto, semi_auto (set duration for auto-advance).
+    def set_transition(self, *, page: int | None = None, effect: str | None = None, speed: str | None = None, duration: int | None = None, transition_duration: float | None = None, advance: str | None = None, transition_type: int | str | None = None, transition_subtype: int | None = None, transition_direction: str | None = None, transition_fade_color: str | int | None = None, high_res_duration: float | None = None) -> _Item:
+        """Set the transition effect on an Impress slide. Effects: none, fade_from_left/top/right/bottom, move_from_left/top/right/bottom, dissolve, random, open_vertical/horizontal, close_vertical/horizontal, roll_from_left/top/right/bottom, uncover_to_left/top/right/bottom, fade_to_center, fade_from_center. Speed: slow, medium, fast. Advance: on_click, auto, semi_auto (set duration for auto-advance). Legacy/alternate fields can also be set directly: transition_type (integer 0-41 or a word like 'fade'), transition_subtype (integer), transition_direction (in/out), transition_fade_color, high_res_duration. Legacy fields apply after effect; setting transition_type does not update the modern Effect readback.
 
         Args:
             page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
@@ -3963,8 +3963,13 @@ class _SlideProxy:
             duration (optional): Auto-advance duration in seconds (0 = manual advance).
             transition_duration (optional): Transition animation time in seconds (e.g. 1.5).
             advance (optional): How to advance: on_click (default), auto, or semi_auto (object effects run automatically, click still changes the page). One of: on_click, auto, semi_auto.
+            transition_type (optional): Legacy transition type: integer 0-41, or a word (fade, dissolve, blinds, bar, box, iris, ellipse, clock, fan, snake, spiral, waterfall, push, slide, random_bars, checkerboard, diagonal, barn_door, four_box).
+            transition_subtype (optional): Legacy transition subtype index (>= 0; meaning depends on transition_type).
+            transition_direction (optional): Legacy transition direction: in (forward) or out (reverse). One of: in, out.
+            transition_fade_color (optional): Legacy fade-through color for fade transitions.
+            high_res_duration (optional): High-resolution transition duration in seconds (> 0); independent of transition_duration/speed.
         """
-        return _result(call_host_tool("slide_set_transition", page=page, effect=effect, speed=speed, duration=duration, transition_duration=transition_duration, advance=advance))
+        return _result(call_host_tool("slide_set_transition", page=page, effect=effect, speed=speed, duration=duration, transition_duration=transition_duration, advance=advance, transition_type=transition_type, transition_subtype=transition_subtype, transition_direction=transition_direction, transition_fade_color=transition_fade_color, high_res_duration=high_res_duration))
 
     def set_visible(self, visible: bool, *, page: int | None = None) -> _Item:
         """Hide or show a slide (visible=false hides it from the show and the slide pane normal view). Defaults to the active slide. Impress only: Draw pages have no Visible property.
