@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 11:40+0100\n"
+"POT-Creation-Date: 2026-12-28 15:24+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2523,6 +2523,16 @@ msgstr ""
 
 #: plugin/draw/animations.py
 #, python-format
+msgid "%s must be a number from %s to %s."
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "%s must be positive."
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
 msgid "effect must be one of: %s."
 msgstr ""
 
@@ -2535,12 +2545,130 @@ msgid "duration_s must be positive."
 msgstr ""
 
 #: plugin/draw/animations.py
+msgid ""
+"effect 'motion' requires path (a SMIL motion path like 'M 0 0 L 0.5 0')."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "by_x and by_y must be passed together."
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "color_attribute must be one of: %s."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "effect 'color' requires color_from and color_to colors."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "effect 'scale' requires numeric to_x and to_y scale factors."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "scale factors to_x/to_y must be positive."
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "effect '%s' requires numeric %s."
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "effect 'transition' requires transition to be one of: %s."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "subtype must be a non-negative integer."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "mode must be 'in' or 'out'."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "fade_color is not a color."
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "effect 'command' requires command to be one of: %s."
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "command '%s' requires parameter."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "effect 'audio' requires source (a media URL or absolute file path)."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "start must be one of: on_click, with_previous, after_previous."
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "shape is required for effect '%s'."
+msgstr ""
+
+#: plugin/draw/animations.py
 msgid "OfficeAgent: Add animation"
 msgstr ""
 
 #: plugin/draw/animations.py
 #, python-format
 msgid "Could not add the animation: %s"
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "from_index and to_index must be integers."
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "step index out of range: the slide has %d click step(s)."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "OfficeAgent: Move animation step"
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "Could not move the animation step: %s"
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "step and effect must be integers."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid ""
+"Pass at least one timing value (duration_s, begin_s, repeat_count, "
+"accelerate, decelerate, auto_reverse)."
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "step %d out of range: the slide has %d click step(s)."
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "effect %d out of range: step %d has %d effect(s)."
+msgstr ""
+
+#: plugin/draw/animations.py
+msgid "OfficeAgent: Set animation timing"
+msgstr ""
+
+#: plugin/draw/animations.py
+#, python-format
+msgid "Could not set the animation timing: %s"
 msgstr ""
 
 #: plugin/draw/animations.py
@@ -2838,6 +2966,15 @@ msgstr ""
 msgid "Could not delete layer %r: %s"
 msgstr ""
 
+#: plugin/draw/math_insert.py
+#, python-format
+msgid "Shape %r is not a LibreOffice Math formula object."
+msgstr ""
+
+#: plugin/draw/math_insert.py
+msgid "OfficeAgent: Update math formula"
+msgstr ""
+
 #: plugin/draw/measure_shapes.py plugin/draw/shapes3d.py
 #, python-format
 msgid "kind must be one of: %s."
@@ -3000,6 +3137,34 @@ msgstr ""
 #: plugin/draw/media_shapes.py
 #, python-format
 msgid "Could not delete the media shape: %s"
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid "action must be one of: play, pause, stop, seek."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid "seek requires position_s >= 0 (seconds)."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid ""
+"Playback is not available for this media shape here: no player exists in "
+"edit mode or headless; start the presentation in a visible window first."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+msgid "This player does not support seeking."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+#, python-format
+msgid "This player does not support %s."
+msgstr ""
+
+#: plugin/draw/media_shapes.py
+#, python-format
+msgid "Could not %s the media shape: %s"
 msgstr ""
 
 #: plugin/draw/ole_shapes.py
@@ -5316,6 +5481,10 @@ msgstr ""
 msgid "OfficeAgent: Insert formula"
 msgstr ""
 
+#: plugin/writer/math/tools.py
+msgid "OfficeAgent: Replace formula"
+msgstr ""
+
 #: plugin/writer/page.py
 msgid ""
 "Turning on the header or footer or its auto height cleared the document's "
@@ -5566,6 +5735,17 @@ msgstr ""
 msgid ""
 "LibreOffice records splitting a table cell into rows but not into columns, "
 "so this split was made directly and rejecting changes does not undo it "
+"(Ctrl+Z does). Tell the user."
+msgstr ""
+
+#: plugin/writer/specialized/tables.py
+msgid "OfficeAgent: Format table cell"
+msgstr ""
+
+#: plugin/writer/specialized/tables.py
+msgid ""
+"LibreOffice does not record table-cell formatting as a tracked change, so "
+"the cell was formatted directly and rejecting changes does not undo it "
 "(Ctrl+Z does). Tell the user."
 msgstr ""
 

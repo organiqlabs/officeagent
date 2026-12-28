@@ -928,11 +928,7 @@ def _formatting_ctx(recorded):
 
     class _FormattingTable(FakeTable):
         def getCellByName(self, unused_name):
-            return SimpleNamespace(
-                getString=lambda: "x",
-                getPropertyValue=_get,
-                setPropertyValue=lambda key, value: recorded.__setitem__(key, value),
-            )
+            return SimpleNamespace(getString=lambda: "x", getPropertyValue=_get, setPropertyValue=lambda key, value: recorded.__setitem__(key, value))
 
     table = _FormattingTable(2, 2, name="T")
     return SimpleNamespace(doc=FakeWriterDoc({"T": table}))

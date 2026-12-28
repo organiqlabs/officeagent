@@ -115,11 +115,7 @@ def test_math_plot_rejects_bad_range_and_undefined_everywhere():
 
 def test_math_replace_conversion_failure_leaves_embed_untouched():
     hits = [_hit()]
-    with (
-        patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits),
-        patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=MathConversionResult(False, None, "bad tex")),
-        patch("plugin.writer.math.tools.replace_writer_math_formula") as replace,
-    ):
+    with patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits), patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=MathConversionResult(False, None, "bad tex")), patch("plugin.writer.math.tools.replace_writer_math_formula") as replace:
         res = MathReplace().execute(_ctx(), index=0, latex="\\bad")
     assert res["code"] == "MATH_CONVERSION_FAILED"
     replace.assert_not_called()

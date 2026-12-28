@@ -979,7 +979,7 @@ class TableFormatCell(ToolWriterTableBase):
             "cell": {"type": "string", "description": "A1-style cell address from cell_names."},
             "background": {"type": "string", "description": "Hex color like '#336699', or 'none'/'transparent' to clear the fill."},
             "vertical_alignment": enum_param(["top", "center", "bottom"], "Where the cell text sits vertically."),
-            "borders": {"type": "object", "description": "Per-side BorderLine2 objects keyed top/bottom/left/right, e.g. {\"top\": {\"Color\": \"#FF0000\", \"LineWidth\": 100}, \"left\": null} (null clears that side). Color is a hex string or -1; LineWidth is in 1/100 mm."},
+            "borders": {"type": "object", "description": 'Per-side BorderLine2 objects keyed top/bottom/left/right, e.g. {"top": {"Color": "#FF0000", "LineWidth": 100}, "left": null} (null clears that side). Color is a hex string or -1; LineWidth is in 1/100 mm.'},
         },
         "required": ["name", "cell"],
     }

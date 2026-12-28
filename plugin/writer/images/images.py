@@ -839,7 +839,7 @@ class ImageSetProperties(ToolWriterImageBase):
             "adjust_red": {"type": "integer", "minimum": -100, "maximum": 100, "description": "Red channel adjustment -100..100 (0 is unchanged)."},
             "adjust_green": {"type": "integer", "minimum": -100, "maximum": 100, "description": "Green channel adjustment -100..100 (0 is unchanged)."},
             "adjust_blue": {"type": "integer", "minimum": -100, "maximum": 100, "description": "Blue channel adjustment -100..100 (0 is unchanged)."},
-            "borders": {"type": "object", "description": "Frame borders per side as BorderLine2 objects keyed top/bottom/left/right, e.g. {\"top\": {\"Color\": \"#FF0000\", \"LineWidth\": 100}, \"left\": null} (null clears that side). Color is a hex string or -1; LineWidth is in 1/100 mm."},
+            "borders": {"type": "object", "description": 'Frame borders per side as BorderLine2 objects keyed top/bottom/left/right, e.g. {"top": {"Color": "#FF0000", "LineWidth": 100}, "left": null} (null clears that side). Color is a hex string or -1; LineWidth is in 1/100 mm.'},
             "top_margin_mm": {"type": "number", "description": "Space between frame border and picture, top edge, in millimetres (>= 0)."},
             "bottom_margin_mm": {"type": "number", "description": "Frame margin at the bottom edge in millimetres (>= 0)."},
             "left_margin_mm": {"type": "number", "description": "Frame margin at the left edge in millimetres (>= 0)."},
@@ -935,7 +935,26 @@ class ImageSetProperties(ToolWriterImageBase):
                 return self._tool_error("Graphic does not support setting size.", code="UNSUPPORTED_DOC_TYPE")
 
         has_crop = any(kwargs.get(k) is not None for k in _CROP_KEYS)
-        for prop, requested in (("AnchorType", anchor_type is not None), ("HoriOrient", "HoriOrient" in resolved_orient), ("VertOrient", "VertOrient" in resolved_orient), ("GraphicCrop", has_crop), ("Title", kwargs.get("title") is not None), ("Description", kwargs.get("description") is not None), ("Transparency", transparency is not None), ("GraphicColorMode", "GraphicColorMode" in resolved_enum), ("VertMirrored", kwargs.get("flip_vertical") is not None), ("GraphicRotation", rotation_degrees is not None), ("Surround", "Surround" in resolved_enum), ("HyperLinkURL", kwargs.get("hyperlink_url") is not None), ("HyperLinkTarget", kwargs.get("hyperlink_target") is not None)) + tuple((prop, kwargs.get(key) is not None) for key, prop in _ADJUST_PROPS.items()) + tuple((prop, True) for prop in border_structs) + tuple((prop, kwargs.get(key) is not None) for key, prop in _MARGIN_PROPS.items()):
+        for prop, requested in (
+            (
+                ("AnchorType", anchor_type is not None),
+                ("HoriOrient", "HoriOrient" in resolved_orient),
+                ("VertOrient", "VertOrient" in resolved_orient),
+                ("GraphicCrop", has_crop),
+                ("Title", kwargs.get("title") is not None),
+                ("Description", kwargs.get("description") is not None),
+                ("Transparency", transparency is not None),
+                ("GraphicColorMode", "GraphicColorMode" in resolved_enum),
+                ("VertMirrored", kwargs.get("flip_vertical") is not None),
+                ("GraphicRotation", rotation_degrees is not None),
+                ("Surround", "Surround" in resolved_enum),
+                ("HyperLinkURL", kwargs.get("hyperlink_url") is not None),
+                ("HyperLinkTarget", kwargs.get("hyperlink_target") is not None),
+            )
+            + tuple((prop, kwargs.get(key) is not None) for key, prop in _ADJUST_PROPS.items())
+            + tuple((prop, True) for prop in border_structs)
+            + tuple((prop, kwargs.get(key) is not None) for key, prop in _MARGIN_PROPS.items())
+        ):
             if requested and not visual_helpers.has_uno_property(graphic, prop):
                 return self._tool_error("Graphic does not support %s." % prop, code="UNSUPPORTED_DOC_TYPE")
 

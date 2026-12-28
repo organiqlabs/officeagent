@@ -180,18 +180,7 @@ def test_set_slide_transition_legacy_fields():
     page.setPropertyValue.assert_any_call("HighResDuration", 2.5)
 
 
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {"transition_type": 99},
-        {"transition_type": True},
-        {"transition_type": "warp"},
-        {"transition_subtype": -1},
-        {"transition_direction": "sideways"},
-        {"transition_fade_color": "not-a-color"},
-        {"high_res_duration": 0},
-    ],
-)
+@pytest.mark.parametrize("kwargs", [{"transition_type": 99}, {"transition_type": True}, {"transition_type": "warp"}, {"transition_subtype": -1}, {"transition_direction": "sideways"}, {"transition_fade_color": "not-a-color"}, {"high_res_duration": 0}])
 def test_set_slide_transition_legacy_validation_writes_nothing(kwargs):
     ctx = MagicMock()
     page = MagicMock()

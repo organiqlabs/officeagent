@@ -68,12 +68,7 @@ def test_nav_list_revisions_reports_marks_and_change_bars():
 
 def _fake_ref_field(services, props, text, para_index):
     anchor = SimpleNamespace(_para=para_index)
-    return SimpleNamespace(
-        getSupportedServiceNames=lambda: services,
-        getPropertyValue=lambda key: props[key],
-        getPresentation=lambda _show: text,
-        getAnchor=lambda: anchor,
-    )
+    return SimpleNamespace(getSupportedServiceNames=lambda: services, getPropertyValue=lambda key: props[key], getPresentation=lambda _show: text, getAnchor=lambda: anchor)
 
 
 def test_nav_list_references_resolves_bookmark_targets():

@@ -471,11 +471,7 @@ class SlideAnimationMove(ToolDrawShapeBase):
     description: str = "Move one click step (main-sequence parallel container) to a new position: from_index -> to_index, both 0-based among steps from slide_animation_get. Steps between shift by one. One Ctrl+Z undoes it."
     parameters: dict[str, Any] | None = {
         "type": "object",
-        "properties": {
-            "page": DRAW_PAGE_PROPERTY,
-            "from_index": {"type": "integer", "minimum": 0, "description": "Current 0-based click-step index."},
-            "to_index": {"type": "integer", "minimum": 0, "description": "New 0-based click-step index."},
-        },
+        "properties": {"page": DRAW_PAGE_PROPERTY, "from_index": {"type": "integer", "minimum": 0, "description": "Current 0-based click-step index."}, "to_index": {"type": "integer", "minimum": 0, "description": "New 0-based click-step index."}},
         "required": ["from_index", "to_index"],
     }
     is_mutation: bool | None = True

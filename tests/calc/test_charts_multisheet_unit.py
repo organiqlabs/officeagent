@@ -175,7 +175,15 @@ def test_chart_upsert_edit_nonexistent_chart_returns_error():
         assert "not found" in res_edit_nf["message"]
 
 
-@pytest.mark.parametrize(("doc_type", "present", "absent"), [("calc", {"data_range", "sheet", "has_header", "position"}, {"headers", "rows", "page"}), ("impress", {"headers", "rows", "page"}, {"data_range", "sheet", "has_header", "position"}), ("draw", {"headers", "rows", "page"}, {"data_range", "sheet", "has_header", "position"}), ("writer", {"headers", "rows", "position"}, {"data_range", "sheet", "has_header", "page"})])
+@pytest.mark.parametrize(
+    ("doc_type", "present", "absent"),
+    [
+        ("calc", {"data_range", "sheet", "has_header", "position"}, {"headers", "rows", "page"}),
+        ("impress", {"headers", "rows", "page"}, {"data_range", "sheet", "has_header", "position"}),
+        ("draw", {"headers", "rows", "page"}, {"data_range", "sheet", "has_header", "position"}),
+        ("writer", {"headers", "rows", "position"}, {"data_range", "sheet", "has_header", "page"}),
+    ],
+)
 def test_chart_upsert_parameters_per_doc_type(doc_type, present, absent):
     props = _tool("chart_upsert").get_parameters(doc_type)["properties"]
     assert present <= props.keys()

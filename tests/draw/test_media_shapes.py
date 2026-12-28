@@ -159,13 +159,7 @@ def test_media_shape_playback_with_fake_player(tmp_path: Any):
     _run(MediaShapeInsert(), setup, x=0, y=0, width=4000, height=3000, media_path=_wav(tmp_path), name="Clip")
     shape = page.shapes[0]
     calls: list[Any] = []
-    shape.props["Player"] = SimpleNamespace(
-        play=lambda: calls.append("play"),
-        pause=lambda: calls.append("pause"),
-        stop=lambda: calls.append("stop"),
-        setMediaTime=lambda seconds: calls.append(("seek", seconds)),
-        getMediaTime=lambda: 2.5,
-    )
+    shape.props["Player"] = SimpleNamespace(play=lambda: calls.append("play"), pause=lambda: calls.append("pause"), stop=lambda: calls.append("stop"), setMediaTime=lambda seconds: calls.append(("seek", seconds)), getMediaTime=lambda: 2.5)
     got = _run(MediaShapeGet(), setup, shape="Clip")
     assert got["media_shape"]["playback_available"] is True
 

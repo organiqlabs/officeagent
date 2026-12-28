@@ -321,11 +321,7 @@ def _search(ctx: Any, doc: Any, old: str, content: str) -> dict[str, Any]:
 @with_native_doc("writer", reuse=False)
 def test_search_replace_inside_host_paragraph_keeps_nested_table_uno(ctx: Any, doc: Any) -> None:
     """Plain, inline-HTML and block replacements inside one host paragraph leave the nested table alone."""
-    for content, first in (
-        ("must", "Seller must pay the fee."),
-        ("<strong>must</strong>", "Seller must pay the fee."),
-        ("<p>must</p>", "Seller must pay the fee."),
-    ):
+    for content, first in (("must", "Seller must pay the fee."), ("<strong>must</strong>", "Seller must pay the fee."), ("<p>must</p>", "Seller must pay the fee.")):
         _outer, cell = _host_cell(doc)
         assert body_structure(cell) == _HOST_SHAPE
         res = _search(ctx, doc, "shall", content)

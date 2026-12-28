@@ -159,16 +159,7 @@ def _math_shape_entry(page: Any, shape: Any, index: Any, batch: MathExportBatch)
     starmath = str(getattr(model, "Formula", "") or "")
     converted = batch.convert_starmath_to_latex(starmath) if starmath else None
     pos, size = shape.getPosition(), shape.getSize()
-    entry: dict[str, Any] = {
-        "index": index,
-        "name": uno_read(lambda: str(shape.getPropertyValue("Name") or ""), ""),
-        "starmath": starmath,
-        "latex": converted.latex if converted is not None and converted.ok else None,
-        "x": pos.X,
-        "y": pos.Y,
-        "width": size.Width,
-        "height": size.Height,
-    }
+    entry: dict[str, Any] = {"index": index, "name": uno_read(lambda: str(shape.getPropertyValue("Name") or ""), ""), "starmath": starmath, "latex": converted.latex if converted is not None and converted.ok else None, "x": pos.X, "y": pos.Y, "width": size.Width, "height": size.Height}
     if converted is not None and not converted.ok:
         entry["latex_error"] = converted.error_message
     return entry
@@ -246,14 +237,7 @@ class MathShapeGet(ToolDrawMathBase):
 
     name: str | None = "math_shape_get"
     description: str = "Read one LibreOffice Math formula object on a Draw/Impress page (by shape index or Name): its StarMath command string, LaTeX form (latex_error when conversion failed), position and size in 1/100 mm. Use math_shape_update to change the formula."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "shape": {"type": ["integer", "string"], "description": "Index or Name of the Math shape."},
-            "page": DRAW_PAGE_PROPERTY,
-        },
-        "required": ["shape"],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"shape": {"type": ["integer", "string"], "description": "Index or Name of the Math shape."}, "page": DRAW_PAGE_PROPERTY}, "required": ["shape"]}
     is_mutation: bool | None = False
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:

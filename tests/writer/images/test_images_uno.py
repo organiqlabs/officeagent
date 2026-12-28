@@ -540,16 +540,7 @@ def test_image_advanced_editing_round_trip_uno(ctx, doc):
     name = graphic.getName()
     tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
 
-    res = ImageSetProperties().execute(
-        tctx,
-        name=name,
-        transparency=30,
-        color_mode="greys",
-        flip_vertical=True,
-        rotation_degrees=45,
-        surround="parallel",
-        hyperlink_url="https://example.invalid/page",
-    )
+    res = ImageSetProperties().execute(tctx, name=name, transparency=30, color_mode="greys", flip_vertical=True, rotation_degrees=45, surround="parallel", hyperlink_url="https://example.invalid/page")
     assert res["status"] == "ok", res
     info = ImageGetInfo().execute(tctx, name=name)
     assert info["status"] == "ok", info
