@@ -392,6 +392,7 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                   'media_shape_delete',
                   'media_shape_get',
                   'media_shape_insert',
+                  'media_shape_playback',
                   'media_shape_update',
                   'ole_shape_get',
                   'ole_shape_insert',
@@ -624,6 +625,7 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'media_shape_delete': ('draw', 'media_shape_delete'),
     'media_shape_get': ('draw', 'media_shape_get'),
     'media_shape_insert': ('draw', 'media_shape_insert'),
+    'media_shape_playback': ('draw', 'media_shape_playback'),
     'media_shape_update': ('draw', 'media_shape_update'),
     'memory_upsert': ('memory', 'upsert'),
     'merge_cells': ('calc', 'merge_cells'),
@@ -1751,7 +1753,7 @@ class _DrawProxy:
         return _result(call_host_tool("media_shape_delete", shape=shape, page=page))
 
     def media_shape_get(self, shape: int | str, *, page: int | None = None) -> _Item:
-        """Get a media shape's name, media URL and MIME type, loop/mute/volume_db, position, and size.
+        """Get a media shape's name, media URL and MIME type, loop/mute/volume_db, playback_available (whether a live player backs the shape), position, and size.
 
         Args:
             shape (required): Index or Name of the media shape.
@@ -1776,6 +1778,17 @@ class _DrawProxy:
             name (optional): Shape name (unique on the page).
         """
         return _result(call_host_tool("media_shape_insert", page=page, x=x, y=y, width=width, height=height, media_path=media_path, media_url=media_url, loop=loop, mute=mute, volume_db=volume_db, name=name))
+
+    def media_shape_playback(self, shape: int | str, action: str, *, page: int | None = None, position_s: float | None = None) -> _Item:
+        """Control playback of a media shape: play, pause, stop, or seek (position_s in seconds, required for seek). Playback needs the presentation running in a visible window — in edit mode or headless there is no player (probed: MediaShape exposes neither a Player property nor XPlayer then), and the tool returns PLAYBACK_UNAVAILABLE instead of pretending to play.
+
+        Args:
+            shape (required): Index or Name of the media shape.
+            action (required): Playback action to perform. One of: play, pause, stop, seek.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+            position_s (optional): Seek target in seconds (required for action='seek').
+        """
+        return _result(call_host_tool("media_shape_playback", shape=shape, page=page, action=action, position_s=position_s))
 
     def media_shape_update(self, shape: int | str, *, page: int | None = None, media_path: str | None = None, media_url: str | None = None, loop: bool | None = None, mute: bool | None = None, volume_db: float | None = None) -> _Item:
         """Update a media shape: replace the media file (media_path or file:// media_url, must exist) and/or set loop, mute, volume_db (-100..0). The URL is applied before volume, which LibreOffice only accepts once media is loaded.
