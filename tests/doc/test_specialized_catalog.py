@@ -291,9 +291,13 @@ def test_catalog_entries_narrowed_by_uno_services() -> None:
     draw_domains = {e["domain"] for e in catalog_entries_from_base(agent_label="Draw", uno_services=frozenset({DRAW_DOCUMENT_SERVICE}))}
     assert impress_only.isdisjoint(draw_domains)
     assert "shapes" in draw_domains
+    # Document properties are cross-app: reachable on Draw and Impress, unlike Writer-only fields.
+    assert "document" in draw_domains
+    assert "fields" not in draw_domains
 
     impress_domains = {e["domain"] for e in catalog_entries_from_base(agent_label="Draw", uno_services=frozenset({IMPRESS_DOCUMENT_SERVICE}))}
     assert impress_only <= impress_domains
+    assert "document" in impress_domains
 
     assert catalog_entries_from_base(agent_label="Draw", uno_services=frozenset()) == catalog_entries_from_base(agent_label="Draw")
 

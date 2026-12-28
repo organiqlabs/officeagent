@@ -180,6 +180,19 @@ class ToolWriterFieldBase(ToolWriterSpecialBase):
     required_core_tools: ClassVar[frozenset[str] | None] = _writer_core_tools("search")
 
 
+class ToolDocumentPropertiesBase(ToolWriterSpecialBase, ToolCalcSpecialBase, ToolDrawSpecialBase):
+    """Document metadata tools (document properties, font embedding) for Writer, Calc, and Draw/Impress.
+
+    Triple inheritance makes the delegate catalog offer this domain on every app (the catalog
+    enumerates subclasses of each app's special base); the concrete tools live in
+    ``writer/specialized/fields.py`` beside the Writer-only field tools.
+    """
+
+    specialized_domain: ClassVar[str | None] = "document"
+    specialized_domain_description: ClassVar[str | None] = "Read and update document properties (title, author, keywords, user-defined) and font-embedding settings."
+    uno_services: list[str] | None = list(DOCUMENT_SERVICES)  # type: ignore[assignment]
+
+
 class ToolWriterCommentBase(ToolWriterSpecialBase):
     specialized_domain: ClassVar[str | None] = "comments"
     specialized_domain_description: ClassVar[str | None] = "List, edit, resolve, and delete document comments, and run comment task workflows."

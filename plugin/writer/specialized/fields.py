@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import hashlib
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -23,13 +23,12 @@ from plugin.doc.compound_undo import next_agent_edit_undo_title
 from plugin.doc.text_helpers import TrackedDeletions, iter_elements, textfield_service_name
 from plugin.doc.udprops import get_document_property, list_user_defined_document_properties, read_builtin_document_properties, remove_document_property, set_document_property, write_builtin_document_properties
 from plugin.framework.errors import is_disposal, reraise_if_disposed, uno_read
-from plugin.framework.tool import ToolBase
 from plugin.framework.uno_context import supports_service
 
 from ..recorded_edit import commit_recorded_mutation, flag_tracked, flag_tracked_delete
 from ..record_changes import insert_recorded_content
 from ..match_location import LocationLabeler
-from ..specialized_base import ToolWriterFieldBase, target_params
+from ..specialized_base import ToolDocumentPropertiesBase, ToolWriterFieldBase, target_params
 from ..target_resolver import insert_at_target
 
 
@@ -89,7 +88,7 @@ def _field_master_properties(field: Any) -> dict[str, Any]:
     if not callable(get_master):
         return {}
     try:
-        master = get_master()
+        master: Any = get_master()
     except Exception as e:
         reraise_if_disposed(e)
         return {}
@@ -576,18 +575,11 @@ def _is_product_udprop(name: str) -> bool:
     return name.startswith("OfficeAgent") or name.startswith("WriterAgent") or name == _EXCEL_PY_DAG_META
 
 
-class DocumentPropertiesGet(ToolBase):
+class DocumentPropertiesGet(ToolDocumentPropertiesBase):
     """Read built-in and user-defined document metadata."""
-
-    # ToolBase, not ToolWriterFieldBase: document properties exist in Calc and Draw too.
-    # specialized_cross_cutting is required because ToolBase leaves is_app_specialized_tool
-    # False; without it, _is_specialized_domain_tool drops this tool from domain="fields".
 
     name: str | None = "document_get_properties"
     description: str = "Read document metadata: title, subject, author, description, keywords, and custom user-defined properties. Internal OfficeAgent product properties are listed by name only."
-    tier: str = "specialized"
-    specialized_domain: str | None = "fields"
-    specialized_cross_cutting: ClassVar[bool] = True
     is_mutation: bool | None = False
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
 
@@ -604,16 +596,11 @@ class DocumentPropertiesGet(ToolBase):
         return {"status": "ok", **builtins, "user_defined": user_defined, "internal_omitted": sorted(internal_omitted)}
 
 
-class DocumentPropertiesSet(ToolBase):
+class DocumentPropertiesSet(ToolDocumentPropertiesBase):
     """Update built-in and user-defined document metadata."""
-
-    # Inherits ToolBase with specialized_cross_cutting for the same reason as DocumentPropertiesGet.
 
     name: str | None = "document_set_properties"
     description: str = "Update document metadata. Pass only fields to change. Empty string clears a built-in text field; an empty keywords array clears keywords. User-defined values must be strings."
-    tier: str = "specialized"
-    specialized_domain: str | None = "fields"
-    specialized_cross_cutting: ClassVar[bool] = True
     is_mutation: bool | None = True
     parameters: dict[str, Any] | None = {
         "type": "object",
@@ -698,17 +685,11 @@ def _document_settings(doc: Any) -> Any | None:
     return uno_read(lambda: doc.createInstance("com.sun.star.document.Settings"), None)
 
 
-class DocumentFontEmbeddingGet(ToolBase):
+class DocumentFontEmbeddingGet(ToolDocumentPropertiesBase):
     """Read the document font-embedding settings."""
-
-    # ToolBase + cross-cutting like the document-properties tools: the Settings
-    # service exists on Writer/Calc/Draw documents alike.
 
     name: str | None = "document_get_font_embedding"
     description: str = "Read font-embedding settings: whether fonts are embedded in the file, which script subsets and system fonts are included, and whether only used fonts are embedded."
-    tier: str = "specialized"
-    specialized_domain: str | None = "fields"
-    specialized_cross_cutting: ClassVar[bool] = True
     is_mutation: bool | None = False
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
 
@@ -724,14 +705,11 @@ class DocumentFontEmbeddingGet(ToolBase):
         return {"status": "ok", "font_embedding": embedding}
 
 
-class DocumentFontEmbeddingSet(ToolBase):
+class DocumentFontEmbeddingSet(ToolDocumentPropertiesBase):
     """Update the document font-embedding settings."""
 
     name: str | None = "document_set_font_embedding"
     description: str = "Update font-embedding settings. Pass only the settings to change. embed_fonts turns embedding on/off; the script subset and system-font flags only take effect while embedding is on; embed_only_used_fonts embeds just the fonts the document uses."
-    tier: str = "specialized"
-    specialized_domain: str | None = "fields"
-    specialized_cross_cutting: ClassVar[bool] = True
     is_mutation: bool | None = True
     parameters: dict[str, Any] | None = {
         "type": "object",

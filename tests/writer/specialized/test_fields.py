@@ -905,16 +905,19 @@ def test_fields_delete_prepare_coerces_list_elements_and_refuses_bool():
     assert "only integers" in res["message"]
 
 
-def test_fields_domain_lists_document_properties():
+def test_document_domain_lists_document_properties_on_every_app():
     from plugin.app import get_tools
 
     registry = get_tools()
-    tools = registry.get_tools(doc_type="writer", filter_doc_type=True, active_domain="fields", exclude_tiers=None)
-    names = {t.name for t in tools}
-    assert "document_get_properties" in names
-    assert "document_set_properties" in names
-    assert "document_get_font_embedding" in names
-    assert "document_set_font_embedding" in names
+    expected = {"document_get_properties", "document_set_properties", "document_get_font_embedding", "document_set_font_embedding"}
+    for doc_type in ("writer", "calc", "draw", "impress"):
+        tools = registry.get_tools(doc_type=doc_type, filter_doc_type=True, active_domain="document", exclude_tiers=None)
+        names = {t.name for t in tools}
+        assert expected <= names, (doc_type, names)
+    # The Writer-only fields domain no longer carries the document tools.
+    writer_fields = registry.get_tools(doc_type="writer", filter_doc_type=True, active_domain="fields", exclude_tiers=None)
+    assert "field_list" in {t.name for t in writer_fields}
+    assert expected.isdisjoint({t.name for t in writer_fields})
 
 
 class _FakeSettings:
