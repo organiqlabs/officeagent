@@ -413,7 +413,9 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                   'shape_upsert_many',
                   'slide_animation_add',
                   'slide_animation_clear',
-                  'slide_animation_get'],
+                  'slide_animation_get',
+                  'slide_animation_move',
+                  'slide_animation_set_timing'],
     'sheets': [   'sheet_apply_filter',
                   'sheet_clear_filter',
                   'sheet_copy',
@@ -711,6 +713,8 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'slide_animation_add': ('slide', 'animation_add'),
     'slide_animation_clear': ('slide', 'animation_clear'),
     'slide_animation_get': ('slide', 'animation_get'),
+    'slide_animation_move': ('slide', 'animation_move'),
+    'slide_animation_set_timing': ('slide', 'animation_set_timing'),
     'slide_delete': ('slide', 'delete'),
     'slide_duplicate': ('slide', 'duplicate'),
     'slide_get_background': ('slide', 'get_background'),
@@ -3613,16 +3617,39 @@ class _SlideProxy:
         """
         return _result(call_host_tool("slide_add", page=page, activate=activate, layout=layout))
 
-    def animation_add(self, shape: int | str, effect: str, *, page: int | None = None, duration_s: float = 0.5) -> _Item:
-        """Add an animation effect for a shape to the slide's main sequence: fade_in/fade_out animate the slideshow engine's Opacity attribute (0->1 / 1->0) over `duration_s` seconds; appear sets Visibility. The effect plays on the next click step after existing ones. Richer presets (motion, color, scale) are not authored.
+    def animation_add(self, effect: str, *, shape: int | str | None = None, page: int | None = None, duration_s: float = 0.5, start: str = 'on_click', begin_s: float | None = None, repeat_count: float | None = None, accelerate: float | None = None, decelerate: float | None = None, auto_reverse: bool | None = None, path: str | None = None, by_x: int | None = None, by_y: int | None = None, color_from: str | int | None = None, color_to: str | int | None = None, color_attribute: str = 'fill', to_x: float | None = None, to_y: float | None = None, rotation_degrees: float | None = None, skew_degrees: float | None = None, transition: str | None = None, subtype: int = 0, mode: str = 'in', fade_color: str | int | None = None, command: str | None = None, parameter: str | None = None, source: str | None = None) -> _Item:
+        """Add an animation effect for a shape to the slide's main sequence as a new click step: fade_in/fade_out animate the slideshow engine's Opacity attribute (0->1 / 1->0); appear sets Visibility; motion follows a SMIL path (path, e.g. 'M 0 0 L 0.5 0' in slide-relative units, optional by_x/by_y offset in 1/100 mm); color interpolates an attribute (color_attribute: color/fill/line) from color_from to color_to; scale grows/shrinks to to_x/to_y factors; rotate spins by rotation_degrees; skew_x/skew_y skew by skew_degrees; transition plays a TransitionFilter (transition word, subtype, in/out mode, fade_color for fade); command runs a Command leaf (play/stop/toggle-pause/stop-audio, or custom/verb with parameter); audio plays a media Source URL (shape optional for audio, ignored as a target). start selects the trigger (on_click new step (default), with_previous, after_previous); begin_s/repeat_count/accelerate/decelerate/auto_reverse set per-effect timing.
 
         Args:
-            shape (required): Index or Name of the target shape.
-            effect (required): fade_in, fade_out, or appear. One of: fade_in, fade_out, appear.
+            effect (required): fade_in, fade_out, appear, motion, color, scale, rotate, skew_x, skew_y, transition, command, or audio. One of: fade_in, fade_out, appear, motion, color, scale, rotate, skew_x, skew_y, transition, command, audio.
+            shape (optional): Index or Name of the target shape (not required for effect='audio').
             page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
-            duration_s (optional): Effect duration in seconds (fade effects).
+            duration_s (optional): Effect duration in seconds.
+            start (optional): Trigger: on_click starts a new click step; with_previous joins the last step at its start; after_previous joins the last step right after its current end. One of: on_click, with_previous, after_previous.
+            begin_s (optional): Delay in seconds from the start of its click step before this effect begins (added to the after_previous offset).
+            repeat_count (optional): How many times the effect repeats (> 0; omit for play once).
+            accelerate (optional): Acceleration fraction of the duration (0 = steady).
+            decelerate (optional): Deceleration fraction of the duration (0 = steady).
+            auto_reverse (optional): Play backward after finishing (ping-pong).
+            path (optional): Motion path for effect='motion' (required there), SMIL path syntax in slide-relative units, e.g. 'M 0 0 L 0.5 0 C 0.6 0.1 0.7 0.2 0.8 0.3'.
+            by_x (optional): Optional motion By offset X in 1/100 mm (with by_y).
+            by_y (optional): Optional motion By offset Y in 1/100 mm (with by_x).
+            color_from (optional): Start color for effect='color' (required there).
+            color_to (optional): End color for effect='color' (required there).
+            color_attribute (optional): Which color effect='color' animates: text color, fill color, or line color. One of: color, fill, line.
+            to_x (optional): Scale end factor X for effect='scale' (1.5 = 150%).
+            to_y (optional): Scale end factor Y for effect='scale'.
+            rotation_degrees (optional): Spin amount in degrees for effect='rotate' (360 = one full turn).
+            skew_degrees (optional): Skew amount in degrees for effect='skew_x'/'skew_y'.
+            transition (optional): Transition kind for effect='transition' (required there). One of: bar, barn_door, blinds, box, checkerboard, clock, diagonal, dissolve, ellipse, fade, fan, four_box, iris, push, random_bars, slide, snake, spiral, waterfall.
+            subtype (optional): Transition subtype index for effect='transition' (0 = preset default variant).
+            mode (optional): Transition direction for effect='transition'. One of: in, out.
+            fade_color (optional): Fade color for effect='transition' with transition='fade'.
+            command (optional): Command for effect='command' (required there): play/stop/toggle-pause/stop-audio media commands, or custom/verb with parameter. One of: custom, play, stop, stop-audio, toggle-pause, verb.
+            parameter (optional): Command parameter for effect='command' with command='custom' (a UNO command URL like 'uno:NextSlide') or 'verb' (OLE verb name).
+            source (optional): Media URL or absolute file path for effect='audio' (required there).
         """
-        return _result(call_host_tool("slide_animation_add", shape=shape, page=page, effect=effect, duration_s=duration_s))
+        return _result(call_host_tool("slide_animation_add", shape=shape, page=page, effect=effect, duration_s=duration_s, start=start, begin_s=begin_s, repeat_count=repeat_count, accelerate=accelerate, decelerate=decelerate, auto_reverse=auto_reverse, path=path, by_x=by_x, by_y=by_y, color_from=color_from, color_to=color_to, color_attribute=color_attribute, to_x=to_x, to_y=to_y, rotation_degrees=rotation_degrees, skew_degrees=skew_degrees, transition=transition, subtype=subtype, mode=mode, fade_color=fade_color, command=command, parameter=parameter, source=source))
 
     def animation_clear(self, *, page: int | None = None) -> _Item:
         """Remove every animation from a slide (all click steps). Defaults to the active slide.
@@ -3639,6 +3666,32 @@ class _SlideProxy:
             page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
         """
         return _result(call_host_tool("slide_animation_get", page=page))
+
+    def animation_move(self, from_index: int, to_index: int, *, page: int | None = None) -> _Item:
+        """Move one click step (main-sequence parallel container) to a new position: from_index -> to_index, both 0-based among steps from slide_animation_get. Steps between shift by one. One Ctrl+Z undoes it.
+
+        Args:
+            from_index (required): Current 0-based click-step index.
+            to_index (required): New 0-based click-step index.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+        """
+        return _result(call_host_tool("slide_animation_move", page=page, from_index=from_index, to_index=to_index))
+
+    def animation_set_timing(self, step: int, effect: int, *, page: int | None = None, duration_s: float | None = None, begin_s: float | None = None, repeat_count: float | None = None, accelerate: float | None = None, decelerate: float | None = None, auto_reverse: bool | None = None) -> _Item:
+        """Set timing on ONE existing effect: step = click-step index, effect = leaf index within that step (both from slide_animation_get). Pass any of duration_s, begin_s, repeat_count, accelerate, decelerate, auto_reverse.
+
+        Args:
+            step (required): 0-based click-step index.
+            effect (required): 0-based leaf index within the step.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+            duration_s (optional): Effect duration in seconds (> 0).
+            begin_s (optional): Delay in seconds from the step start.
+            repeat_count (optional): Repeat count (> 0).
+            accelerate (optional): Acceleration fraction.
+            decelerate (optional): Deceleration fraction.
+            auto_reverse (optional): Play backward after finishing.
+        """
+        return _result(call_host_tool("slide_animation_set_timing", page=page, step=step, effect=effect, duration_s=duration_s, begin_s=begin_s, repeat_count=repeat_count, accelerate=accelerate, decelerate=decelerate, auto_reverse=auto_reverse))
 
     def delete(self, page: int) -> _Item:
         """Deletes the slide (page) at the specified index.
