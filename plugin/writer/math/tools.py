@@ -15,7 +15,6 @@ import ast
 import math
 from typing import TYPE_CHECKING, Any
 
-from plugin.calc.charts import upsert_chart
 from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
 from plugin.framework.i18n import _
@@ -232,6 +231,9 @@ class MathPlot(ToolWriterMathBase):
         if not rows:
             return self._tool_error("Expression is undefined at every sampled point in [%s, %s]." % (x_min, x_max), code="INVALID_PARAM", parameter="expression")
         label = str(kwargs.get("title") or "y = %s" % expression)
+        # Lazy: cross-app charts helper; a top-level import cycles through plugin.writer __init__.
+        from plugin.calc.charts import upsert_chart
+
         chart_kwargs: dict[str, Any] = {"chart_type": str(kwargs.get("chart_type") or "line"), "headers": ["x", label], "rows": rows, "title": label}
         if kwargs.get("name"):
             chart_kwargs["name"] = kwargs["name"]

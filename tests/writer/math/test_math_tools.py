@@ -95,7 +95,7 @@ def test_plot_points_rejects_unsafe_expressions(expression):
 
 
 def test_math_plot_creates_chart_from_samples():
-    with patch("plugin.writer.math.tools.upsert_chart", return_value={"status": "ok", "name": "Chart_0"}) as upsert:
+    with patch("plugin.calc.charts.upsert_chart", return_value={"status": "ok", "name": "Chart_0"}) as upsert:
         res = MathPlot().execute(_ctx(), expression="x**2", x_min=-2, x_max=2, points=5)
     assert res["status"] == "ok" and res["points"] == 5 and res["skipped"] == 0
     kwargs = upsert.call_args.kwargs
@@ -107,7 +107,7 @@ def test_math_plot_creates_chart_from_samples():
 def test_math_plot_rejects_bad_range_and_undefined_everywhere():
     bad_range = MathPlot().execute(_ctx(), expression="x", x_min=2, x_max=2)
     assert bad_range["code"] == "INVALID_PARAM"
-    with patch("plugin.writer.math.tools.upsert_chart") as upsert:
+    with patch("plugin.calc.charts.upsert_chart") as upsert:
         undefined = MathPlot().execute(_ctx(), expression="sqrt(x)", x_min=-2, x_max=-1, points=3)
     assert undefined["code"] == "INVALID_PARAM"
     upsert.assert_not_called()

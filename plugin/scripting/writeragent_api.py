@@ -345,7 +345,7 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                       'mail_merge_list_sources',
                       'mail_merge_register_source',
                       'mail_merge_run'],
-    'math': ['math_insert'],
+    'math': ['math_insert', 'math_list', 'math_plot', 'math_replace'],
     'page': [   'page_get_columns',
                 'page_get_header_footer_text',
                 'page_get_style_properties',
@@ -606,6 +606,9 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'mail_merge_run': ('mail_merge', 'run'),
     'manual_read': ('manual', 'read'),
     'math_insert': ('math', 'insert'),
+    'math_list': ('math', 'list'),
+    'math_plot': ('math', 'plot'),
+    'math_replace': ('math', 'replace'),
     'math_run_symbolic': ('math', 'run_symbolic'),
     'measure_shape_get': ('draw', 'measure_shape_get'),
     'measure_shape_insert': ('draw', 'measure_shape_insert'),
@@ -2536,6 +2539,34 @@ class _MathProxy:
             y (required): Y position, 1/100 mm.
         """
         return _result(call_host_tool("math_insert", formula_type=formula_type, formula=formula, page=page, x=x, y=y))
+
+    def list(self) -> _Item:
+        """List every LibreOffice Math formula object in the document, in document order: index (for math_replace), embed name, display_block, the authoritative StarMath command string, and its LaTeX form (latex_error when conversion failed). Read-only."""
+        return _result(call_host_tool("math_list"))
+
+    def plot(self, expression: str, x_min: float, x_max: float, *, points: int = 25, chart_type: str = 'line', title: str | None = None, name: str | None = None) -> _Item:
+        """Plot a function as a chart in Writer: samples expression at evenly spaced x points between x_min and x_max and creates a line (default) or scatter chart from the samples. Expression syntax is Python arithmetic over x (+ - * / ** %, parentheses, unary -) with sqrt/abs/exp/log/sin/cos/tan and the constants pi and e; anything else is refused. Points where the expression is undefined (division by zero, sqrt of a negative, overflow) are skipped and counted in the result.
+
+        Args:
+            expression (required): Function of x, e.g. 'x**2' or 'sin(x) / x'.
+            x_min (required): Left end of the x range.
+            x_max (required): Right end of the x range (must exceed x_min).
+            points (optional): Number of evenly spaced sample points.
+            chart_type (optional): Chart type for the plot. One of: line, scatter.
+            title (optional): Chart title (default: 'y = <expression>').
+            name (optional): Chart name (default: generated).
+        """
+        return _result(call_host_tool("math_plot", expression=expression, x_min=x_min, x_max=x_max, points=points, chart_type=chart_type, title=title, name=name))
+
+    def replace(self, latex: str, *, index: int | None = None, name: str | None = None) -> _Item:
+        """Replace the content of ONE existing Math formula object in place. Identify it by index (from math_list) or by embed name — exactly one. latex is the new TeX (delimiters optional; mhchem \\ce{...} expands automatically). The object, its paragraph and inline/display placement stay; only its Formula changes.
+
+        Args:
+            latex (required): New formula as LaTeX, e.g. 'x^2 + y^2' or '\\ce{H2O}'. No $ delimiters needed.
+            index (optional): 0-based formula index from math_list.
+            name (optional): Embedded-object name from math_list (alternative to index).
+        """
+        return _result(call_host_tool("math_replace", index=index, name=name, latex=latex))
 
     def run_symbolic(self, helper: str, *, params: dict[str, Any] | None = None, task_hint: str | None = None, display_block: bool | None = None) -> _Item:
         """Run a trusted SymPy symbolic math helper. Helpers: differentiate, integrate, latex_to_math_object, solve_equation, symbolic_simplify. On Writer, the result inserts as a Math object when LaTeX conversion succeeds. On Calc, results write to the active sheet.

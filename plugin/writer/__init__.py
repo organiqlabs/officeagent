@@ -55,6 +55,7 @@ class WriterModule(ModuleBase):
         # Register tools automatically for the entire package
         services.tools.auto_discover_package(__name__)
         # Register tools in subpackages
-        # locale/ and math/ define no tools, so there is no discovery call here.
+        # locale/ defines no tools, so there is no discovery call for it.
+        services.tools.auto_discover_package(f"{__name__}.math")
         services.tools.auto_discover_package(f"{__name__}.images")
         services.tools.auto_discover_package(f"{__name__}.specialized")
