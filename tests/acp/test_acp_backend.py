@@ -2324,6 +2324,16 @@ class TestSessionModelSelection:
             }
         )
         assert _model_selection(choices, "grok 4.6") == ("session/set_model", {"modelId": "grok-4.6"}, "grok-4.6")
+        # Both surfaces offer the pick: the config option wins (current ACP);
+        # the legacy set_model path is only the fallback when it does not.
+        both = _model_choices(
+            {
+                "models": {"availableModels": [{"modelId": "m-one", "name": "Model One"}], "currentModelId": "m-one"},
+                "configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "Model One"}, {"value": "m-two", "name": "Model Two"}]}],
+            }
+        )
+        assert _model_selection(both, "m-two") == ("session/set_config_option", {"configId": "model", "value": "m-two"}, "m-two")
+        assert _model_selection(both, "m-one") == ("session/set_config_option", {"configId": "model", "value": "m-one"}, "m-one")
         # Exact id beats case-insensitive match on another entry's id.
         assert _match_choice("GROK-4.6", choices.model_ids) == "GROK-4.6"
         # Two ids sharing a display name are ambiguous.

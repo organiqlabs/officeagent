@@ -506,14 +506,20 @@ def _match_choice(wanted: str, choices: tuple[tuple[str, str], ...]) -> str | No
 
 
 def _model_selection(choices: _ModelChoices, wanted: str) -> tuple[str, dict[str, str], str] | None:
-    """Return ``(method, params without sessionId, chosen value)``; ``set_model`` first, else ``set_config_option``."""
-    model_id = _match_choice(wanted, choices.model_ids)
-    if model_id is not None:
-        return ("session/set_model", {"modelId": model_id}, model_id)
+    """Return ``(method, params without sessionId, chosen value)``.
+
+    The ``model`` config option wins when the agent advertises one offering
+    the pick (current ACP: config options supersede the legacy models
+    surface); the legacy ``session/set_model`` path is the fallback for
+    agents that only advertise ``models``.
+    """
     if choices.config_id:
         config_val = _match_choice(wanted, choices.config_values)
         if config_val is not None:
             return ("session/set_config_option", {"configId": choices.config_id, "value": config_val}, config_val)
+    model_id = _match_choice(wanted, choices.model_ids)
+    if model_id is not None:
+        return ("session/set_model", {"modelId": model_id}, model_id)
     return None
 
 
