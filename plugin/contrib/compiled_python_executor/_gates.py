@@ -1229,63 +1229,71 @@ def _extras_roots(policy: SandboxPolicy | Policy, authorized_imports: Sequence[s
     return roots | {f"_{root}" for root in roots}
 
 
+def _check_module_allowed(val: Any, extras_roots: set[str], open_roots: set[str], authorized_imports: list[str] | None) -> None:
+    """Refuse a module value the sandbox policy does not open."""
+    if val.__name__ == "os" and not isinstance(val, _FileOsProxy) and "os" not in open_roots:
+        raise InterpreterError(f"Forbidden access to module: {val.__name__}")
+    if val.__name__ == "sys.monitoring" and "sys" not in extras_roots:
+        raise InterpreterError(f"Forbidden access to module: {val.__name__}")
+    if not _is_module_authorized(val.__name__, authorized_imports):
+        raise InterpreterError(f"Forbidden access to module: {val.__name__}")
+
+
+def _check_callable_allowed(val: Any, policy: SandboxPolicy | Policy, extras_roots: set[str], open_roots: set[str], authorized_imports: list[str] | None) -> None:
+    """Refuse a callable value the sandbox policy does not open."""
+    if any(val is cls for cls in _DANGEROUS_TYPE_OBJECTS):
+        raise InterpreterError(f"Forbidden access to type: {val.__name__}")
+    mod = getattr(val, "__module__", None)
+    fn_name = getattr(val, "__name__", "")
+    if mod == active_policy.__module__:
+        # These decide what the gates allow, so a script may not hold them, whichever library handed them over.
+        raise InterpreterError(f"Forbidden access to function: {fn_name}")
+    if mod:
+        root = mod.split(".")[0]
+        if id(val) in _get_os_path_metadata_ids():
+            return
+        if _is_path_metadata_callable(root, fn_name):
+            return
+        if root in GATED_ROOTS:
+            # os file functions are posix callables, hence the id set.
+            if (
+                root not in open_roots
+                and id(val) not in get_file_os_proxy(files=policy.files)[1]
+            ):
+                raise InterpreterError(f"Forbidden access to function: {fn_name}")
+        elif any(mod == entry or mod.startswith(entry + ".") for entry in _DANGEROUS_CALLABLE_DOTTED):
+            if not _is_module_authorized(mod, authorized_imports):
+                raise InterpreterError(f"Forbidden access to function: {fn_name}")
+        if root == "builtins" and fn_name in _DANGEROUS_BUILTIN_FUNCTIONS:
+            if "builtins" not in extras_roots:
+                raise InterpreterError(f"Forbidden access to function: {fn_name}")
+        if (root == "sys" and fn_name in _DANGEROUS_SYS_FUNCTIONS) or (
+            root == "threading" and fn_name in _DANGEROUS_THREADING_FUNCTIONS
+        ):
+            if "sys" not in extras_roots:
+                raise InterpreterError(f"Forbidden access to function: {fn_name}")
+        if root == "gc" and fn_name in _DANGEROUS_GC_FUNCTIONS:
+            if "gc" not in extras_roots:
+                raise InterpreterError(f"Forbidden access to function: {fn_name}")
+
+        if open_roots.isdisjoint(("os", "subprocess", "multiprocessing", "pty")):
+            # webbrowser spawns a browser process through its own subprocess import.
+            if fn_name in _PROCESS_CALLABLE_NAMES or mod.startswith("concurrent.futures.process") or root == "webbrowser":
+                raise InterpreterError(f"Forbidden access to function: {fn_name}")
+        if open_roots.isdisjoint(("socket", "asyncio")):
+            if mod.startswith("asyncio.") and fn_name in _NETWORK_CALLABLE_NAMES:
+                raise InterpreterError(f"Forbidden access to function: {fn_name}")
+
+
 def _check_dangerous_value(val: Any, authorized_imports: list[str] | None = None) -> None:
     if isinstance(val, ModuleType):
         policy = active_policy()
         extras_roots = _extras_roots(policy, authorized_imports)
-        open_roots = policy.relaxed_roots | extras_roots
-        if val.__name__ == "os" and not isinstance(val, _FileOsProxy) and "os" not in open_roots:
-            raise InterpreterError(f"Forbidden access to module: {val.__name__}")
-        if val.__name__ == "sys.monitoring" and "sys" not in extras_roots:
-            raise InterpreterError(f"Forbidden access to module: {val.__name__}")
-        if not _is_module_authorized(val.__name__, authorized_imports):
-            raise InterpreterError(f"Forbidden access to module: {val.__name__}")
+        _check_module_allowed(val, extras_roots, policy.relaxed_roots | extras_roots, authorized_imports)
     elif callable(val):
-        if any(val is cls for cls in _DANGEROUS_TYPE_OBJECTS):
-            raise InterpreterError(f"Forbidden access to type: {val.__name__}")
-        mod = getattr(val, "__module__", None)
-        fn_name = getattr(val, "__name__", "")
-        if mod == active_policy.__module__:
-            # These decide what the gates allow, so a script may not hold them, whichever library handed them over.
-            raise InterpreterError(f"Forbidden access to function: {fn_name}")
-        if mod:
-            root = mod.split(".")[0]
-            policy = active_policy()
-            extras_roots = _extras_roots(policy, authorized_imports)
-            open_roots = policy.relaxed_roots | extras_roots
-            if id(val) in _get_os_path_metadata_ids():
-                return
-            if _is_path_metadata_callable(root, fn_name):
-                return
-            if root in GATED_ROOTS:
-                # os file functions are posix callables, hence the id set.
-                if (
-                    root not in open_roots
-                    and id(val) not in get_file_os_proxy(files=policy.files)[1]
-                ):
-                    raise InterpreterError(f"Forbidden access to function: {fn_name}")
-            elif any(mod == entry or mod.startswith(entry + ".") for entry in _DANGEROUS_CALLABLE_DOTTED):
-                if not _is_module_authorized(mod, authorized_imports):
-                    raise InterpreterError(f"Forbidden access to function: {fn_name}")
-            if root == "builtins" and fn_name in _DANGEROUS_BUILTIN_FUNCTIONS:
-                if "builtins" not in extras_roots:
-                    raise InterpreterError(f"Forbidden access to function: {fn_name}")
-            if (root == "sys" and fn_name in _DANGEROUS_SYS_FUNCTIONS) or (
-                root == "threading" and fn_name in _DANGEROUS_THREADING_FUNCTIONS
-            ):
-                if "sys" not in extras_roots:
-                    raise InterpreterError(f"Forbidden access to function: {fn_name}")
-            if root == "gc" and fn_name in _DANGEROUS_GC_FUNCTIONS:
-                if "gc" not in extras_roots:
-                    raise InterpreterError(f"Forbidden access to function: {fn_name}")
-
-            if open_roots.isdisjoint(("os", "subprocess", "multiprocessing", "pty")):
-                # webbrowser spawns a browser process through its own subprocess import.
-                if fn_name in _PROCESS_CALLABLE_NAMES or mod.startswith("concurrent.futures.process") or root == "webbrowser":
-                    raise InterpreterError(f"Forbidden access to function: {fn_name}")
-            if open_roots.isdisjoint(("socket", "asyncio")):
-                if mod.startswith("asyncio.") and fn_name in _NETWORK_CALLABLE_NAMES:
-                    raise InterpreterError(f"Forbidden access to function: {fn_name}")
+        policy = active_policy()
+        extras_roots = _extras_roots(policy, authorized_imports)
+        _check_callable_allowed(val, policy, extras_roots, policy.relaxed_roots | extras_roots, authorized_imports)
 
 
 _SAFE_RESULT_TYPES = frozenset({
