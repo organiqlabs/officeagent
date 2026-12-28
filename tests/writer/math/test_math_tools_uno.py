@@ -9,7 +9,7 @@ from typing import Any
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer import html_replace
-from plugin.writer.math.tools import MathList, MathReplace
+from plugin.writer.math.tools import MathList, MathPlot, MathReplace
 
 
 @native_test
@@ -37,3 +37,19 @@ def test_math_list_and_replace_round_trip_uno(ctx: Any, doc: Any) -> None:
     assert by_name["status"] == "ok", by_name
     restored = MathList().execute(tctx)
     assert restored["count"] == 2 and "_ 2" not in restored["formulas"][0]["starmath"], restored
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_plot_creates_chart_uno(ctx: Any, doc: Any) -> None:
+    from plugin.calc.charts import ChartList
+
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    res = MathPlot().execute(tctx, expression="x**2", x_min=-2, x_max=2, points=5)
+    assert res["status"] == "ok", res
+    assert res["points"] == 5 and res["skipped"] == 0, res
+    listed = ChartList().execute(tctx)
+    assert listed["status"] == "ok" and listed["count"] == 1, listed
+
+    bad = MathPlot().execute(tctx, expression="__import__('os')", x_min=0, x_max=1)
+    assert bad["status"] == "error", bad

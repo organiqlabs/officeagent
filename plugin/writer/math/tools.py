@@ -11,12 +11,15 @@ embedded object via ``replace_writer_math_formula`` — never a second embed.
 
 from __future__ import annotations
 
+import ast
+import math
 from typing import TYPE_CHECKING, Any
 
+from plugin.calc.charts import upsert_chart
 from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
 from plugin.framework.i18n import _
-from plugin.writer.specialized_base import ToolWriterMathBase
+from plugin.writer.specialized_base import ToolWriterMathBase, enum_param
 
 from .math_mml_convert import convert_latex_to_starmath, replace_writer_math_formula
 from .math_mml_export import MathExportBatch, iter_writer_math_objects, lookup_math_embed
@@ -104,3 +107,133 @@ class MathReplace(ToolWriterMathBase):
         with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Replace formula")):
             replace_writer_math_formula(embed, converted.starmath)
         return {"status": "ok", "index": index, "name": embed_name, "starmath": converted.starmath}
+
+
+_PLOT_FUNCS: dict[str, Any] = {"sqrt": math.sqrt, "abs": abs, "exp": math.exp, "log": math.log, "sin": math.sin, "cos": math.cos, "tan": math.tan}
+_PLOT_NAMES = {"x", "pi", "e"}
+
+
+def _validate_plot_ast(tree: ast.Expression) -> None:
+    """Reject every AST node outside the arithmetic whitelist (no attribute/name escapes)."""
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Expression, ast.Load, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.Mod, ast.UAdd, ast.USub)):
+            continue
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.Mod)):
+            continue
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            continue
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            continue
+        if isinstance(node, ast.Name) and (node.id in _PLOT_NAMES or node.id in _PLOT_FUNCS):
+            continue
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _PLOT_FUNCS and len(node.args) == 1 and not node.keywords:
+            continue
+        raise ValueError("unsupported expression element: %s" % type(node).__name__)
+
+
+def _eval_plot_node(node: ast.AST, x: float) -> float:
+    if isinstance(node, ast.Expression):
+        return _eval_plot_node(node.body, x)
+    if isinstance(node, ast.Constant):
+        assert isinstance(node.value, (int, float)) and not isinstance(node.value, bool)
+        return float(node.value)
+    if isinstance(node, ast.Name):
+        if node.id == "x":
+            return x
+        if node.id == "pi":
+            return math.pi
+        if node.id == "e":
+            return math.e
+        raise ValueError("unsupported name: %s" % node.id)
+    if isinstance(node, ast.BinOp):
+        left, right = _eval_plot_node(node.left, x), _eval_plot_node(node.right, x)
+        if isinstance(node.op, ast.Add):
+            return left + right
+        if isinstance(node.op, ast.Sub):
+            return left - right
+        if isinstance(node.op, ast.Mult):
+            return left * right
+        if isinstance(node.op, ast.Div):
+            return left / right
+        if isinstance(node.op, ast.Pow):
+            return left**right
+        return left % right
+    if isinstance(node, ast.UnaryOp):
+        value = _eval_plot_node(node.operand, x)
+        return -value if isinstance(node.op, ast.USub) else value
+    if isinstance(node, ast.Call):
+        # _validate_plot_ast already ensured func is a whitelisted Name with one arg.
+        func_name = node.func.id if isinstance(node.func, ast.Name) else ""
+        return float(_PLOT_FUNCS[func_name](_eval_plot_node(node.args[0], x)))
+    raise ValueError("unsupported expression element: %s" % type(node).__name__)
+
+
+def _plot_points(expression: str, x_min: float, x_max: float, points: int) -> tuple[list[list[float]], int]:
+    """Sample *expression* at *points* evenly spaced x values; return (rows, skipped_undefined)."""
+    try:
+        tree = ast.parse(expression, mode="eval")
+    except SyntaxError as exc:
+        raise ValueError("could not parse expression: %s" % exc) from exc
+    _validate_plot_ast(tree)
+    rows: list[list[float]] = []
+    skipped = 0
+    for i in range(points):
+        x = x_min if points == 1 else x_min + (x_max - x_min) * i / (points - 1)
+        try:
+            y = _eval_plot_node(tree, x)
+        except (ArithmeticError, ValueError, OverflowError):
+            skipped += 1
+            continue
+        if not math.isfinite(y):
+            skipped += 1
+            continue
+        rows.append([x, y])
+    return rows, skipped
+
+
+class MathPlot(ToolWriterMathBase):
+    """Plot y = expression(x) as a Writer chart from sampled points."""
+
+    name: str | None = "math_plot"
+    is_mutation: bool | None = True
+    description: str = "Plot a function as a chart in Writer: samples expression at evenly spaced x points between x_min and x_max and creates a line (default) or scatter chart from the samples. Expression syntax is Python arithmetic over x (+ - * / ** %, parentheses, unary -) with sqrt/abs/exp/log/sin/cos/tan and the constants pi and e; anything else is refused. Points where the expression is undefined (division by zero, sqrt of a negative, overflow) are skipped and counted in the result."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "expression": {"type": "string", "description": "Function of x, e.g. 'x**2' or 'sin(x) / x'."},
+            "x_min": {"type": "number", "description": "Left end of the x range."},
+            "x_max": {"type": "number", "description": "Right end of the x range (must exceed x_min)."},
+            "points": {"type": "integer", "minimum": 2, "maximum": 200, "default": 25, "description": "Number of evenly spaced sample points."},
+            "chart_type": enum_param(["line", "scatter"], "Chart type for the plot.", default="line"),
+            "title": {"type": "string", "description": "Chart title (default: 'y = <expression>')."},
+            "name": {"type": "string", "description": "Chart name (default: generated)."},
+        },
+        "required": ["expression", "x_min", "x_max"],
+    }
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        expression = str(kwargs.get("expression") or "").strip()
+        if not expression:
+            return self._tool_error("expression is required.", code="INVALID_PARAM", parameter="expression")
+        try:
+            x_min, x_max = float(kwargs["x_min"]), float(kwargs["x_max"])
+        except (KeyError, TypeError, ValueError):
+            return self._tool_error("x_min and x_max must be numbers.", code="INVALID_PARAM")
+        if not (math.isfinite(x_min) and math.isfinite(x_max)) or x_max <= x_min:
+            return self._tool_error("x_max must be finite and greater than x_min.", code="INVALID_PARAM")
+        points = kwargs.get("points", 25)
+        if isinstance(points, bool) or not isinstance(points, int) or not 2 <= points <= 200:
+            return self._tool_error("points must be an integer from 2 to 200.", code="INVALID_PARAM", parameter="points")
+        try:
+            rows, skipped = _plot_points(expression, x_min, x_max, points)
+        except ValueError as exc:
+            return self._tool_error(str(exc), code="INVALID_PARAM", parameter="expression")
+        if not rows:
+            return self._tool_error("Expression is undefined at every sampled point in [%s, %s]." % (x_min, x_max), code="INVALID_PARAM", parameter="expression")
+        label = str(kwargs.get("title") or "y = %s" % expression)
+        chart_kwargs: dict[str, Any] = {"chart_type": str(kwargs.get("chart_type") or "line"), "headers": ["x", label], "rows": rows, "title": label}
+        if kwargs.get("name"):
+            chart_kwargs["name"] = kwargs["name"]
+        created = upsert_chart(ctx, **chart_kwargs)
+        return {**created, "expression": expression, "points": len(rows), "skipped": skipped}

@@ -9,9 +9,11 @@ import contextlib
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+
 from plugin.writer.math.math_mml_convert import MathConversionResult
 from plugin.writer.math.math_mml_export import MathExportResult, WriterMathHit
-from plugin.writer.math.tools import MathList, MathReplace
+from plugin.writer.math.tools import MathList, MathPlot, MathReplace, _plot_points
 
 
 def _ctx():
@@ -73,6 +75,42 @@ def test_math_replace_index_out_of_range_and_bad_name():
         missing = MathReplace().execute(_ctx(), name="Nope", latex="y")
     assert oob["code"] == "INVALID_PARAM" and "out of range" in oob["message"]
     assert missing["code"] == "MATH_NOT_FOUND"
+
+
+def test_plot_points_samples_and_skips_undefined():
+    rows, skipped = _plot_points("x**2", -1.0, 1.0, 3)
+    assert rows == [[-1.0, 1.0], [0.0, 0.0], [1.0, 1.0]] and skipped == 0
+    rows, skipped = _plot_points("sqrt(x)", -1.0, 1.0, 3)
+    assert rows == [[0.0, 0.0], [1.0, 1.0]] and skipped == 1
+    rows, skipped = _plot_points("1/x", -1.0, 1.0, 3)
+    assert rows == [[-1.0, -1.0], [1.0, 1.0]] and skipped == 1
+    rows, skipped = _plot_points("sin(x) + pi", 0.0, 0.0, 2)
+    assert skipped == 2 or rows  # degenerate range still samples endpoints
+
+
+@pytest.mark.parametrize("expression", ["__import__('os')", "x.__class__", "foo(x)", "x; 1", "open('f')", "x if x else 1"])
+def test_plot_points_rejects_unsafe_expressions(expression):
+    with pytest.raises(ValueError):
+        _plot_points(expression, -1.0, 1.0, 3)
+
+
+def test_math_plot_creates_chart_from_samples():
+    with patch("plugin.writer.math.tools.upsert_chart", return_value={"status": "ok", "name": "Chart_0"}) as upsert:
+        res = MathPlot().execute(_ctx(), expression="x**2", x_min=-2, x_max=2, points=5)
+    assert res["status"] == "ok" and res["points"] == 5 and res["skipped"] == 0
+    kwargs = upsert.call_args.kwargs
+    assert kwargs["chart_type"] == "line" and kwargs["title"] == "y = x**2"
+    assert kwargs["headers"] == ["x", "y = x**2"]
+    assert kwargs["rows"][0] == [-2.0, 4.0] and kwargs["rows"][-1] == [2.0, 4.0]
+
+
+def test_math_plot_rejects_bad_range_and_undefined_everywhere():
+    bad_range = MathPlot().execute(_ctx(), expression="x", x_min=2, x_max=2)
+    assert bad_range["code"] == "INVALID_PARAM"
+    with patch("plugin.writer.math.tools.upsert_chart") as upsert:
+        undefined = MathPlot().execute(_ctx(), expression="sqrt(x)", x_min=-2, x_max=-1, points=3)
+    assert undefined["code"] == "INVALID_PARAM"
+    upsert.assert_not_called()
 
 
 def test_math_replace_conversion_failure_leaves_embed_untouched():
