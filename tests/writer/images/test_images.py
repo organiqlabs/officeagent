@@ -1438,6 +1438,30 @@ def test_image_set_properties_rejects_bad_advanced_values(kwargs):
     graphic.setPropertyValue.assert_not_called()
 
 
+def test_image_set_properties_borders_and_margins_apply():
+    graphic = MagicMock()
+    ctx = _advanced_props_ctx(graphic)
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic), patch("plugin.writer.images.images.dict_to_uno_struct", side_effect=lambda prop, _name, value: ("struct", prop, value)):
+        res = ImageSetProperties().execute(ctx, name="Pic", borders={"top": {"Color": "#FF0000", "LineWidth": 100}, "left": None}, top_margin_mm=2)
+    assert res["status"] == "ok", res
+    calls = {call.args[0]: call.args[1] for call in graphic.setPropertyValue.call_args_list}
+    assert calls["TopBorder"] == ("struct", "TopBorder", {"Color": "#FF0000", "LineWidth": 100})
+    assert calls["LeftBorder"] == ("struct", "LeftBorder", {})
+    assert calls["TopMargin"] == 200
+    assert "borders" in res["updated"] and "top_margin_mm" in res["updated"]
+
+
+@pytest.mark.parametrize("kwargs", [{"borders": {}}, {"borders": {"middle": {}}}, {"borders": {"top": "red"}}, {"top_margin_mm": -1}, {"top_margin_mm": True}])
+def test_image_set_properties_rejects_bad_borders_and_margins(kwargs):
+    ctx = TestingFactory.create_context(doc_type="writer")
+    graphic = MagicMock()
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic):
+        res = ImageSetProperties().execute(ctx, name="Pic", **kwargs)
+    assert res["status"] != "ok"
+    assert res.get("code") == "INVALID_PARAM"
+    graphic.setPropertyValue.assert_not_called()
+
+
 def test_image_set_properties_rollback_on_failure():
     ctx = TestingFactory.create_context(doc_type="writer")
     graphic = MagicMock()

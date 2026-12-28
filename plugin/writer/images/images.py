@@ -52,6 +52,7 @@ from plugin.doc.undo import commit_or_rollback_mutation
 from plugin.writer.recorded_edit import flag_style_unreviewed, flag_tracked, flag_untracked, record_write
 from plugin.writer.page import PAGE_STYLE_UNDO_CLEARED_WARNING
 from plugin.writer.specialized.textframes import text_content_anchor
+from plugin.writer.style_values import dict_to_uno_struct
 from plugin.writer.target_resolver import request_selection_range
 from .image_tools import add_image_to_gallery, cursor_for_writer_view, export_graphic_object_to_bytes, insert_image, insert_image_at_locator, insert_image_into_header_footer, replace_graphic_source
 
@@ -604,7 +605,7 @@ class ImageGetInfo(ToolWriterImageBase):
     """Get detailed info about a specific image."""
 
     name: str | None = "image_get_info"
-    description: str = "Get detailed info about a specific image: URL, dimensions (mm, and width_px/height_px of the picture itself), anchor type, orientation, crop (crop_mm, mm trimmed per edge), hyperlink_url (the image link, including an internal target), paragraph index, and advanced editing state (transparency, color_mode, vert_mirrored, rotation_degrees, surround, adjustment when any Adjust* value is non-zero)."
+    description: str = "Get detailed info about a specific image: URL, dimensions (mm, and width_px/height_px of the picture itself), anchor type, orientation, crop (crop_mm, mm trimmed per edge), hyperlink_url (the image link, including an internal target), paragraph index, and advanced editing state (transparency, color_mode, vert_mirrored, rotation_degrees, surround, adjustment when any Adjust* value is non-zero, borders/margins_mm when customized)."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Name of the image (from image_list)."}, "sheet_index": {"type": "integer", "description": "Optional 0-based sheet index on Calc."}}, "required": ["name"]}
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -681,6 +682,23 @@ class ImageGetInfo(ToolWriterImageBase):
             if isinstance(adj_val, int) and not isinstance(adj_val, bool):
                 adjustment[key] = adj_val
 
+        # Frame borders/margins only when customized: the untouched default side reads
+        # LineWidth 18 / Color 0 (probed on Writer graphics), a cleared side reads 0.
+        borders: dict[str, Any] = {}
+        for side, prop in _BORDER_SIDES.items():
+            line = visual_helpers.safe_get_property(graphic, prop, None)
+            if line is None:
+                continue
+            width = getattr(line, "LineWidth", None)
+            color = getattr(line, "Color", None)
+            if width != 18 or color != 0:
+                borders[side] = {"color": "#%06X" % color if isinstance(color, int) and color >= 0 else None, "line_width": width, "line_style": getattr(line, "LineStyle", None)}
+        margins_mm: dict[str, Any] = {}
+        for key, prop in _MARGIN_PROPS.items():
+            margin_val = visual_helpers.safe_get_property(graphic, prop, None)
+            if isinstance(margin_val, (int, float)) and not isinstance(margin_val, bool) and margin_val:
+                margins_mm[key] = margin_val / 100.0
+
         result = {
             "status": "ok",
             "image_name": image_name,
@@ -707,6 +725,10 @@ class ImageGetInfo(ToolWriterImageBase):
         }
         if any(adjustment.values()):
             result["adjustment"] = adjustment
+        if borders:
+            result["borders"] = borders
+        if margins_mm:
+            result["margins_mm"] = margins_mm
         return result
 
 
@@ -764,6 +786,8 @@ _SURROUND_MODES = ("none", "through", "dynamic", "left", "right", "parallel")
 # Graphic color adjustment properties, percent -100..100 (LibreOffice stores wider raw values;
 # the tool contract follows the UI range).
 _ADJUST_PROPS = {"adjust_luminance": "AdjustLuminance", "adjust_contrast": "AdjustContrast", "adjust_red": "AdjustRed", "adjust_green": "AdjustGreen", "adjust_blue": "AdjustBlue"}
+_BORDER_SIDES = {"top": "TopBorder", "bottom": "BottomBorder", "left": "LeftBorder", "right": "RightBorder"}
+_MARGIN_PROPS = {"top_margin_mm": "TopMargin", "bottom_margin_mm": "BottomMargin", "left_margin_mm": "LeftMargin", "right_margin_mm": "RightMargin"}
 
 
 def _resolve_word_enum(value: Any, valid: tuple[str, ...], group: str, param: str) -> tuple[Any | None, str | None]:
@@ -787,7 +811,7 @@ class ImageSetProperties(ToolWriterImageBase):
     """Resize, reposition, crop, or update caption/alt-text for an image."""
 
     name: str | None = "image_set_properties"
-    description: str = "Resize, reposition, crop, or update caption/alt-text for an image. Crop trims the given millimetres off each edge (crop_*_mm); only the edges you pass change. Advanced editing: transparency (0 opaque to 100 fully transparent), color_mode (standard/greys/watermark), flip_vertical, rotation_degrees (0-360), surround (text wrap mode), hyperlink_url/hyperlink_target (empty hyperlink_url clears the link), and color adjustments adjust_luminance/adjust_contrast/adjust_red/adjust_green/adjust_blue (-100 to 100)."
+    description: str = "Resize, reposition, crop, or update caption/alt-text for an image. Crop trims the given millimetres off each edge (crop_*_mm); only the edges you pass change. Advanced editing: transparency (0 opaque to 100 fully transparent), color_mode (standard/greys/watermark), flip_vertical, rotation_degrees (0-360), surround (text wrap mode), hyperlink_url/hyperlink_target (empty hyperlink_url clears the link), color adjustments adjust_luminance/adjust_contrast/adjust_red/adjust_green/adjust_blue (-100 to 100), frame borders (per-side BorderLine2 objects, null clears a side), and frame margins (top/bottom/left/right_margin_mm)."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -815,6 +839,11 @@ class ImageSetProperties(ToolWriterImageBase):
             "adjust_red": {"type": "integer", "minimum": -100, "maximum": 100, "description": "Red channel adjustment -100..100 (0 is unchanged)."},
             "adjust_green": {"type": "integer", "minimum": -100, "maximum": 100, "description": "Green channel adjustment -100..100 (0 is unchanged)."},
             "adjust_blue": {"type": "integer", "minimum": -100, "maximum": 100, "description": "Blue channel adjustment -100..100 (0 is unchanged)."},
+            "borders": {"type": "object", "description": "Frame borders per side as BorderLine2 objects keyed top/bottom/left/right, e.g. {\"top\": {\"Color\": \"#FF0000\", \"LineWidth\": 100}, \"left\": null} (null clears that side). Color is a hex string or -1; LineWidth is in 1/100 mm."},
+            "top_margin_mm": {"type": "number", "description": "Space between frame border and picture, top edge, in millimetres (>= 0)."},
+            "bottom_margin_mm": {"type": "number", "description": "Frame margin at the bottom edge in millimetres (>= 0)."},
+            "left_margin_mm": {"type": "number", "description": "Frame margin at the left edge in millimetres (>= 0)."},
+            "right_margin_mm": {"type": "number", "description": "Frame margin at the right edge in millimetres (>= 0)."},
             "sheet_index": {"type": "integer", "description": "Optional 0-based sheet index on Calc."},
         },
         "required": ["name"],
@@ -848,6 +877,10 @@ class ImageSetProperties(ToolWriterImageBase):
             adj_val = kwargs.get(adj_key)
             if adj_val is not None and (isinstance(adj_val, bool) or not isinstance(adj_val, int) or not -100 <= adj_val <= 100):
                 return self._tool_error(f"{adj_key} must be an integer from -100 to 100.", code="INVALID_PARAM", parameter=adj_key)
+        for margin_key in _MARGIN_PROPS:
+            margin_val = kwargs.get(margin_key)
+            if margin_val is not None and (isinstance(margin_val, bool) or not isinstance(margin_val, (int, float)) or margin_val < 0):
+                return self._tool_error(f"{margin_key} must be 0 or greater.", code="INVALID_PARAM", parameter=margin_key)
 
         sheet_index = kwargs.get("sheet_index")
         graphic, resolve_err = _resolve_graphic(ctx, image_name, sheet_index=sheet_index)
@@ -876,6 +909,23 @@ class ImageSetProperties(ToolWriterImageBase):
                     return self._tool_error(err, code="INVALID_PARAM", parameter=param)
                 resolved_enum[prop] = resolved
 
+        border_structs: dict[str, Any] = {}
+        borders = kwargs.get("borders")
+        if borders is not None:
+            if not isinstance(borders, dict) or not borders:
+                return self._tool_error("borders must be an object keyed by side (top, bottom, left, right); null clears a side.", code="INVALID_PARAM", parameter="borders")
+            for side, spec in borders.items():
+                prop = _BORDER_SIDES.get(str(side).strip().lower())
+                if prop is None:
+                    return self._tool_error("borders key '%s' is not a side; use top, bottom, left or right." % side, code="INVALID_PARAM", parameter="borders")
+                if spec is not None and not isinstance(spec, dict):
+                    return self._tool_error("borders.%s must be a BorderLine2 object or null to clear that side." % side, code="INVALID_PARAM", parameter="borders")
+                try:
+                    # An empty BorderLine2 is the cleared side (probed on Writer graphics).
+                    border_structs[prop] = dict_to_uno_struct(prop, "com.sun.star.table.BorderLine2", spec if isinstance(spec, dict) else {})
+                except ValueError as ve:
+                    return self._tool_error(str(ve), code="INVALID_PARAM", parameter="borders")
+
         # Validate property support before mutating
         width_mm = kwargs.get("width_mm")
         height_mm = kwargs.get("height_mm")
@@ -885,7 +935,7 @@ class ImageSetProperties(ToolWriterImageBase):
                 return self._tool_error("Graphic does not support setting size.", code="UNSUPPORTED_DOC_TYPE")
 
         has_crop = any(kwargs.get(k) is not None for k in _CROP_KEYS)
-        for prop, requested in (("AnchorType", anchor_type is not None), ("HoriOrient", "HoriOrient" in resolved_orient), ("VertOrient", "VertOrient" in resolved_orient), ("GraphicCrop", has_crop), ("Title", kwargs.get("title") is not None), ("Description", kwargs.get("description") is not None), ("Transparency", transparency is not None), ("GraphicColorMode", "GraphicColorMode" in resolved_enum), ("VertMirrored", kwargs.get("flip_vertical") is not None), ("GraphicRotation", rotation_degrees is not None), ("Surround", "Surround" in resolved_enum), ("HyperLinkURL", kwargs.get("hyperlink_url") is not None), ("HyperLinkTarget", kwargs.get("hyperlink_target") is not None)) + tuple((prop, kwargs.get(key) is not None) for key, prop in _ADJUST_PROPS.items()):
+        for prop, requested in (("AnchorType", anchor_type is not None), ("HoriOrient", "HoriOrient" in resolved_orient), ("VertOrient", "VertOrient" in resolved_orient), ("GraphicCrop", has_crop), ("Title", kwargs.get("title") is not None), ("Description", kwargs.get("description") is not None), ("Transparency", transparency is not None), ("GraphicColorMode", "GraphicColorMode" in resolved_enum), ("VertMirrored", kwargs.get("flip_vertical") is not None), ("GraphicRotation", rotation_degrees is not None), ("Surround", "Surround" in resolved_enum), ("HyperLinkURL", kwargs.get("hyperlink_url") is not None), ("HyperLinkTarget", kwargs.get("hyperlink_target") is not None)) + tuple((prop, kwargs.get(key) is not None) for key, prop in _ADJUST_PROPS.items()) + tuple((prop, True) for prop in border_structs) + tuple((prop, kwargs.get(key) is not None) for key, prop in _MARGIN_PROPS.items()):
             if requested and not visual_helpers.has_uno_property(graphic, prop):
                 return self._tool_error("Graphic does not support %s." % prop, code="UNSUPPORTED_DOC_TYPE")
 
@@ -981,6 +1031,16 @@ class ImageSetProperties(ToolWriterImageBase):
                     if kwargs.get(adj_key) is not None:
                         graphic.setPropertyValue(adj_prop, kwargs[adj_key])
                         updated.append(adj_key)
+
+                if border_structs:
+                    for prop, border in border_structs.items():
+                        graphic.setPropertyValue(prop, border)
+                    updated.append("borders")
+
+                for margin_key, margin_prop in _MARGIN_PROPS.items():
+                    if kwargs.get(margin_key) is not None:
+                        graphic.setPropertyValue(margin_prop, visual_helpers.mm_to_unit(kwargs[margin_key]))
+                        updated.append(margin_key)
             except Exception as exc:
                 reraise_if_disposed(exc)
                 return self._tool_error(str(exc), code="SET_PROPERTIES_FAILED")

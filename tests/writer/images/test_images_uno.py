@@ -566,3 +566,13 @@ def test_image_advanced_editing_round_trip_uno(ctx, doc):
     info2 = ImageGetInfo().execute(tctx, name=name)
     assert info2["adjustment"]["adjust_contrast"] == -20, info2
     assert info2["adjustment"]["adjust_luminance"] == 10, info2
+
+    res3 = ImageSetProperties().execute(tctx, name=name, borders={"top": {"Color": "#FF0000", "LineWidth": 100}, "left": None}, top_margin_mm=2)
+    assert res3["status"] == "ok", res3
+    top = graphic.getPropertyValue("TopBorder")
+    assert top.Color == 0xFF0000 and top.LineWidth > 90, (top.Color, top.LineWidth)
+    assert graphic.getPropertyValue("LeftBorder").LineWidth == 0
+    info3 = ImageGetInfo().execute(tctx, name=name)
+    assert info3["borders"]["top"]["color"] == "#FF0000", info3
+    assert info3["borders"]["left"]["line_width"] == 0, info3
+    assert abs(info3["margins_mm"]["top_margin_mm"] - 2.0) < 0.05, info3
