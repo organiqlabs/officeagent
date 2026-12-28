@@ -346,6 +346,20 @@ _NUMPY_PICKLE_RULES: dict[str, tuple[int | None, bool]] = {
 }
 
 
+def _forbidden_call_reason(module: str, name: str) -> str | None:
+    """Sandbox-deny reason for a numpy/pandas callable, or None when allowed.
+
+    The one owner of the deny predicates: ``_maybe_wrap_callable`` uses it
+    for the wrap decision and its wrapper uses the same result for the
+    call-time refusal, so the two can never drift apart.
+    """
+    if name == "load_library" or any(module.startswith(p) for p in _NUMPY_CALL_DENIED):
+        return f"Forbidden call to {module}.{name}"
+    if module.startswith("pandas") and name in ("read_pickle", "to_pickle"):
+        return f"Forbidden call to {module}.{name}"
+    return None
+
+
 def _apply_pickle_policy(name: str, args: list[Any] | tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
     rule = _NUMPY_PICKLE_RULES.get(name)
     if rule is None:
@@ -909,11 +923,9 @@ def _maybe_wrap_callable(val: Any) -> Any:
         _limit_pandas_names()
     val = _with_limited_code_text(val)
     if module.startswith("numpy"):
-        if name == "load_library" or any(module.startswith(p) for p in _NUMPY_CALL_DENIED):
+        if _forbidden_call_reason(module, name) is not None or name in _NUMPY_PICKLE_RULES:
             needs_wrap = True
-        elif name in _NUMPY_PICKLE_RULES:
-            needs_wrap = True
-    elif module.startswith("pandas") and name in ("read_pickle", "to_pickle"):
+    elif module.startswith("pandas") and _forbidden_call_reason(module, name) is not None:
         needs_wrap = True
     elif _is_pandas_expression_internal(val):
         needs_wrap = True
@@ -932,10 +944,9 @@ def _maybe_wrap_callable(val: Any) -> Any:
     @wraps(val)
     def _wrapped(*args: Any, **kwargs: Any) -> Any:
         _reject_sandboxed_file_io(val, args, kwargs)
-        if name == "load_library" or any(module.startswith(p) for p in _NUMPY_CALL_DENIED):
-            raise InterpreterError(f"Forbidden call to {module}.{name}")
-        if module.startswith("pandas") and name in ("read_pickle", "to_pickle"):
-            raise InterpreterError(f"Forbidden call to {module}.{name}")
+        reason = _forbidden_call_reason(module, name)
+        if reason is not None:
+            raise InterpreterError(reason)
         _reject_pandas_expression_internals(val)
         if name in _NUMPY_PICKLE_RULES:
             kwargs = _apply_pickle_policy(name, args, kwargs)
