@@ -44,6 +44,35 @@ def test_slide_animation_motion_and_color_uno(ctx, doc):
 
 @native_test
 @with_native_doc("impress", reuse=False)
+def test_slide_animation_transform_effects_uno(ctx, doc):
+    page = doc.getDrawPages().getByIndex(0)
+    shape = doc.createInstance("com.sun.star.drawing.RectangleShape")
+    shape.setPosition(Point(1000, 1000))
+    shape.setSize(Size(3000, 2000))
+    shape.setPropertyValue("Name", "AnimRect")
+    page.add(shape)
+    tctx = ToolContext(doc=doc, ctx=ctx, doc_type="impress", services=None, caller="test")
+
+    missing = SlideAnimationAdd().execute(tctx, shape="AnimRect", page=0, effect="scale", to_x=1.5)
+    assert missing["status"] == "error", missing
+
+    scaled = SlideAnimationAdd().execute(tctx, shape="AnimRect", page=0, effect="scale", to_x=1.5, to_y=0.5, duration_s=1.0)
+    assert scaled["status"] == "ok", scaled
+    rotated = SlideAnimationAdd().execute(tctx, shape="AnimRect", page=0, effect="rotate", rotation_degrees=90, duration_s=1.0)
+    assert rotated["status"] == "ok", rotated
+
+    tree = SlideAnimationGet().execute(tctx, page=0)
+    sequence = tree["animation"]["children"][0]
+    scale_leaf = sequence["children"][0]["children"][0]
+    assert scale_leaf["type"] == "AnimateTransform" and scale_leaf["transform_type"] == 1, scale_leaf
+    assert tuple(scale_leaf["to"]) == (1.5, 0.5), scale_leaf
+    rotate_leaf = sequence["children"][1]["children"][0]
+    assert rotate_leaf["type"] == "AnimateTransform" and rotate_leaf["transform_type"] == 2, rotate_leaf
+    assert rotate_leaf["by"] == 90.0, rotate_leaf
+
+
+@native_test
+@with_native_doc("impress", reuse=False)
 def test_slide_animation_add_get_clear(ctx, doc):
     page = doc.getDrawPages().getByIndex(0)
     shape = doc.createInstance("com.sun.star.drawing.RectangleShape")

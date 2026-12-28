@@ -50,9 +50,12 @@ from plugin.framework.uno_context import enum_has_more
 
 log = logging.getLogger(__name__)
 
-_EFFECTS = ("fade_in", "fade_out", "appear", "motion", "color")
+_EFFECTS = ("fade_in", "fade_out", "appear", "motion", "color", "scale", "rotate", "skew_x", "skew_y")
 # SMIL/preset attribute words -> the UNO AttributeName the slideshow engine reads.
 _COLOR_ATTRIBUTES = {"color": "Color", "fill": "FillColor", "line": "LineColor"}
+# AnimateTransform TransformType ints, verified by ODF export (svg:type) round-trip:
+# 0=translate, 1=scale, 2=rotate, 3=skewX, 4=skewY.
+_TRANSFORM_TYPES = {"scale": 1, "rotate": 2, "skew_x": 3, "skew_y": 4}
 _MAX_DEPTH = 12
 _MAX_NODES = 200
 
@@ -195,14 +198,15 @@ class SlideAnimationAdd(ToolDrawShapeBase):
         "Add an animation effect for a shape to the slide's main sequence as a new click step: fade_in/fade_out "
         "animate the slideshow engine's Opacity attribute (0->1 / 1->0); appear sets Visibility; motion follows a "
         "SMIL path (path, e.g. 'M 0 0 L 0.5 0' in slide-relative units, optional by_x/by_y offset in 1/100 mm); "
-        "color interpolates an attribute (color_attribute: color/fill/line) from color_from to color_to."
+        "color interpolates an attribute (color_attribute: color/fill/line) from color_from to color_to; "
+        "scale grows/shrinks to to_x/to_y factors; rotate spins by rotation_degrees; skew_x/skew_y skew by skew_degrees."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "shape": {"type": ["integer", "string"], "description": "Index or Name of the target shape."},
             "page": DRAW_PAGE_PROPERTY,
-            "effect": {"type": "string", "enum": list(_EFFECTS), "description": "fade_in, fade_out, appear, motion, or color."},
+            "effect": {"type": "string", "enum": list(_EFFECTS), "description": "fade_in, fade_out, appear, motion, color, scale, rotate, skew_x, or skew_y."},
             "duration_s": {"type": "number", "default": 0.5, "description": "Effect duration in seconds."},
             "path": {"type": "string", "description": "Motion path for effect='motion' (required there), SMIL path syntax in slide-relative units, e.g. 'M 0 0 L 0.5 0 C 0.6 0.1 0.7 0.2 0.8 0.3'."},
             "by_x": {"type": "integer", "description": "Optional motion By offset X in 1/100 mm (with by_y)."},
@@ -210,6 +214,10 @@ class SlideAnimationAdd(ToolDrawShapeBase):
             "color_from": color_param("Start color for effect='color' (required there)."),
             "color_to": color_param("End color for effect='color' (required there)."),
             "color_attribute": {"type": "string", "enum": ["color", "fill", "line"], "default": "fill", "description": "Which color effect='color' animates: text color, fill color, or line color."},
+            "to_x": {"type": "number", "description": "Scale end factor X for effect='scale' (1.5 = 150%)."},
+            "to_y": {"type": "number", "description": "Scale end factor Y for effect='scale'."},
+            "rotation_degrees": {"type": "number", "description": "Spin amount in degrees for effect='rotate' (360 = one full turn)."},
+            "skew_degrees": {"type": "number", "description": "Skew amount in degrees for effect='skew_x'/'skew_y'."},
         },
         "required": ["shape", "effect"],
     }
@@ -240,6 +248,21 @@ class SlideAnimationAdd(ToolDrawShapeBase):
             color_to = parse_color_to_uno_int(kwargs.get("color_to"))
             if color_from is None or color_to is None:
                 return _invalid(_("effect 'color' requires color_from and color_to colors."))
+        scale_to: tuple[float, float] | None = None
+        spin_degrees: float | None = None
+        if effect == "scale":
+            try:
+                scale_to = (float(kwargs["to_x"]), float(kwargs["to_y"]))
+            except (KeyError, TypeError, ValueError):
+                return _invalid(_("effect 'scale' requires numeric to_x and to_y scale factors."))
+            if scale_to[0] <= 0 or scale_to[1] <= 0:
+                return _invalid(_("scale factors to_x/to_y must be positive."))
+        elif effect in ("rotate", "skew_x", "skew_y"):
+            param = "rotation_degrees" if effect == "rotate" else "skew_degrees"
+            try:
+                spin_degrees = float(kwargs[param])
+            except (KeyError, TypeError, ValueError):
+                return _invalid(_("effect '%s' requires numeric %s.") % (effect, param))
         page, actual_idx = DrawBridge(ctx.doc).resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
         _addr, shape, _parent, err = _lookup_ref(page, kwargs["shape"])
         if err is not None:
@@ -266,6 +289,17 @@ class SlideAnimationAdd(ToolDrawShapeBase):
                     setattr(leaf, "AttributeName", _COLOR_ATTRIBUTES[color_attribute])
                     setattr(leaf, "From", color_from)
                     setattr(leaf, "To", color_to)
+                elif effect in _TRANSFORM_TYPES:
+                    leaf = _create_node(ctx, "com.sun.star.animations.AnimateTransform")
+                    setattr(leaf, "Target", shape)
+                    setattr(leaf, "TransformType", _TRANSFORM_TYPES[effect])
+                    if effect == "scale":
+                        # Scale factors export from a float sequence (probed), not a Point.
+                        assert scale_to is not None
+                        setattr(leaf, "To", scale_to)
+                    else:
+                        assert spin_degrees is not None
+                        setattr(leaf, "By", spin_degrees)
                 else:
                     leaf = _create_node(ctx, "com.sun.star.animations.AnimateSet")
                     setattr(leaf, "Target", shape)
