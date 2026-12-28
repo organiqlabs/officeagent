@@ -1793,6 +1793,7 @@ class TestEnsureSessionMcp:
             backend = HermesBackend()
         backend._conn = _mock_conn()
         backend._conn.send_request.return_value = {"sessionId": "s-123"}
+        backend._agent_capabilities = {"mcpCapabilities": {"http": True}}
         with patch("plugin.framework.config.get_config", side_effect=lambda k, d=None: "true" if k == "mcp.mcp_enabled" else d):
             backend._ensure_session(mcp_url="http://localhost:8765/mcp")
         backend._conn.send_request.assert_called_once()
@@ -1800,12 +1801,24 @@ class TestEnsureSessionMcp:
         assert len(params["mcpServers"]) == 1
         assert params["mcpServers"][0]["url"] == "http://localhost:8765/mcp"
 
+    def test_ensure_session_omits_http_mcp_without_capability(self):
+        """ACP requires the http capability from initialize; absent means no HTTP server is sent."""
+        with patch("plugin.acp.acp_backend._agent_backend_settings", return_value=("", "")):
+            backend = HermesBackend()
+        backend._conn = _mock_conn()
+        backend._conn.send_request.return_value = {"sessionId": "s-123"}
+        with patch("plugin.framework.config.get_config", side_effect=lambda k, d=None: "true" if k == "mcp.mcp_enabled" else d):
+            backend._ensure_session(mcp_url="http://localhost:8765/mcp")
+        params = backend._conn.send_request.call_args[0][1]
+        assert params["mcpServers"] == []
+
     def test_same_url_and_same_effective_mcp_reuses_session(self):
         with patch("plugin.acp.acp_backend._agent_backend_settings", return_value=("", "")):
             backend = HermesBackend()
         conn = _mock_conn()
         conn.send_request.return_value = {"sessionId": "s-123"}
         backend._conn = conn
+        backend._agent_capabilities = {"mcpCapabilities": {"http": True}}
         with patch("plugin.framework.config.get_config", side_effect=lambda k, d=None: "true" if k == "mcp.mcp_enabled" else d):
             backend._ensure_session(mcp_url="http://127.0.0.1:1/mcp", document_url="file:///doc.odt")
             backend._ensure_session(mcp_url="http://127.0.0.1:1/mcp", document_url="file:///doc.odt")
@@ -1817,6 +1830,7 @@ class TestEnsureSessionMcp:
         conn = _mock_conn()
         conn.send_request.side_effect = [{"sessionId": "s-1"}, {"sessionId": "s-2"}]
         backend._conn = conn
+        backend._agent_capabilities = {"mcpCapabilities": {"http": True}}
         with patch("plugin.framework.config.get_config", side_effect=lambda k, d=None: "true" if k == "mcp.mcp_enabled" else d):
             backend._ensure_session(mcp_url="http://127.0.0.1:1/mcp", document_url="file:///doc.odt")
             backend._ensure_session(mcp_url="http://127.0.0.1:2/mcp", document_url="file:///doc.odt")
@@ -1831,6 +1845,7 @@ class TestEnsureSessionMcp:
         conn = _mock_conn()
         conn.send_request.side_effect = [{"sessionId": "s-1"}, {"sessionId": "s-2"}]
         backend._conn = conn
+        backend._agent_capabilities = {"mcpCapabilities": {"http": True}}
         with patch("plugin.framework.config.get_config", side_effect=lambda k, d=None: "false" if k == "mcp.mcp_enabled" else d):
             backend._ensure_session(mcp_url="http://127.0.0.1:1/mcp", document_url="file:///doc.odt")
         with patch("plugin.framework.config.get_config", side_effect=lambda k, d=None: "true" if k == "mcp.mcp_enabled" else d):

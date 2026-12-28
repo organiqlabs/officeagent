@@ -632,6 +632,9 @@ class ACPBackend(AgentBackend):
         self._agent_log_path: str | None = None
         self._agent_log_offset: int = 0
         self._model_choices: _ModelChoices = _ModelChoices()
+        # agentCapabilities from the initialize reply for the current
+        # connection; empty before the handshake and after the slot clears.
+        self._agent_capabilities: dict[str, Any] = {}
         self._session_model: str | None = None
         self._model_warn_key: tuple[str, str] | None = None
         self._session_mode: str | None = None
@@ -834,6 +837,8 @@ class ACPBackend(AgentBackend):
             with self._state_lock:
                 lost_slot = self._slot_lost_locked(conn)
                 if not lost_slot:
+                    caps = result.get("agentCapabilities") if isinstance(result, dict) else None
+                    self._agent_capabilities = caps if isinstance(caps, dict) else {}
                     self._ready = True
             if lost_slot:
                 conn.stop()
@@ -883,6 +888,15 @@ class ACPBackend(AgentBackend):
 
         url_key = document_url or ""
         effective_mcp = mcp_url if mcp_url and as_bool(get_config("mcp.mcp_enabled")) else None
+        if effective_mcp is not None:
+            # ACP requires verifying mcpCapabilities.http from initialize
+            # before handing an agent an HTTP MCP server; absent/false
+            # means the transport is unsupported, so send none.
+            with self._state_lock:
+                mcp_caps = self._agent_capabilities.get("mcpCapabilities")
+            if not (isinstance(mcp_caps, dict) and mcp_caps.get("http") is True):
+                log.warning("%s does not advertise mcpCapabilities.http; not handing it the HTTP MCP server", self.display_name)
+                effective_mcp = None
 
         with self._state_lock:
             if self._slot_lost_locked():
@@ -1465,6 +1479,7 @@ class ACPBackend(AgentBackend):
         self._session_mcp_url = None
         self._session_prompted = False
         self._model_choices = _ModelChoices()
+        self._agent_capabilities = {}
         self._session_model = None
         self._model_warn_key = None
         self._session_mode = None
