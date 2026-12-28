@@ -550,6 +550,22 @@ def test_clone_heading_block_is_one_undo_step_uno(ctx, doc):
 
 @native_test
 @with_native_doc("writer", reuse=False)
+def test_callout_shape_presets_on_writer_uno(ctx, doc):
+    """Technical-doc callouts: shape_upsert presets create readable CustomShapes on Writer."""
+    from plugin.draw.shapes import UpsertShape
+
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    page = doc.getDrawPages().getByIndex(0)
+    for shape_type in ("cloud-callout", "line-callout-1", "rectangular-callout"):
+        created = UpsertShape().execute(tctx, action="create", shape_type=shape_type, name=f"note_{shape_type}", x=2000, y=2000, width=6000, height=3000, text="Callout text")
+        assert created["status"] == "ok", created
+        shape = page.getByIndex(created["index"])
+        assert shape.getShapeType() == "com.sun.star.drawing.CustomShape", shape_type
+        assert shape.getString() == "Callout text", shape_type
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
 def test_page_get_objects_rotated_shape_matches_shape_get_summary_uno(ctx, doc):
     from plugin.draw.shapes import GetDrawSummary, UpsertShape
 
