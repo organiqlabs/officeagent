@@ -679,6 +679,10 @@ def _create_control(ctx: Any, *, page_cursors: Any = None, undo_title: str | Non
                 # control.
                 if undo_title and step is not None and step.entered:
                     add_undo_action(doc.getUndoManager(), undo_title, partial(dp.remove, shape), partial(dp.add, shape))
+                if binding is not None:
+                    # The page add above created/joined the default DataForm, so the
+                    # parent form binding can be written now (same as the Writer branch).
+                    _apply_control_binding(model, binding)
         else:
             # Anchor 'As Character' so it flows with text
             shape.setPropertyValue("AnchorType", AS_CHARACTER)
