@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from com.sun.star.awt import Point, Size
 
-from plugin.draw.animations import SlideAnimationAdd, SlideAnimationClear, SlideAnimationGet
+from plugin.draw.animations import SlideAnimationAdd, SlideAnimationClear, SlideAnimationGet, SlideAnimationMove, SlideAnimationSetTiming
 from plugin.framework.tool import ToolContext
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import with_native_doc
@@ -105,6 +105,51 @@ def test_slide_animation_transition_command_audio_uno(ctx, doc):
     assert command_leaf["type"] == "Command" and command_leaf["command"] == 2, command_leaf
     audio_leaf = sequence["children"][2]["children"][0]
     assert audio_leaf["type"] == "Audio" and audio_leaf["source"] == "file:///tmp/anim_probe.wav", audio_leaf
+
+
+@native_test
+@with_native_doc("impress", reuse=False)
+def test_slide_animation_timing_triggers_and_order_uno(ctx, doc):
+    page = doc.getDrawPages().getByIndex(0)
+    tctx = ToolContext(doc=doc, ctx=ctx, doc_type="impress", services=None, caller="test")
+    names = []
+    for i in range(2):
+        shape = doc.createInstance("com.sun.star.drawing.RectangleShape")
+        shape.setPosition(Point(1000 * (i + 1), 1000))
+        shape.setSize(Size(2000, 1500))
+        shape.setPropertyValue("Name", f"TimingRect{i}")
+        page.add(shape)
+        names.append(f"TimingRect{i}")
+
+    first = SlideAnimationAdd().execute(tctx, shape=names[0], page=0, effect="fade_in", duration_s=1.0, repeat_count=2, accelerate=0.5)
+    assert first["status"] == "ok", first
+    # with_previous joins the first click step; after_previous starts at its current end (1.0s).
+    joined = SlideAnimationAdd().execute(tctx, shape=names[1], page=0, effect="appear", start="with_previous")
+    assert joined["status"] == "ok", joined
+    after = SlideAnimationAdd().execute(tctx, shape=names[1], page=0, effect="fade_out", duration_s=0.5, start="after_previous")
+    assert after["status"] == "ok", after
+    second_step = SlideAnimationAdd().execute(tctx, shape=names[1], page=0, effect="appear")
+    assert second_step["status"] == "ok", second_step
+
+    tree = SlideAnimationGet().execute(tctx, page=0)
+    sequence = tree["animation"]["children"][0]
+    assert len(sequence["children"]) == 2, tree
+    leaves = sequence["children"][0]["children"]
+    assert [leaf["type"] for leaf in leaves] == ["AnimateSet", "AnimateSet", "AnimateSet"], leaves
+    assert leaves[0]["repeat_count"] == 2 and leaves[0]["acceleration"] == 0.5, leaves[0]
+    assert leaves[2]["begin"] == 1.0, leaves[2]
+
+    moved = SlideAnimationMove().execute(tctx, page=0, from_index=1, to_index=0)
+    assert moved["status"] == "ok", moved
+    tree2 = SlideAnimationGet().execute(tctx, page=0)
+    sequence2 = tree2["animation"]["children"][0]
+    assert sequence2["children"][0]["children"][0]["target"] == names[1], tree2
+    assert sequence2["children"][1]["children"][0]["target"] == names[0], tree2
+
+    retimed = SlideAnimationSetTiming().execute(tctx, page=0, step=1, effect=0, duration_s=2.5, begin_s=0.25)
+    assert retimed["status"] == "ok" and retimed["timing"] == {"duration_s": 2.5, "begin_s": 0.25}, retimed
+    oob = SlideAnimationMove().execute(tctx, page=0, from_index=0, to_index=9)
+    assert oob["status"] == "error", oob
 
 
 @native_test

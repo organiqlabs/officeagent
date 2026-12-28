@@ -34,6 +34,7 @@ names in this build.
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 import uno
@@ -145,6 +146,17 @@ def _describe(node: Any, depth: int, budget: list[int]) -> dict[str, Any]:
     begin = getattr(node, "Begin", None)
     if begin is not None:
         described["begin"] = begin
+    repeat = getattr(node, "RepeatCount", None)
+    if repeat is not None:
+        described["repeat_count"] = repeat
+    acceleration = getattr(node, "Acceleration", None)
+    if acceleration:
+        described["acceleration"] = acceleration
+    decelerate = getattr(node, "Decelerate", None)
+    if decelerate:
+        described["decelerate"] = decelerate
+    if getattr(node, "AutoReverse", False):
+        described["auto_reverse"] = True
     target_name = _target_name(node)
     if target_name:
         described["target"] = target_name
@@ -166,6 +178,34 @@ def _animation_root(page: Any) -> tuple[Any | None, dict[str, Any] | None]:
 def _create_node(ctx: Any, service: str) -> Any:
     smgr = ctx.ctx.getServiceManager()
     return smgr.createInstanceWithContext(service, ctx.ctx)
+
+
+def _timing_attrs(kwargs: Any, *, with_duration: bool) -> tuple[dict[str, Any], str | None]:
+    """Validate optional timing params; return ({UNO attr: value}, None) or ({}, error)."""
+    out: dict[str, Any] = {}
+    specs = (("begin_s", "Begin", 0.0, None), ("repeat_count", "RepeatCount", 0.0, None), ("accelerate", "Acceleration", 0.0, 1.0), ("decelerate", "Decelerate", 0.0, 1.0))
+    if with_duration:
+        specs = (("duration_s", "Duration", 0.0, None),) + specs
+    for param, attr, low, high in specs:
+        value = kwargs.get(param)
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < low or (high is not None and value > high):
+            return {}, _("%s must be a number from %s to %s.") % (param, low, high if high is not None else "above")
+        if param in ("duration_s", "repeat_count") and value <= 0:
+            return {}, _("%s must be positive.") % param
+        out[attr] = float(value) if attr != "RepeatCount" else value
+    if kwargs.get("auto_reverse") is not None:
+        out["AutoReverse"] = bool(kwargs["auto_reverse"])
+    return out, None
+
+
+def _leaf_end(leaf: Any) -> float:
+    """Begin + Duration of a leaf (missing values count as 0)."""
+    try:
+        return float(getattr(leaf, "Begin", None) or 0.0) + float(getattr(leaf, "Duration", None) or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def _main_sequence(ctx: Any, root: Any) -> Any:
@@ -207,7 +247,8 @@ class SlideAnimationAdd(ToolDrawShapeBase):
         "scale grows/shrinks to to_x/to_y factors; rotate spins by rotation_degrees; skew_x/skew_y skew by skew_degrees; "
         "transition plays a TransitionFilter (transition word, subtype, in/out mode, fade_color for fade); "
         "command runs a Command leaf (play/stop/toggle-pause/stop-audio, or custom/verb with parameter); "
-        "audio plays a media Source URL (shape optional for audio, ignored as a target)."
+        "audio plays a media Source URL (shape optional for audio, ignored as a target). "
+        "start selects the trigger (on_click new step (default), with_previous, after_previous); begin_s/repeat_count/accelerate/decelerate/auto_reverse set per-effect timing."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
@@ -216,6 +257,12 @@ class SlideAnimationAdd(ToolDrawShapeBase):
             "page": DRAW_PAGE_PROPERTY,
             "effect": {"type": "string", "enum": list(_EFFECTS), "description": "fade_in, fade_out, appear, motion, color, scale, rotate, skew_x, skew_y, transition, command, or audio."},
             "duration_s": {"type": "number", "default": 0.5, "description": "Effect duration in seconds."},
+            "start": {"type": "string", "enum": ["on_click", "with_previous", "after_previous"], "default": "on_click", "description": "Trigger: on_click starts a new click step; with_previous joins the last step at its start; after_previous joins the last step right after its current end."},
+            "begin_s": {"type": "number", "minimum": 0, "description": "Delay in seconds from the start of its click step before this effect begins (added to the after_previous offset)."},
+            "repeat_count": {"type": "number", "description": "How many times the effect repeats (> 0; omit for play once)."},
+            "accelerate": {"type": "number", "minimum": 0, "maximum": 1, "description": "Acceleration fraction of the duration (0 = steady)."},
+            "decelerate": {"type": "number", "minimum": 0, "maximum": 1, "description": "Deceleration fraction of the duration (0 = steady)."},
+            "auto_reverse": {"type": "boolean", "description": "Play backward after finishing (ping-pong)."},
             "path": {"type": "string", "description": "Motion path for effect='motion' (required there), SMIL path syntax in slide-relative units, e.g. 'M 0 0 L 0.5 0 C 0.6 0.1 0.7 0.2 0.8 0.3'."},
             "by_x": {"type": "integer", "description": "Optional motion By offset X in 1/100 mm (with by_y)."},
             "by_y": {"type": "integer", "description": "Optional motion By offset Y in 1/100 mm (with by_x)."},
@@ -305,6 +352,12 @@ class SlideAnimationAdd(ToolDrawShapeBase):
         elif effect == "audio":
             if not str(kwargs.get("source") or "").strip():
                 return _invalid(_("effect 'audio' requires source (a media URL or absolute file path)."))
+        start_mode = str(kwargs.get("start") or "on_click").strip().lower()
+        if start_mode not in ("on_click", "with_previous", "after_previous"):
+            return _invalid(_("start must be one of: on_click, with_previous, after_previous."))
+        timing_attrs, timing_err = _timing_attrs(kwargs, with_duration=False)
+        if timing_err is not None:
+            return _invalid(timing_err)
         page, actual_idx = DrawBridge(ctx.doc).resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
         shape = None
         if kwargs.get("shape") is not None or effect != "audio":
@@ -321,8 +374,15 @@ class SlideAnimationAdd(ToolDrawShapeBase):
         try:
             with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Add animation")):
                 sequence = _main_sequence(ctx, root)
-                parallel = _create_node(ctx, "com.sun.star.animations.ParallelTimeContainer")
-                sequence.appendChild(parallel)
+                steps = _children(sequence)
+                begin_offset = 0.0
+                if start_mode != "on_click" and steps:
+                    parallel = steps[-1]
+                    if start_mode == "after_previous":
+                        begin_offset = max((_leaf_end(leaf) for leaf in _children(parallel)), default=0.0)
+                else:
+                    parallel = _create_node(ctx, "com.sun.star.animations.ParallelTimeContainer")
+                    sequence.appendChild(parallel)
                 if effect == "motion":
                     leaf = _create_node(ctx, "com.sun.star.animations.AnimateMotion")
                     setattr(leaf, "Target", shape)
@@ -380,6 +440,13 @@ class SlideAnimationAdd(ToolDrawShapeBase):
                 if effect != "audio":
                     # Audio length is the media's own; a Duration here would truncate playback.
                     setattr(leaf, "Duration", duration)
+                for attr, value in timing_attrs.items():
+                    if attr == "Begin":
+                        continue  # placed below with the start-mode offset
+                    setattr(leaf, attr, value)
+                begin_value = begin_offset + float(timing_attrs.get("Begin", 0.0))
+                if begin_value or "Begin" in timing_attrs:
+                    setattr(leaf, "Begin", begin_value)
                 parallel.appendChild(leaf)
         except Exception as exc:
             reraise_if_disposed(exc)
@@ -387,6 +454,118 @@ class SlideAnimationAdd(ToolDrawShapeBase):
             return self._tool_error(_("Could not add the animation: %s") % exc, code="ANIMATION_ADD_FAILED")
         shape_name = uno_read(lambda: str(shape.getPropertyValue("Name") or ""), "") if shape is not None else ""
         return {"status": "ok", "page": actual_idx, "effect": effect, "target": shape_name, "duration_s": duration}
+
+
+def _existing_sequence(root: Any) -> Any | None:
+    """The root's SequenceTimeContainer child, or None when the slide has no steps yet."""
+    for child in _children(root):
+        if _service_label(child) == "SequenceTimeContainer":
+            return child
+    return None
+
+
+class SlideAnimationMove(ToolDrawShapeBase):
+    """Reorder click steps in a slide's main animation sequence."""
+
+    name: str | None = "slide_animation_move"
+    description: str = "Move one click step (main-sequence parallel container) to a new position: from_index -> to_index, both 0-based among steps from slide_animation_get. Steps between shift by one. One Ctrl+Z undoes it."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "page": DRAW_PAGE_PROPERTY,
+            "from_index": {"type": "integer", "minimum": 0, "description": "Current 0-based click-step index."},
+            "to_index": {"type": "integer", "minimum": 0, "description": "New 0-based click-step index."},
+        },
+        "required": ["from_index", "to_index"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        from_index, to_index = kwargs.get("from_index"), kwargs.get("to_index")
+        if isinstance(from_index, bool) or not isinstance(from_index, int) or isinstance(to_index, bool) or not isinstance(to_index, int):
+            return _invalid(_("from_index and to_index must be integers."))
+        page, actual_idx = DrawBridge(ctx.doc).resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
+        root, err = _animation_root(page)
+        if err is not None:
+            return err
+        assert root is not None
+        sequence = _existing_sequence(root)
+        steps = _children(sequence) if sequence is not None else []
+        if not (0 <= from_index < len(steps)) or not (0 <= to_index < len(steps)):
+            return _invalid(_("step index out of range: the slide has %d click step(s).") % len(steps))
+        assert sequence is not None  # non-empty steps implies the sequence exists
+        if from_index == to_index:
+            return {"status": "ok", "page": actual_idx, "from_index": from_index, "to_index": to_index, "steps": len(steps)}
+        try:
+            with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Move animation step")):
+                node, target = steps[from_index], steps[to_index]
+                sequence.removeChild(node)
+                if from_index < to_index:
+                    sequence.insertAfter(node, target)
+                else:
+                    sequence.insertBefore(node, target)
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            log.exception("slide_animation_move failed")
+            return self._tool_error(_("Could not move the animation step: %s") % exc, code="ANIMATION_MOVE_FAILED")
+        return {"status": "ok", "page": actual_idx, "from_index": from_index, "to_index": to_index, "steps": len(steps)}
+
+
+class SlideAnimationSetTiming(ToolDrawShapeBase):
+    """Set timing attributes on one existing animation effect leaf."""
+
+    name: str | None = "slide_animation_set_timing"
+    description: str = "Set timing on ONE existing effect: step = click-step index, effect = leaf index within that step (both from slide_animation_get). Pass any of duration_s, begin_s, repeat_count, accelerate, decelerate, auto_reverse."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "page": DRAW_PAGE_PROPERTY,
+            "step": {"type": "integer", "minimum": 0, "description": "0-based click-step index."},
+            "effect": {"type": "integer", "minimum": 0, "description": "0-based leaf index within the step."},
+            "duration_s": {"type": "number", "description": "Effect duration in seconds (> 0)."},
+            "begin_s": {"type": "number", "minimum": 0, "description": "Delay in seconds from the step start."},
+            "repeat_count": {"type": "number", "description": "Repeat count (> 0)."},
+            "accelerate": {"type": "number", "minimum": 0, "maximum": 1, "description": "Acceleration fraction."},
+            "decelerate": {"type": "number", "minimum": 0, "maximum": 1, "description": "Deceleration fraction."},
+            "auto_reverse": {"type": "boolean", "description": "Play backward after finishing."},
+        },
+        "required": ["step", "effect"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        step, effect_idx = kwargs.get("step"), kwargs.get("effect")
+        if isinstance(step, bool) or not isinstance(step, int) or isinstance(effect_idx, bool) or not isinstance(effect_idx, int):
+            return _invalid(_("step and effect must be integers."))
+        timing_attrs, timing_err = _timing_attrs(kwargs, with_duration=True)
+        if timing_err is not None:
+            return _invalid(timing_err)
+        if not timing_attrs:
+            return _invalid(_("Pass at least one timing value (duration_s, begin_s, repeat_count, accelerate, decelerate, auto_reverse)."))
+        page, actual_idx = DrawBridge(ctx.doc).resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
+        root, err = _animation_root(page)
+        if err is not None:
+            return err
+        assert root is not None
+        sequence = _existing_sequence(root)
+        steps = _children(sequence) if sequence is not None else []
+        if not 0 <= step < len(steps):
+            return _invalid(_("step %d out of range: the slide has %d click step(s).") % (step, len(steps)))
+        leaves = _children(steps[step])
+        if not 0 <= effect_idx < len(leaves):
+            return _invalid(_("effect %d out of range: step %d has %d effect(s).") % (effect_idx, step, len(leaves)))
+        leaf = leaves[effect_idx]
+        try:
+            with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Set animation timing")):
+                for attr, value in timing_attrs.items():
+                    setattr(leaf, attr, value)
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            log.exception("slide_animation_set_timing failed")
+            return self._tool_error(_("Could not set the animation timing: %s") % exc, code="ANIMATION_TIMING_FAILED")
+        readback_key = {"Duration": "duration_s", "Begin": "begin_s", "RepeatCount": "repeat_count", "Acceleration": "accelerate", "Decelerate": "decelerate", "AutoReverse": "auto_reverse"}
+        timing = {readback_key[attr]: getattr(leaf, attr, None) for attr in timing_attrs}
+        return {"status": "ok", "page": actual_idx, "step": step, "effect": effect_idx, "timing": timing}
 
 
 class SlideAnimationClear(ToolDrawShapeBase):
