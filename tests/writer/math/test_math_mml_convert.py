@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.writer.math.math_mml_convert import MathConversionResult, _with_mathml_namespace, collapse_starmath_newline_tokens_for_writer_embed, convert_latex_to_starmath, insert_writer_math_formula
+from plugin.writer.math.math_mml_convert import MathConversionResult, _with_mathml_namespace, collapse_starmath_newline_tokens_for_writer_embed, convert_latex_to_starmath, expand_chemistry_notation, insert_writer_math_formula
 from tests.uno_fakes import PyUnoSimulatedException
 
 
@@ -29,6 +29,27 @@ def test_exception_message_non_empty_for_empty_str_uno_style() -> None:
             self.Message = "filter failed"
 
     assert mmc.exception_message(_Uno()) == "_Uno: filter failed"
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        (r"\ce{H2O}", r"H_{2}O"),
+        (r"\ce{H2SO4}", r"H_{2}SO_{4}"),
+        (r"\ce{SO4^{2-}}", r"SO_{4}^{2-}"),
+        (r"\ce{Fe^{3+}}", r"\mathrm{Fe}^{3+}"),
+        (r"\ce{Fe^3+}", r"\mathrm{Fe}^{3+}"),
+        (r"\ce{Ca(OH)2}", r"Ca(OH)_{2}"),
+        (r"\ce{2H2 + O2 -> 2H2O}", r"2H_{2} + O_{2} \rightarrow 2H_{2}O"),
+        (r"\ce{H+ + OH- -> H2O}", r"H+ + OH- \rightarrow H_{2}O"),
+        (r"x + \ce{CuSO4.5H2O} + y", r"x + CuSO_{4}.5H_{2}O + y"),
+        (r"\ce{(OH)-}", r"(OH)-"),
+        ("no chem here", "no chem here"),
+        (r"\ce{H2O", r"\ce{H2O"),
+    ],
+)
+def test_expand_chemistry_notation(given, expected):
+    assert expand_chemistry_notation(given) == expected
 
 
 def test_math_root_extraction() -> None:

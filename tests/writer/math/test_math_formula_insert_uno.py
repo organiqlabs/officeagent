@@ -139,6 +139,20 @@ def test_replace_full_document_tex_display_dollars(ctx: Any, doc: Any) -> None:
 
 @native_test
 @with_native_doc("writer")
+def test_replace_full_document_chemistry_notation(ctx: Any, doc: Any) -> None:
+    """mhchem ``\\ce{...}`` expands to scripted StarMath instead of a literal ``\\ce``."""
+    from plugin.writer.math.math_mml_export import iter_writer_math_objects
+
+    html_replace.replace_full_document(doc, ctx, r"<p>Acid: \(\ce{H2SO4}\) and \(\ce{SO4^{2-}}\)</p>")
+    hits = iter_writer_math_objects(doc)
+    assert len(hits) == 2, hits
+    # StarMath scripts are the _ and ^ operators: { H _ 2 S O _ 4 }.
+    assert "_ 2" in hits[0].starmath and "_ 4" in hits[0].starmath and r"\ce" not in hits[0].starmath, hits[0].starmath
+    assert "_ 4" in hits[1].starmath and "^" in hits[1].starmath, hits[1].starmath
+
+
+@native_test
+@with_native_doc("writer")
 def test_replace_full_document_mixed_mathml_and_tex(ctx: Any, doc: Any) -> None:
     html = (
         r"<p>A</p>"

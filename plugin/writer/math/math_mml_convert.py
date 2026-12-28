@@ -99,9 +99,90 @@ def collapse_starmath_newline_tokens_for_writer_embed(starmath: str) -> str:
     return s
 
 
+_CHEM_ARROWS = (("<->", r"\leftrightarrow"), ("->", r"\rightarrow"), ("=>", r"\Rightarrow"))
+_CHEM_CHARGE_RE = re.compile(r"\^\{(?P<braced>[^{}]*)\}|\^(?P<plain>[0-9]*[+-]|[+-]+|[0-9]+)")
+
+
+def _chem_inner_to_latex(inner: str) -> str:
+    """mhchem ``\\ce{...}`` body → plain TeX scripts latex2mathml renders as msub/msup.
+
+    Covers the common mhchem subset: element symbols, digit subscripts after an element or
+    closing paren, charges (``^{2-}``, ``^-``, ``^3+``) attached to the preceding element or
+    subscript group, and the ``->`` / ``=>`` / ``<->`` arrows. State symbols like ``(aq)``
+    pass through as ordinary parenthesized letters.
+    """
+    res: str = ""
+    i = 0
+    while i < len(inner):
+        arrow = next((tex for plain, tex in _CHEM_ARROWS if inner.startswith(plain, i)), None)
+        if arrow is not None:
+            res += arrow
+            i += len(next(plain for plain, tex in _CHEM_ARROWS if tex == arrow))
+            continue
+        char = inner[i]
+        if char.isdigit():
+            j = i
+            while j < len(inner) and inner[j].isdigit():
+                j += 1
+            digits = inner[i:j]
+            res += "_{%s}" % digits if res and (res[-1].isalpha() or res[-1] == ")") else digits
+            i = j
+            continue
+        if char == "^":
+            match = _CHEM_CHARGE_RE.match(inner, i)
+            if match is None:
+                res += char
+                i += 1
+                continue
+            spec = match.group("braced") if match.group("braced") is not None else match.group("plain")
+            element = re.search(r"([A-Z][a-z]|[A-Za-z])$", res)
+            if element is not None and not res.endswith("}"):
+                # Wrap the element so the charge sits over both letters (Fe^{3+}), like mhchem.
+                res = res[: element.start()] + r"\mathrm{" + element.group(1) + "}" + "^{%s}" % spec
+            else:
+                res += "^{%s}" % spec
+            i = match.end()
+            continue
+        res += char
+        i += 1
+    return res
+
+
+def expand_chemistry_notation(latex: str) -> str:
+    """Replace every mhchem ``\\ce{...}`` group in *latex* with its plain-TeX expansion.
+
+    Text outside ``\\ce{...}`` is untouched; an unbalanced ``\\ce{`` passes through for the
+    converter to reject visibly rather than guessing.
+    """
+    out: list[str] = []
+    i = 0
+    while i < len(latex):
+        start = latex.find(r"\ce{", i)
+        if start == -1:
+            out.append(latex[i:])
+            break
+        out.append(latex[i:start])
+        depth = 0
+        j = start + 3
+        while j < len(latex):
+            if latex[j] == "{":
+                depth += 1
+            elif latex[j] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            j += 1
+        if j >= len(latex) or depth != 0:
+            out.append(latex[start:])
+            break
+        out.append(_chem_inner_to_latex(latex[start + 4 : j]))
+        i = j + 1
+    return "".join(out)
+
+
 def convert_latex_to_starmath(ctx: Any, latex: str, *, display_block: bool = False) -> MathConversionResult:
     """Convert LaTeX to StarMath via ``latex2mathml`` then :func:`convert_mathml_to_starmath`."""
-    trimmed = latex.strip()
+    trimmed = expand_chemistry_notation(latex.strip())
     if not trimmed:
         return MathConversionResult(False, None, "empty_latex")
     # latex2mathml is a vendor package copied into plugin/lib at build time; a missing
