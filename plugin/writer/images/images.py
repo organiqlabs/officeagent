@@ -604,7 +604,7 @@ class ImageGetInfo(ToolWriterImageBase):
     """Get detailed info about a specific image."""
 
     name: str | None = "image_get_info"
-    description: str = "Get detailed info about a specific image: URL, dimensions (mm, and width_px/height_px of the picture itself), anchor type, orientation, crop (crop_mm, mm trimmed per edge), hyperlink_url (the image link, including an internal target), and paragraph index."
+    description: str = "Get detailed info about a specific image: URL, dimensions (mm, and width_px/height_px of the picture itself), anchor type, orientation, crop (crop_mm, mm trimmed per edge), hyperlink_url (the image link, including an internal target), paragraph index, and advanced editing state (transparency, color_mode, vert_mirrored, rotation_degrees, surround)."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Name of the image (from image_list)."}, "sheet_index": {"type": "integer", "description": "Optional 0-based sheet index on Calc."}}, "required": ["name"]}
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -653,6 +653,15 @@ class ImageGetInfo(ToolWriterImageBase):
         raw_link = visual_helpers.safe_get_property(graphic, "HyperLinkURL", "")
         hyperlink_url = raw_link if isinstance(raw_link, str) else ""
 
+        # Advanced editing state set by image_set_properties (probed on Writer graphics:
+        # GraphicRotation is stored in tenths of a degree, normalized by LibreOffice).
+        transparency = visual_helpers.safe_get_property(graphic, "Transparency", None)
+        color_mode = _enum_word(visual_helpers.safe_get_property(graphic, "GraphicColorMode", None))
+        vert_mirrored = visual_helpers.safe_get_property(graphic, "VertMirrored", None)
+        rotation_raw = visual_helpers.safe_get_property(graphic, "GraphicRotation", None)
+        rotation_degrees = rotation_raw / 10.0 if isinstance(rotation_raw, (int, float)) and not isinstance(rotation_raw, bool) else None
+        surround = _enum_word(visual_helpers.safe_get_property(graphic, "Surround", None))
+
         # Paragraph index via anchor
         paragraph_index = -1
         is_writer = visual_helpers.is_writer_like(visual_helpers.get_visual_doc_type(ctx.doc))
@@ -684,6 +693,11 @@ class ImageGetInfo(ToolWriterImageBase):
             "crop_mm": crop_mm,
             "hyperlink_url": hyperlink_url,
             "paragraph_index": paragraph_index,
+            "transparency": transparency,
+            "color_mode": color_mode,
+            "vert_mirrored": vert_mirrored,
+            "rotation_degrees": rotation_degrees,
+            "surround": surround,
         }
 
 
@@ -736,11 +750,32 @@ def _resolve_crop_edges(kwargs: Any, current: Any) -> tuple[int, int, int, int]:
     return cast("tuple[int, int, int, int]", tuple(_edge(k, c) for k, c in zip(_CROP_KEYS, current)))
 
 
+_COLOR_MODES = ("standard", "greys", "watermark")
+_SURROUND_MODES = ("none", "through", "dynamic", "left", "right", "parallel")
+
+
+def _resolve_word_enum(value: Any, valid: tuple[str, ...], group: str, param: str) -> tuple[Any | None, str | None]:
+    """Map a friendly word to a UNO enum constant of *group*, or an error message."""
+    if not isinstance(value, str) or value.strip().lower() not in valid:
+        return None, f"unknown {param} '{value}'. Use one of: {', '.join(valid)}."
+    return uno.Enum(group, value.strip().upper()), None
+
+
+def _enum_word(value: Any) -> str | None:
+    """Lowercase member name of a UNO enum readback (e.g. ColorMode GREYS), or None."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return value.lower()
+    raw = getattr(value, "value", None)
+    return str(raw).lower() if raw is not None else None
+
+
 class ImageSetProperties(ToolWriterImageBase):
     """Resize, reposition, crop, or update caption/alt-text for an image."""
 
     name: str | None = "image_set_properties"
-    description: str = "Resize, reposition, crop, or update caption/alt-text for an image. Crop trims the given millimetres off each edge (crop_*_mm); only the edges you pass change."
+    description: str = "Resize, reposition, crop, or update caption/alt-text for an image. Crop trims the given millimetres off each edge (crop_*_mm); only the edges you pass change. Advanced editing: transparency (0 opaque to 100 fully transparent), color_mode (standard/greys/watermark), flip_vertical, rotation_degrees (0-360), surround (text wrap mode), and hyperlink_url/hyperlink_target (empty hyperlink_url clears the link)."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -756,6 +791,13 @@ class ImageSetProperties(ToolWriterImageBase):
             "crop_bottom_mm": {"type": "number", "description": "Millimetres to crop off the BOTTOM edge."},
             "crop_left_mm": {"type": "number", "description": "Millimetres to crop off the LEFT edge."},
             "crop_right_mm": {"type": "number", "description": "Millimetres to crop off the RIGHT edge."},
+            "transparency": {"type": "integer", "minimum": 0, "maximum": 100, "description": "Transparency percent: 0 is opaque, 100 is fully transparent."},
+            "color_mode": enum_param(["standard", "greys", "watermark"], "Picture color mode."),
+            "flip_vertical": {"type": "boolean", "description": "Mirror the picture top-to-bottom."},
+            "rotation_degrees": {"type": "number", "minimum": 0, "maximum": 360, "description": "Rotation in degrees, 0-360."},
+            "surround": enum_param(["none", "through", "dynamic", "left", "right", "parallel"], "How text flows around the picture."),
+            "hyperlink_url": {"type": "string", "description": "Link target when the picture is clicked (empty string clears it)."},
+            "hyperlink_target": {"type": "string", "description": "Link target frame name, e.g. '_blank'."},
             "sheet_index": {"type": "integer", "description": "Optional 0-based sheet index on Calc."},
         },
         "required": ["name"],
@@ -779,6 +821,13 @@ class ImageSetProperties(ToolWriterImageBase):
             if crop_val is not None and crop_val < 0:
                 return self._tool_error(f"{crop_key} must be 0 or greater.", code="INVALID_PARAM", parameter=crop_key)
 
+        transparency = kwargs.get("transparency")
+        if transparency is not None and (isinstance(transparency, bool) or not isinstance(transparency, int) or not 0 <= transparency <= 100):
+            return self._tool_error("transparency must be an integer from 0 to 100.", code="INVALID_PARAM", parameter="transparency")
+        rotation_degrees = kwargs.get("rotation_degrees")
+        if rotation_degrees is not None and (isinstance(rotation_degrees, bool) or not isinstance(rotation_degrees, (int, float)) or not 0 <= rotation_degrees <= 360):
+            return self._tool_error("rotation_degrees must be a number from 0 to 360.", code="INVALID_PARAM", parameter="rotation_degrees")
+
         sheet_index = kwargs.get("sheet_index")
         graphic, resolve_err = _resolve_graphic(ctx, image_name, sheet_index=sheet_index)
         if resolve_err is not None:
@@ -796,6 +845,16 @@ class ImageSetProperties(ToolWriterImageBase):
                 assert resolved is not None
                 resolved_orient[prop] = resolved
 
+        # Color mode and surround are friendly words only, resolved before any write.
+        resolved_enum: dict[str, Any] = {}
+        for param, valid, group, prop in (("color_mode", _COLOR_MODES, "com.sun.star.drawing.ColorMode", "GraphicColorMode"), ("surround", _SURROUND_MODES, "com.sun.star.text.WrapTextMode", "Surround")):
+            val = kwargs.get(param)
+            if val is not None:
+                resolved, err = _resolve_word_enum(val, valid, group, param)
+                if err:
+                    return self._tool_error(err, code="INVALID_PARAM", parameter=param)
+                resolved_enum[prop] = resolved
+
         # Validate property support before mutating
         width_mm = kwargs.get("width_mm")
         height_mm = kwargs.get("height_mm")
@@ -805,7 +864,7 @@ class ImageSetProperties(ToolWriterImageBase):
                 return self._tool_error("Graphic does not support setting size.", code="UNSUPPORTED_DOC_TYPE")
 
         has_crop = any(kwargs.get(k) is not None for k in _CROP_KEYS)
-        for prop, requested in (("AnchorType", anchor_type is not None), ("HoriOrient", "HoriOrient" in resolved_orient), ("VertOrient", "VertOrient" in resolved_orient), ("GraphicCrop", has_crop), ("Title", kwargs.get("title") is not None), ("Description", kwargs.get("description") is not None)):
+        for prop, requested in (("AnchorType", anchor_type is not None), ("HoriOrient", "HoriOrient" in resolved_orient), ("VertOrient", "VertOrient" in resolved_orient), ("GraphicCrop", has_crop), ("Title", kwargs.get("title") is not None), ("Description", kwargs.get("description") is not None), ("Transparency", transparency is not None), ("GraphicColorMode", "GraphicColorMode" in resolved_enum), ("VertMirrored", kwargs.get("flip_vertical") is not None), ("GraphicRotation", rotation_degrees is not None), ("Surround", "Surround" in resolved_enum), ("HyperLinkURL", kwargs.get("hyperlink_url") is not None), ("HyperLinkTarget", kwargs.get("hyperlink_target") is not None)):
             if requested and not visual_helpers.has_uno_property(graphic, prop):
                 return self._tool_error("Graphic does not support %s." % prop, code="UNSUPPORTED_DOC_TYPE")
 
@@ -867,6 +926,35 @@ class ImageSetProperties(ToolWriterImageBase):
                     crop.Right = right
                     graphic.setPropertyValue("GraphicCrop", crop)
                     updated.append("crop")
+
+                if transparency is not None:
+                    graphic.setPropertyValue("Transparency", transparency)
+                    updated.append("transparency")
+
+                if "GraphicColorMode" in resolved_enum:
+                    graphic.setPropertyValue("GraphicColorMode", resolved_enum["GraphicColorMode"])
+                    updated.append("color_mode")
+
+                if kwargs.get("flip_vertical") is not None:
+                    graphic.setPropertyValue("VertMirrored", bool(kwargs["flip_vertical"]))
+                    updated.append("flip_vertical")
+
+                if rotation_degrees is not None:
+                    # GraphicRotation is stored in tenths of a degree (probed set/readback).
+                    graphic.setPropertyValue("GraphicRotation", int(round(rotation_degrees * 10)))
+                    updated.append("rotation")
+
+                if "Surround" in resolved_enum:
+                    graphic.setPropertyValue("Surround", resolved_enum["Surround"])
+                    updated.append("surround")
+
+                if kwargs.get("hyperlink_url") is not None:
+                    graphic.setPropertyValue("HyperLinkURL", kwargs["hyperlink_url"])
+                    updated.append("hyperlink_url")
+
+                if kwargs.get("hyperlink_target") is not None:
+                    graphic.setPropertyValue("HyperLinkTarget", kwargs["hyperlink_target"])
+                    updated.append("hyperlink_target")
             except Exception as exc:
                 reraise_if_disposed(exc)
                 return self._tool_error(str(exc), code="SET_PROPERTIES_FAILED")

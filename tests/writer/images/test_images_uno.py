@@ -12,7 +12,7 @@ from plugin.doc.text_helpers import clone_text_range
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import logo_32_path, pinned_writer_tool_context, TestingFactory, with_native_doc
 from plugin.writer.images.image_tools import insert_image_at_locator
-from plugin.writer.images.images import ImageDelete, ImageGetInfo, ImageInsert, ImageList
+from plugin.writer.images.images import ImageDelete, ImageGetInfo, ImageInsert, ImageList, ImageSetProperties
 from plugin.draw.shapes import DeleteShape
 from tests.writer.doc_builders import accept_all_changes, list_redline_types, list_redlines, reject_all_changes
 from tests.writer.docx_objects_fixture import build_docx_objects_doc
@@ -527,3 +527,35 @@ def test_image_in_table_cell_found_in_body_selection_and_listed_at_table_index_u
     matches = [entry for entry in listed["images"] if entry["name"] == img_name]
     assert len(matches) == 1, listed
     assert matches[0]["paragraph_index"] == 1, matches[0]
+
+
+@native_test
+@with_native_doc("writer")
+def test_image_advanced_editing_round_trip_uno(ctx, doc):
+    logo = logo_32_path()
+    text = doc.getText()
+    text.setString("")
+    graphic = insert_image_at_locator(ctx, doc, logo, width_mm=20, height_mm=20)
+    assert graphic is not None
+    name = graphic.getName()
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+
+    res = ImageSetProperties().execute(
+        tctx,
+        name=name,
+        transparency=30,
+        color_mode="greys",
+        flip_vertical=True,
+        rotation_degrees=45,
+        surround="parallel",
+        hyperlink_url="https://example.invalid/page",
+    )
+    assert res["status"] == "ok", res
+    info = ImageGetInfo().execute(tctx, name=name)
+    assert info["status"] == "ok", info
+    assert info["transparency"] == 30, info
+    assert info["color_mode"] == "greys", info
+    assert info["vert_mirrored"] is True, info
+    assert info["rotation_degrees"] == 45, info
+    assert info["surround"] == "parallel", info
+    assert info["hyperlink_url"] == "https://example.invalid/page", info

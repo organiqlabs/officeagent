@@ -1385,6 +1385,57 @@ def test_image_set_properties_unknown_hori_orient_no_writes():
     graphic.setPropertyValue.assert_not_called()
 
 
+def _advanced_props_ctx(graphic):
+    ctx = TestingFactory.create_context(doc_type="writer")
+    psi = MagicMock()
+    psi.hasPropertyByName.return_value = True
+    graphic.getPropertySetInfo.return_value = psi
+    graphic.getSize.return_value = MagicMock(Width=100, Height=100)
+    undo_mgr = MagicMock()
+    undo_mgr.isLocked.return_value = False
+    undo_mgr.getAllUndoActionTitles.return_value = ["OfficeAgent: Set image properties"]
+    ctx.doc.getUndoManager = MagicMock(return_value=undo_mgr)
+    return ctx
+
+
+def test_image_set_properties_advanced_editing_applies():
+    graphic = MagicMock()
+    ctx = _advanced_props_ctx(graphic)
+    from types import SimpleNamespace
+
+    enum_calls = []
+
+    def fake_enum(group, member):
+        enum_calls.append((group, member))
+        return SimpleNamespace(value=member)
+
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic), patch("plugin.writer.images.images.uno.Enum", side_effect=fake_enum):
+        res = ImageSetProperties().execute(ctx, name="Pic", transparency=30, color_mode="greys", flip_vertical=True, rotation_degrees=45, surround="parallel", hyperlink_url="https://example.invalid/page", hyperlink_target="_blank")
+    assert ("com.sun.star.drawing.ColorMode", "GREYS") in enum_calls
+    assert ("com.sun.star.text.WrapTextMode", "PARALLEL") in enum_calls
+    assert res["status"] == "ok", res
+    calls = {call.args[0]: call.args[1] for call in graphic.setPropertyValue.call_args_list}
+    assert calls["Transparency"] == 30
+    assert calls["GraphicColorMode"].value == "GREYS"
+    assert calls["VertMirrored"] is True
+    assert calls["GraphicRotation"] == 450
+    assert calls["Surround"].value == "PARALLEL"
+    assert calls["HyperLinkURL"] == "https://example.invalid/page"
+    assert calls["HyperLinkTarget"] == "_blank"
+    assert set(res["updated"]) == {"transparency", "color_mode", "flip_vertical", "rotation", "surround", "hyperlink_url", "hyperlink_target"}
+
+
+@pytest.mark.parametrize("kwargs", [{"transparency": 101}, {"transparency": -1}, {"transparency": True}, {"rotation_degrees": 361}, {"rotation_degrees": -1}, {"color_mode": "sepia"}, {"surround": "optimal"}])
+def test_image_set_properties_rejects_bad_advanced_values(kwargs):
+    ctx = TestingFactory.create_context(doc_type="writer")
+    graphic = MagicMock()
+    with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic):
+        res = ImageSetProperties().execute(ctx, name="Pic", **kwargs)
+    assert res["status"] != "ok"
+    assert res.get("code") == "INVALID_PARAM"
+    graphic.setPropertyValue.assert_not_called()
+
+
 def test_image_set_properties_rollback_on_failure():
     ctx = TestingFactory.create_context(doc_type="writer")
     graphic = MagicMock()
