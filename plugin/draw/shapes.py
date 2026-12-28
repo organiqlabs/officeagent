@@ -771,19 +771,15 @@ def _apply_shape_flip(shape: Any, key: str, val: bool) -> None:
     uno.invoke(shape, "setPropertyValue", cast("Any", ("CustomShapeGeometry", prop_seq)))
 
 
-def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
-    """Helper to apply rich formatting properties to a shape. Returns list of failed property names."""
-    failed_props: list[str] = []
+def _apply_scalar_properties(shape: Any, kwargs: dict[str, Any], failed_props: list[str], table: tuple[tuple[str, str, Any], ...]) -> None:
+    """Apply the plain scalar entries in *table*: (tool param, UNO property, coerce)."""
+    for param, uno_prop, coerce in table:
+        if kwargs.get(param) is not None and hasattr(shape, uno_prop):
+            _try(failed_props, param, lambda p=uno_prop, src=param, c=coerce: shape.setPropertyValue(p, c(kwargs[src])))
 
-    # "text" in kwargs (not truthy) so paper-form fills can write "" or keep a Name-only edit.
-    if "text" in kwargs and shape_has_text(shape):
-        _try(failed_props, "text", lambda: _apply_shape_text(shape, kwargs))
 
-    stripped_name = _wanted_name(kwargs)
-    if stripped_name and hasattr(shape, "Name"):
-        _try(failed_props, "name", lambda: setattr(shape, "Name", stripped_name))
-
-    # Background/Fill Color
+def _apply_fill_properties(shape: Any, kwargs: dict[str, Any], failed_props: list[str]) -> None:
+    """Fill color/style, gradient, and transparence for one shape."""
     fill_color_set = False
     if kwargs.get("fill_color") not in (None, ""):
         fill_color = kwargs["fill_color"]
@@ -815,10 +811,11 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
 
             _try(failed_props, "gradient", lambda: _apply_shape_gradient(shape, rgb_stops, angle_deg))
 
-    if kwargs.get("transparency") is not None and hasattr(shape, "FillTransparence"):
-        _try(failed_props, "transparency", lambda: shape.setPropertyValue("FillTransparence", int(kwargs["transparency"])))
+    _apply_scalar_properties(shape, kwargs, failed_props, (("transparency", "FillTransparence", int),))
 
-    # Line Color
+
+def _apply_line_properties(shape: Any, kwargs: dict[str, Any], failed_props: list[str]) -> None:
+    """Line color/width/style/transparence for one shape."""
     if kwargs.get("line_color") not in (None, ""):
         color = parse_color_to_uno_int(kwargs["line_color"])
         if color is None:
@@ -826,9 +823,7 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
         else:
             _try(failed_props, "line_color", lambda: shape.setPropertyValue("LineColor", color))
 
-    # Line Width
-    if kwargs.get("line_width") is not None and hasattr(shape, "LineWidth"):
-        _try(failed_props, "line_width", lambda: shape.setPropertyValue("LineWidth", int(kwargs["line_width"])))
+    _apply_scalar_properties(shape, kwargs, failed_props, (("line_width", "LineWidth", int),))
 
     # Line Style (explicit line_style always applies; line_color / line_width only
     # turn an outline on when LineStyle is NONE so DASH outlines stay dashed).
@@ -838,24 +833,45 @@ def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
 
         _try(failed_props, "line_style", lambda: _apply_shape_line_style(shape, explicit_line_style, target_line_style))
 
-    if kwargs.get("line_transparency") is not None and hasattr(shape, "LineTransparence"):
-        _try(failed_props, "line_transparency", lambda: shape.setPropertyValue("LineTransparence", int(kwargs["line_transparency"])))
+    _apply_scalar_properties(shape, kwargs, failed_props, (("line_transparency", "LineTransparence", int),))
 
-    # Shadow and soft edge (stored even while Shadow is off)
-    if kwargs.get("shadow") is not None and hasattr(shape, "Shadow"):
-        _try(failed_props, "shadow", lambda: shape.setPropertyValue("Shadow", bool(kwargs["shadow"])))
+
+def _apply_shadow_properties(shape: Any, kwargs: dict[str, Any], failed_props: list[str]) -> None:
+    """Shadow and soft edge for one shape (stored even while Shadow is off)."""
+    _apply_scalar_properties(shape, kwargs, failed_props, (("shadow", "Shadow", bool),))
     if kwargs.get("shadow_color") not in (None, ""):
         shadow_color = parse_color_to_uno_int(kwargs["shadow_color"])
         if shadow_color is None or not hasattr(shape, "ShadowColor"):
             failed_props.append("shadow_color")
         else:
             _try(failed_props, "shadow_color", lambda: shape.setPropertyValue("ShadowColor", shadow_color))
-    if kwargs.get("shadow_blur") is not None and hasattr(shape, "ShadowBlur"):
-        _try(failed_props, "shadow_blur", lambda: shape.setPropertyValue("ShadowBlur", int(kwargs["shadow_blur"])))
-    if kwargs.get("shadow_transparence") is not None and hasattr(shape, "ShadowTransparence"):
-        _try(failed_props, "shadow_transparence", lambda: shape.setPropertyValue("ShadowTransparence", int(kwargs["shadow_transparence"])))
-    if kwargs.get("soft_edge_radius") is not None and hasattr(shape, "SoftEdgeRadius"):
-        _try(failed_props, "soft_edge_radius", lambda: shape.setPropertyValue("SoftEdgeRadius", int(kwargs["soft_edge_radius"])))
+    _apply_scalar_properties(
+        shape,
+        kwargs,
+        failed_props,
+        (
+            ("shadow_blur", "ShadowBlur", int),
+            ("shadow_transparence", "ShadowTransparence", int),
+            ("soft_edge_radius", "SoftEdgeRadius", int),
+        ),
+    )
+
+
+def _apply_shape_properties(shape: Any, kwargs: dict[str, Any]) -> list[str]:
+    """Helper to apply rich formatting properties to a shape. Returns list of failed property names."""
+    failed_props: list[str] = []
+
+    # "text" in kwargs (not truthy) so paper-form fills can write "" or keep a Name-only edit.
+    if "text" in kwargs and shape_has_text(shape):
+        _try(failed_props, "text", lambda: _apply_shape_text(shape, kwargs))
+
+    stripped_name = _wanted_name(kwargs)
+    if stripped_name and hasattr(shape, "Name"):
+        _try(failed_props, "name", lambda: setattr(shape, "Name", stripped_name))
+
+    _apply_fill_properties(shape, kwargs, failed_props)
+    _apply_line_properties(shape, kwargs, failed_props)
+    _apply_shadow_properties(shape, kwargs, failed_props)
 
     # Click action: DOCUMENT stores its URL in Hyperlink; BOOKMARK /
     # PROGRAM / MACRO store their target in the Bookmark property.
