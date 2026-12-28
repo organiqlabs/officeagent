@@ -1,7 +1,7 @@
 from plugin.framework.uno_context import enum_has_more
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import with_native_doc
-from plugin.writer.navigation import NavHeading, NavListRevisions, NavSurroundings
+from plugin.writer.navigation import NavHeading, NavListReferences, NavListRevisions, NavSurroundings
 from tests.writer.doc_builders import body_paragraphs, recording_as, reset_body
 from com.sun.star.awt import Point, Size
 from com.sun.star.text.TextContentAnchorType import AS_CHARACTER, AT_PAGE, AT_PARAGRAPH
@@ -267,3 +267,33 @@ def test_nav_list_revisions_uno(ctx, doc):
     assert by_type["Delete"]["paragraph_index"] == 1, res
     assert "datetime" in by_type["Insert"], res
     assert res["change_bar_paragraphs"] == [0, 1], res
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_nav_list_references_uno(ctx, doc):
+    reset_body(doc, ctx, "Intro clause.", "Definitions", "The Supplier shall deliver.", "See also: ")
+    text = doc.getText()
+    paras = body_paragraphs(text)
+    paras[1].setPropertyValue("ParaStyleName", "Heading 1")
+    cur = text.createTextCursorByRange(paras[1].getStart())
+    cur.gotoRange(paras[1].getEnd(), True)
+    mark = doc.createInstance("com.sun.star.text.Bookmark")
+    mark.setName("_Ref100")
+    text.insertTextContent(cur, mark, True)
+    end = text.createTextCursorByRange(paras[3].getEnd())
+    field = doc.createInstance("com.sun.star.text.TextField.GetReference")
+    field.setPropertyValue("ReferenceFieldSource", 2)
+    field.setPropertyValue("ReferenceFieldPart", 2)
+    field.setPropertyValue("SourceName", "_Ref100")
+    text.insertTextContent(end, field, False)
+    doc.getTextFields().refresh()
+
+    res = NavListReferences().execute(MockContext(doc, ctx))
+    assert res["status"] == "ok", res
+    assert res["count"] == 1, res
+    entry = res["references"][0]
+    assert entry["kind"] == "get" and entry["source_name"] == "_Ref100", res
+    assert entry["text"] == "Definitions", res
+    assert entry["paragraph_index"] == 3, res
+    assert entry["target_paragraph_index"] == 1, res

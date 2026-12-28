@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Callable
 
-from plugin.doc.text_helpers import held_redlines
+from plugin.doc.text_helpers import held_redlines, iter_elements
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
 from plugin.framework.errors import ToolExecutionError, make_tool_error, reraise_if_disposed, uno_read
 
@@ -125,6 +125,62 @@ class NavListRevisions(ToolWriterStructuralBase):
                 revisions.append(entry)
             change_bars = sorted({entry["paragraph_index"] for entry in revisions if entry["paragraph_index"] is not None})
             return {"count": len(revisions), "revisions": revisions, "change_bar_paragraphs": change_bars}
+
+        return _nav_result(_list)
+
+
+class NavListReferences(ToolWriterStructuralBase):
+    """List cross-reference fields (GetReference/SetReference) and where their targets sit."""
+
+    name: str | None = "nav_list_references"
+    is_mutation: bool | None = False
+    description: str = "List the document's cross-references: every GetReference and SetReference text field with its source name, displayed text, reference_source/field_part codes, and the paragraph it sits in. For a bookmark-sourced GetReference, target_paragraph_index is the paragraph holding the target bookmark (target_missing when the bookmark is gone). Read-only; refresh fields with field_update_all and insert references with field_insert."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        def _list() -> dict[str, Any]:
+            doc = ctx.doc
+            ranges = ctx.services.document.get_paragraph_ranges(doc)
+            text_obj = doc.getText()
+            bookmarks = doc.getBookmarks()
+            references: list[dict[str, Any]] = []
+            for field in iter_elements(doc.getTextFields().createEnumeration()):
+                services = uno_read(lambda: tuple(field.getSupportedServiceNames()), ())
+                kind = None
+                for service in services:
+                    if str(service).endswith("GetReference"):
+                        kind = "get"
+                        break
+                    if str(service).endswith("SetReference"):
+                        kind = "set"
+                if kind is None:
+                    continue
+                anchor = uno_read(lambda: field.getAnchor(), None)
+                source_name = str(uno_read(lambda: field.getPropertyValue("SourceName"), "") or "")
+                entry: dict[str, Any] = {
+                    "kind": kind,
+                    "source_name": source_name,
+                    "text": str(uno_read(lambda: field.getPresentation(False), "") or uno_read(lambda: field.getPresentation(True), "") or ""),
+                    "paragraph_index": ctx.services.document.find_paragraph_for_range(anchor, ranges, text_obj) if anchor is not None else None,
+                }
+                if kind == "get":
+                    source_kind = uno_read(lambda: field.getPropertyValue("ReferenceFieldSource"), None)
+                    if isinstance(source_kind, int) and not isinstance(source_kind, bool):
+                        entry["reference_source"] = source_kind
+                    part = uno_read(lambda: field.getPropertyValue("ReferenceFieldPart"), None)
+                    if isinstance(part, int) and not isinstance(part, bool):
+                        entry["field_part"] = part
+                    # ReferenceFieldSource 2 is BOOKMARK (probed: GetReference to a heading bookmark).
+                    if source_kind == 2:
+                        if bookmarks is not None and uno_read(lambda: bookmarks.hasByName(source_name), False):
+                            target_anchor = uno_read(lambda: bookmarks.getByName(source_name).getAnchor(), None)
+                            entry["target_paragraph_index"] = ctx.services.document.find_paragraph_for_range(target_anchor, ranges, text_obj) if target_anchor is not None else None
+                        else:
+                            entry["target_paragraph_index"] = None
+                            entry["target_missing"] = True
+                references.append(entry)
+            return {"count": len(references), "references": references}
 
         return _nav_result(_list)
 
