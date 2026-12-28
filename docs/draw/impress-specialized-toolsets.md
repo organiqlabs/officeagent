@@ -664,4 +664,3 @@ Review row 14 is keep-as-is, with no work: the undo stack is shared with the use
 - `[idea M few]` Let `delegate` accept structured refs (`page`, `shape_name`, `range`) instead of prose conventions in `task`. (§ 9. Future ideas (from Opus prompt review, Nov 2026))
 - `[idea M few]` Replace keyword routing rules with a redirect error returned when a delegation uses the wrong domain. (§ 9. Future ideas (from Opus prompt review, Nov 2026))
 - `[idea L few]` Deliver peer results automatically at turn end and block extra tool calls while waiting, instead of relying on model memory for the protocol. (§ 9. Future ideas (from Opus prompt review, Nov 2026))
-- `[feature S few]` Draw cannot reach the document-property tools, because the `fields` domain is Writer-only `[4687]`.
