@@ -254,8 +254,31 @@ def cell_hosted_table_names(cell: Any) -> list[str]:
     return names
 
 
+def _range_within_one_paragraph(text_obj: Any, text_range: Any) -> bool:
+    """True when both range endpoints lie inside one direct paragraph of *text_obj*.
+
+    ``compareRegionStarts`` (SwXText::ComparePositions, sw/source/core/unocore/unotext.cxx)
+    returns 1 when the first range starts before the second, 0 when equal, -1 when
+    after — so containment is ``start`` not-before the paragraph start and ``end``
+    not-after the paragraph end.
+    """
+    start, end = text_range.getStart(), text_range.getEnd()
+    for element in iter_elements(uno_read(lambda: text_obj.createEnumeration(), None)):
+        if not supports_service(element, "com.sun.star.text.Paragraph"):
+            continue
+        if text_obj.compareRegionStarts(start, element.getStart()) <= 0 and text_obj.compareRegionStarts(end, element.getEnd()) >= 0:
+            return True
+    return False
+
+
 def raise_if_range_hosts_nested_table(text_range: Any) -> None:
-    """Refuse a rewrite that would setString a host cell (wipes nested tables)."""
+    """Refuse a rewrite spanning a nested table in its host cell (setString on the cell wipes it).
+
+    A range contained in one direct host paragraph is surgical: the write touches
+    only that paragraph's text, so the nested table sibling stays untouched (probed:
+    a cursor spanning words inside the paragraph leaves the table intact). Ranges
+    crossing a nested table, or covering the whole cell, still refuse.
+    """
 
     def host_text() -> Any:
         text_obj = text_range.getText()
@@ -264,10 +287,10 @@ def raise_if_range_hosts_nested_table(text_range: Any) -> None:
 
     text_obj = uno_read(host_text, FAILED)
     hosted = [] if text_obj is FAILED else cell_hosted_table_names(text_obj)
-    if not hosted:
+    if not hosted or _range_within_one_paragraph(text_obj, text_range):
         return
 
-    raise ToolExecutionError("This range is in a table cell that contains nested table(s) %s. Use table_set_cell for the host cell's own paragraphs, or edit those tables by name." % ", ".join(hosted), code="NESTED_TABLE_IN_CELL")
+    raise ToolExecutionError("This range is in a table cell that contains nested table(s) %s and spans one of them. Use table_set_cell for the host cell's own paragraphs, or edit those tables by name." % ", ".join(hosted), code="NESTED_TABLE_IN_CELL")
 
 
 def cell_plain_siblings(cell: Any, state: DeletionState) -> str:

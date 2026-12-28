@@ -292,6 +292,92 @@ def test_users_touching_tables_are_left_alone_uno(ctx: Any, doc: Any) -> None:
     assert body_structure(doc.getText()) == ["TextTable", "TextTable", "Paragraph:x", "TextTable", "Paragraph:"]
 
 
+def _host_cell(doc: Any) -> tuple[Any, Any]:
+    """Outer cell holding 'Seller shall pay the fee.', a nested table, then 'Buyer pays too.'."""
+    outer = insert_named_table(doc, "Outer", 1, 1)
+    cell = outer.getCellByName("A1")
+    cur = cell.createTextCursor()
+    cell.insertString(cur, "Seller shall pay the fee.", False)
+    cell.insertControlCharacter(cur, PARAGRAPH_BREAK, False)
+    insert_named_table(doc, "Inner", 1, 1, {"A1": "inner cell"}, at=cur)
+    cur.gotoEnd(False)
+    cell.insertString(cur, "Buyer pays too.", False)
+    return outer, cell
+
+
+_HOST_SHAPE = ["Paragraph:Seller shall pay the fee.", "TextTable", "Paragraph:Buyer pays too."]
+
+
+def _assert_host_intact(doc: Any, cell: Any, first: str) -> None:
+    assert body_structure(cell) == [f"Paragraph:{first}", "TextTable", "Paragraph:Buyer pays too."]
+    assert doc.getTextTables().getByName("Inner").getCellByName("A1").getString() == "inner cell"
+
+
+def _search(ctx: Any, doc: Any, old: str, content: str) -> dict[str, Any]:
+    return ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="search", old_content=old, content=content)
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_search_replace_inside_host_paragraph_keeps_nested_table_uno(ctx: Any, doc: Any) -> None:
+    """Plain, inline-HTML and block replacements inside one host paragraph leave the nested table alone."""
+    for content, first in (
+        ("must", "Seller must pay the fee."),
+        ("<strong>must</strong>", "Seller must pay the fee."),
+        ("<p>must</p>", "Seller must pay the fee."),
+    ):
+        _outer, cell = _host_cell(doc)
+        assert body_structure(cell) == _HOST_SHAPE
+        res = _search(ctx, doc, "shall", content)
+        assert res.get("status") == "ok", res
+        _assert_host_intact(doc, cell, first)
+        doc.getText().removeTextContent(_outer)
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_recorded_search_replace_inside_host_paragraph_keeps_nested_table_uno(ctx: Any, doc: Any) -> None:
+    _outer, cell = _host_cell(doc)
+    doc.setPropertyValue("RecordChanges", True)
+    try:
+        res = _search(ctx, doc, "shall", "must")
+    finally:
+        doc.setPropertyValue("RecordChanges", False)
+    assert res.get("status") == "ok", res
+    accept_all_changes(doc, ctx)
+    _assert_host_intact(doc, cell, "Seller must pay the fee.")
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_selection_replace_inside_host_paragraph_keeps_nested_table_uno(ctx: Any, doc: Any) -> None:
+    _outer, cell = _host_cell(doc)
+    sel = cell.createTextCursorByRange(cell.getStart())
+    sel.goRight(len("Seller "), False)
+    sel.goRight(len("shall"), True)
+    doc.getCurrentController().getViewCursor().gotoRange(sel, False)
+    res = ApplyDocumentContent().execute(native_writer_tool_context(doc, ctx), target="selection", content="<strong>must</strong>")
+    assert res.get("status") == "ok", res
+    _assert_host_intact(doc, cell, "Seller must pay the fee.")
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_search_replace_inside_frame_in_host_cell_uno(ctx: Any, doc: Any) -> None:
+    """Frame text in a host cell is its own XText: a search there keeps the nested table."""
+    _outer, cell = _host_cell(doc)
+    frame = doc.createInstance("com.sun.star.text.TextFrame")
+    fcur = cell.createTextCursorByRange(cell.getStart())
+    fcur.goRight(6, False)
+    cell.insertTextContent(fcur, frame, True)
+    frame.getText().setString("frame words here")
+    res = _search(ctx, doc, "words", "terms")
+    assert res.get("status") == "ok", res
+    assert frame.getText().getString() == "frame terms here"
+    assert body_structure(cell) == _HOST_SHAPE
+    assert doc.getTextTables().getByName("Inner").getCellByName("A1").getString() == "inner cell"
+
+
 @native_test
 @with_native_doc("writer", reuse=False)
 def test_adjacent_header_footer_tables_stay_apart_in_docx_uno(ctx: Any, doc: Any) -> None:

@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 from com.sun.star.style.BreakType import NONE as BREAK_NONE, PAGE_BEFORE
 
-from plugin.framework.errors import is_disposal
-from plugin.writer.table_nesting import cell_hosted_table_names, cell_plain_siblings, ensure_beginning_paragraph, set_host_paragraphs
+from plugin.framework.errors import ToolExecutionError, is_disposal
+from plugin.writer.table_nesting import cell_hosted_table_names, cell_plain_siblings, ensure_beginning_paragraph, raise_if_range_hosts_nested_table, set_host_paragraphs
 from plugin.tests.testing_utils import DisposedException, FakeUnoEnum
 
 
@@ -32,9 +32,16 @@ class _Paragraph:
     def __init__(self, text: str = "", portions: list[Any] | None = None):
         self._text = text
         self._portions = list(portions) if portions is not None else None
+        self._span: tuple[int, int] | None = None
 
     def supportsService(self, name: str) -> bool:
         return name == "com.sun.star.text.Paragraph"
+
+    def getStart(self) -> Any:
+        return _Pos(self._span[0]) if self._span else object()
+
+    def getEnd(self) -> Any:
+        return _Pos(self._span[1]) if self._span else object()
 
     def getString(self) -> str:
         return self._text
@@ -73,6 +80,27 @@ class _Frame:
         return SimpleNamespace(createEnumeration=lambda: FakeUnoEnum(self._elements))
 
 
+class _Pos:
+    def __init__(self, at: int):
+        self.at = at
+
+
+class _GuardRange:
+    def __init__(self, text: Any, start: int, end: int):
+        self._text = text
+        self._start = _Pos(start)
+        self._end = _Pos(end)
+
+    def getText(self) -> Any:
+        return self._text
+
+    def getStart(self) -> Any:
+        return self._start
+
+    def getEnd(self) -> Any:
+        return self._end
+
+
 class _Cell:
     def __init__(self, elements: list[Any] | None = None):
         self._elements = list(elements or [])
@@ -80,11 +108,41 @@ class _Cell:
     def createEnumeration(self) -> FakeUnoEnum:
         return FakeUnoEnum(self._elements)
 
+    def createTextCursorByRange(self, _range: Any) -> Any:
+        return SimpleNamespace(getPropertyValue=lambda _key: object())
+
+    def compareRegionStarts(self, a: Any, b: Any) -> int:
+        # SwXText::ComparePositions: 1 when the first starts before the second.
+        return 1 if a.at < b.at else -1 if a.at > b.at else 0
+
     def getStart(self) -> Any:
         return object()
 
     def insertString(self, _cursor: Any, text: str, _absorb: bool = False) -> None:
         self._elements.insert(0, _Paragraph(text))
+
+
+def _guard_cell() -> _Cell:
+    p1 = _Paragraph("before")
+    p1._span = (0, 10)
+    p2 = _Paragraph("after")
+    p2._span = (20, 30)
+    return _Cell([p1, _Table("Inner"), p2])
+
+
+def test_host_guard_allows_range_within_one_host_paragraph() -> None:
+    cell = _guard_cell()
+    raise_if_range_hosts_nested_table(_GuardRange(cell, 2, 5))
+    raise_if_range_hosts_nested_table(_GuardRange(cell, 22, 28))
+    raise_if_range_hosts_nested_table(_GuardRange(cell, 0, 10))
+
+
+def test_host_guard_refuses_ranges_spanning_the_nested_table() -> None:
+    cell = _guard_cell()
+    for start, end in ((2, 25), (0, 30), (10, 20)):
+        with pytest.raises(ToolExecutionError) as exc_info:
+            raise_if_range_hosts_nested_table(_GuardRange(cell, start, end))
+        assert exc_info.value.code == "NESTED_TABLE_IN_CELL"
 
 
 def test_host_read_skips_frame_text() -> None:
