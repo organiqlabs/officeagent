@@ -3827,3 +3827,24 @@ def test_table_format_cell_refuses_protected_cell_uno(ctx, doc):
     tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
     res = TableFormatCell().execute(tool_ctx, name="ProtFmt", cell="A1", background="#112233")
     assert res["status"] == "error" and res["code"] == "CELLS_PROTECTED", res
+
+
+@native_test
+@with_native_doc("writer")
+def test_table_format_cell_borders_uno(ctx, doc):
+    tbl = insert_named_table(doc, "BordTbl", 1, 1, {"A1": "x"})
+    tool_ctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    cell = tbl.getCellByName("A1")
+    assert cell.getPropertyValue("TopBorder").LineWidth == 18
+
+    res = TableFormatCell().execute(tool_ctx, name="BordTbl", cell="A1", borders={"top": {"Color": "#FF0000", "LineWidth": 100}, "left": None})
+    assert res["status"] == "ok", res
+    top = cell.getPropertyValue("TopBorder")
+    assert top.Color == 0xFF0000 and top.LineWidth > 90, (top.Color, top.LineWidth)
+    assert cell.getPropertyValue("LeftBorder").LineWidth == 0
+    assert res["borders"]["top"]["color"] == "#FF0000"
+    assert res["borders"]["left"]["line_width"] == 0
+
+    doc.getUndoManager().undo()
+    assert cell.getPropertyValue("TopBorder").LineWidth == 18
+    assert cell.getPropertyValue("LeftBorder").LineWidth == 18

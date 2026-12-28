@@ -919,11 +919,18 @@ def test_split_cell_parts_out_of_range(parts):
 
 
 def _formatting_ctx(recorded):
+    def _get(prop):
+        if prop == "IsProtected":
+            return False
+        if prop.endswith("Border"):
+            return SimpleNamespace(Color=0xFF0000, LineWidth=101, LineStyle=0)
+        return None
+
     class _FormattingTable(FakeTable):
         def getCellByName(self, unused_name):
             return SimpleNamespace(
                 getString=lambda: "x",
-                getPropertyValue=lambda prop: False if prop == "IsProtected" else None,
+                getPropertyValue=_get,
                 setPropertyValue=lambda key, value: recorded.__setitem__(key, value),
             )
 
@@ -958,6 +965,40 @@ def test_format_cell_unknown_cell_lists_cells():
     res = TableFormatCell().execute(_formatting_ctx({}), name="T", cell="Z9", background="#112233")
     assert res["status"] == "error"
     assert "Its cells are" in res["message"]
+
+
+def test_format_cell_borders_set_and_clear():
+    from unittest.mock import patch
+
+    recorded = {}
+
+    def fake_struct(prop, _struct_name, value):
+        return ("struct", prop, value)
+
+    with patch("plugin.writer.specialized.tables.dict_to_uno_struct", side_effect=fake_struct):
+        res = TableFormatCell().execute(_formatting_ctx(recorded), name="T", cell="A1", borders={"top": {"Color": "#FF0000", "LineWidth": 100}, "left": None})
+    assert res["status"] == "ok", res
+    assert recorded["TopBorder"] == ("struct", "TopBorder", {"Color": "#FF0000", "LineWidth": 100})
+    assert recorded["LeftBorder"] == ("struct", "LeftBorder", {})
+    assert res["borders"]["top"] == {"color": "#FF0000", "line_width": 101, "line_style": 0}
+    assert set(res["borders"]) == {"top", "left"}
+
+
+@pytest.mark.parametrize("borders", [{}, {"middle": {}}, {"top": "red"}])
+def test_format_cell_borders_reject_bad_shape(borders):
+    res = TableFormatCell().execute(_formatting_ctx({}), name="T", cell="A1", borders=borders)
+    assert res["status"] == "error"
+    assert res["code"] == "INVALID_PARAM"
+
+
+def test_format_cell_borders_reject_bad_field():
+    from unittest.mock import patch
+
+    with patch("plugin.writer.specialized.tables.dict_to_uno_struct", side_effect=ValueError("TopBorder has no field 'Bogus'")):
+        res = TableFormatCell().execute(_formatting_ctx({}), name="T", cell="A1", borders={"top": {"Bogus": 1}})
+    assert res["status"] == "error"
+    assert res["code"] == "INVALID_PARAM"
+    assert "Bogus" in res["message"]
 
 
 def test_merge_cells_reports_lo_refusal():

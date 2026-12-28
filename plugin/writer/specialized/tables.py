@@ -58,6 +58,7 @@ from ..table_redlines import (
     starts_with_row_insertion_anchor,
     struck_delete_count,
 )
+from ..style_values import dict_to_uno_struct
 from ..target_resolver import request_selection_range
 
 log = logging.getLogger("writeragent.writer.specialized.tables")
@@ -956,18 +957,20 @@ class TableSplitCell(ToolWriterTableBase):
 
 
 class TableFormatCell(ToolWriterTableBase):
-    """Format one Writer table cell: background color and vertical alignment."""
+    """Format one Writer table cell: background, vertical alignment and borders."""
 
     name: str | None = "table_format_cell"
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
     is_mutation: bool | None = True
     description: str = (
-        "Format ONE cell of a Writer table (addressed A1-style, e.g. 'B2'): its background and its "
-        "vertical alignment. Pass background as a hex color like '#336699', or 'none'/'transparent' "
-        "to clear the fill; pass vertical_alignment as top, center or bottom. At least one of the "
-        "two is required. Cell text is not changed (use table_set_cell for text). The change is one "
-        "Ctrl+Z undo step and is not a tracked change even while changes are recorded. "
-        "Refuses a protected cell or one in a protected section."
+        "Format ONE cell of a Writer table (addressed A1-style, e.g. 'B2'): its background, its "
+        "vertical alignment and its borders. Pass background as a hex color like '#336699', or "
+        "'none'/'transparent' to clear the fill; vertical_alignment as top, center or bottom; "
+        "borders as per-side BorderLine2 objects keyed top/bottom/left/right (Color is a hex "
+        "string or -1, LineWidth is in 1/100 mm), with null clearing that side. At least one of "
+        "background, vertical_alignment or borders is required. Cell text is not changed (use "
+        "table_set_cell for text). The change is one Ctrl+Z undo step and is not a tracked change "
+        "even while changes are recorded. Refuses a protected cell or one in a protected section."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
@@ -976,6 +979,7 @@ class TableFormatCell(ToolWriterTableBase):
             "cell": {"type": "string", "description": "A1-style cell address from cell_names."},
             "background": {"type": "string", "description": "Hex color like '#336699', or 'none'/'transparent' to clear the fill."},
             "vertical_alignment": enum_param(["top", "center", "bottom"], "Where the cell text sits vertically."),
+            "borders": {"type": "object", "description": "Per-side BorderLine2 objects keyed top/bottom/left/right, e.g. {\"top\": {\"Color\": \"#FF0000\", \"LineWidth\": 100}, \"left\": null} (null clears that side). Color is a hex string or -1; LineWidth is in 1/100 mm."},
         },
         "required": ["name", "cell"],
     }
@@ -985,8 +989,9 @@ class TableFormatCell(ToolWriterTableBase):
         cell_raw = kwargs["cell"].strip()
         background = kwargs.get("background")
         vertical_alignment = kwargs.get("vertical_alignment")
-        if background is None and vertical_alignment is None:
-            return self._tool_error("Pass background and/or vertical_alignment to change.", code="INVALID_PARAM")
+        borders = kwargs.get("borders")
+        if background is None and vertical_alignment is None and borders is None:
+            return self._tool_error("Pass background, vertical_alignment and/or borders to change.", code="INVALID_PARAM")
         fill: int | None = None
         clear_fill = False
         if background is not None:
@@ -998,6 +1003,22 @@ class TableFormatCell(ToolWriterTableBase):
                 fill = parse_color_to_uno_int(background)
                 if fill is None:
                     return self._tool_error("background '%s' is not a color; use a hex color like '#336699', or 'none'/'transparent' to clear the fill." % background, code="INVALID_PARAM")
+        border_structs: dict[str, Any] = {}
+        if borders is not None:
+            if not isinstance(borders, dict) or not borders:
+                return self._tool_error("borders must be an object keyed by side (top, bottom, left, right); null clears a side.", code="INVALID_PARAM")
+            for side, spec in borders.items():
+                prop = {"top": "TopBorder", "bottom": "BottomBorder", "left": "LeftBorder", "right": "RightBorder"}.get(str(side).strip().lower())
+                if prop is None:
+                    return self._tool_error("borders key '%s' is not a side; use top, bottom, left or right." % side, code="INVALID_PARAM")
+                if spec is not None and not isinstance(spec, dict):
+                    return self._tool_error("borders.%s must be a BorderLine2 object or null to clear that side." % side, code="INVALID_PARAM")
+                try:
+                    # An empty BorderLine2 is the cleared side (probed: exports as border-*: none);
+                    # a dict sets the given fields on a fresh struct via the shared style converter.
+                    border_structs[prop] = dict_to_uno_struct(prop, "com.sun.star.table.BorderLine2", spec if isinstance(spec, dict) else {})
+                except ValueError as ve:
+                    return self._tool_error(str(ve), code="INVALID_PARAM")
         try:
             table, (cell_name,) = _resolve_writer_cells(ctx.doc, name, [cell_raw])
         except ValueError as ve:
@@ -1016,6 +1037,8 @@ class TableFormatCell(ToolWriterTableBase):
                 # CellVertOrientation values (NONE=0, TOP=1, CENTER=2, BOTTOM=3), probed by
                 # set/readback on the cell: the enum type name does not resolve in PyUNO here.
                 cell.setPropertyValue("VertOrient", {"top": 1, "center": 2, "bottom": 3}[str(vertical_alignment).lower()])
+            for prop, border in border_structs.items():
+                cell.setPropertyValue(prop, border)
 
         with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Format table cell")):
             _apply()
@@ -1024,6 +1047,14 @@ class TableFormatCell(ToolWriterTableBase):
             result["background"] = None if clear_fill else "#%06X" % fill if fill is not None else None
         if vertical_alignment is not None:
             result["vertical_alignment"] = str(vertical_alignment).lower()
+        if border_structs:
+            sides = {"TopBorder": "top", "BottomBorder": "bottom", "LeftBorder": "left", "RightBorder": "right"}
+            reported: dict[str, Any] = {}
+            for prop in border_structs:
+                line = cell.getPropertyValue(prop)
+                color = line.Color
+                reported[sides[prop]] = {"color": "#%06X" % color if isinstance(color, int) and color >= 0 else None, "line_width": line.LineWidth, "line_style": line.LineStyle}
+            result["borders"] = reported
         flag_untracked(result, ctx.doc, _("LibreOffice does not record table-cell formatting as a tracked change, so the cell was formatted directly and rejecting changes does not undo it (Ctrl+Z does). Tell the user."))
         return result
 
