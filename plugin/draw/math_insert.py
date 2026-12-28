@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 import uno
 from com.sun.star.awt import Point, Size
 
+from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.draw.base import DRAW_PAGE_PROPERTY, DRAW_REQUIRED_PAGE_PROPERTY, ToolDrawMathBase
 from plugin.draw.bridge import DrawBridge
 from plugin.draw.shapes import _lookup_ref
@@ -109,6 +110,14 @@ def _try_ole_shape_content_size_hmm(shape: Any) -> tuple[int, int] | None:
             raise
         log.debug("math_insert: getVisualAreaSize path failed", exc_info=True)
     return None
+
+
+def _fit_math_shape_size(shape: Any, starmath: str, formula: str) -> tuple[int, int]:
+    """Clamped (width, height) in 1/100 mm for a Math shape after its Formula was set."""
+    # A real formula can be narrower than the minimum box (a stacked fraction is about
+    # 499 x 2069 hmm), so keep the measured pair and clamp each side.
+    w, h = _try_ole_shape_content_size_hmm(shape) or _heuristic_size_hmm(starmath or formula)
+    return max(_MIN_W_HMM, min(_MAX_W_HMM, w)), max(_MIN_H_HMM, min(_MAX_H_HMM, h))
 
 
 def _heuristic_size_hmm(formula: str) -> tuple[int, int]:
@@ -218,10 +227,7 @@ class InsertMathDraw(ToolDrawMathBase):
                 raise RuntimeError("Math OLE model is not available on this build.")
             model.Formula = res.starmath
 
-            # A real formula can be narrower than the minimum box (a stacked fraction is about 499 x 2069 hmm), so keep the measured pair and clamp each side below.
-            w, h = _try_ole_shape_content_size_hmm(shape) or _heuristic_size_hmm(res.starmath or formula)
-            w = max(_MIN_W_HMM, min(_MAX_W_HMM, w))
-            h = max(_MIN_H_HMM, min(_MAX_H_HMM, h))
+            w, h = _fit_math_shape_size(shape, res.starmath or "", formula)
             shape.setSize(Size(w, h))
             shape_name = ensure_shape_name(page, shape)
         except Exception as exc:
@@ -278,3 +284,52 @@ class MathShapeList(ToolDrawMathBase):
                 if _is_math_shape(shape):
                     formulas.append(_math_shape_entry(page, shape, index, batch))
         return {"status": "ok", "page": actual_idx, "count": len(formulas), "formulas": formulas}
+
+
+class MathShapeUpdate(ToolDrawMathBase):
+    """Replace one existing Math OLE shape's formula in place and refit its size."""
+
+    name: str | None = "math_shape_update"
+    description: str = "Replace the formula of ONE existing LibreOffice Math object on a Draw/Impress page (by shape index or Name from math_shape_list): set its Formula from new LaTeX (default) or MathML, then refit the shape size from the new formula's visual area. Position is unchanged."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "shape": {"type": ["integer", "string"], "description": "Index or Name of the Math shape."},
+            "page": DRAW_PAGE_PROPERTY,
+            "formula_type": {"type": "string", "enum": ["latex", "mathml"], "default": "latex", "description": "Whether formula is LaTeX (converted via LO) or MathML."},
+            "formula": {"type": "string", "description": "New LaTeX or MathML formula text, per formula_type."},
+        },
+        "required": ["shape", "formula"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        formula: str = str(kwargs.get("formula") or "").strip()
+        if not formula:
+            return self._tool_error("formula must be a non-empty string.")
+        formula_type = str(kwargs.get("formula_type") or "latex").strip().lower()
+        uno_ctx = getattr(ctx, "ctx", ctx)
+        if formula_type == "latex":
+            res = convert_latex_to_starmath(uno_ctx, formula, display_block=bool(_DISPLAY_BLOCK_RE.search(formula)))
+        elif formula_type == "mathml":
+            res = convert_mathml_to_starmath(uno_ctx, formula)
+        else:
+            return self._tool_error("formula_type must be 'latex' or 'mathml'.")
+        if not res.ok:
+            detail = (res.error_message or "").strip() or "unknown_error"
+            return self._tool_error(f"Failed to convert math expression: {detail}", conversion_detail=detail)
+        page, actual_idx = DrawBridge(ctx.doc).resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
+        shape, index, err = _resolve_math_shape(page, kwargs["shape"])
+        if err is not None:
+            return err
+        assert shape is not None
+        model = getattr(shape, "Model", None)
+        if model is None or not hasattr(model, "Formula"):
+            return self._tool_error("Math OLE model is not available on this shape.", code="MATH_MODEL_UNAVAILABLE")
+        with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Update math formula")):
+            model.Formula = res.starmath
+            w, h = _fit_math_shape_size(shape, res.starmath or "", formula)
+            shape.setSize(Size(w, h))
+        with MathExportBatch(getattr(ctx, "ctx", ctx)) as batch:
+            entry = _math_shape_entry(page, shape, index, batch)
+        return {"status": "ok", "page": actual_idx, **entry}

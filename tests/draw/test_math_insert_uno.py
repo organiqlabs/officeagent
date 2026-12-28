@@ -122,4 +122,15 @@ def test_math_shape_get_and_list_uno(ctx, doc):
     refused = refused if isinstance(refused, dict) else json.loads(refused)
     assert refused["status"] == "error" and refused["code"] == "NOT_MATH_SHAPE", refused
 
+    old_height = got["height"]
+    updated = get_tools().execute("math_shape_update", tctx, shape=data["name"], page=0, formula_type="latex", formula=r"\frac{a}{\frac{b}{\frac{c}{d}}}")
+    updated = updated if isinstance(updated, dict) else json.loads(updated)
+    assert updated["status"] == "ok", updated
+    assert "frac" in updated["starmath"], updated
+    assert updated["height"] > old_height, (old_height, updated)
+
+    bad_update = get_tools().execute("math_shape_update", tctx, shape="PlainRect", page=0, formula="x+1")
+    bad_update = bad_update if isinstance(bad_update, dict) else json.loads(bad_update)
+    assert bad_update["status"] == "error" and bad_update["code"] == "NOT_MATH_SHAPE", bad_update
+
     mark_windows_math_ole_doc(doc)
