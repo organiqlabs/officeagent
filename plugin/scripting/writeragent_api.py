@@ -342,7 +342,13 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                       'mail_merge_list_sources',
                       'mail_merge_register_source',
                       'mail_merge_run'],
-    'math': ['math_insert', 'math_list', 'math_plot', 'math_replace'],
+    'math': [   'math_insert',
+                'math_list',
+                'math_plot',
+                'math_replace',
+                'math_shape_get',
+                'math_shape_list',
+                'math_shape_update'],
     'page': [   'page_get_columns',
                 'page_get_header_footer_text',
                 'page_get_style_properties',
@@ -609,6 +615,9 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'math_plot': ('math', 'plot'),
     'math_replace': ('math', 'replace'),
     'math_run_symbolic': ('math', 'run_symbolic'),
+    'math_shape_get': ('math', 'shape_get'),
+    'math_shape_list': ('math', 'shape_list'),
+    'math_shape_update': ('math', 'shape_update'),
     'measure_shape_get': ('draw', 'measure_shape_get'),
     'measure_shape_insert': ('draw', 'measure_shape_insert'),
     'measure_shape_update': ('draw', 'measure_shape_update'),
@@ -2579,6 +2588,34 @@ class _MathProxy:
             display_block (optional): Writer only: insert as display (block) math.
         """
         return _result(call_host_tool("math_run_symbolic", helper=helper, params=params, task_hint=task_hint, display_block=display_block))
+
+    def shape_get(self, shape: int | str, *, page: int | None = None) -> _Item:
+        """Read one LibreOffice Math formula object on a Draw/Impress page (by shape index or Name): its StarMath command string, LaTeX form (latex_error when conversion failed), position and size in 1/100 mm. Use math_shape_update to change the formula.
+
+        Args:
+            shape (required): Index or Name of the Math shape.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+        """
+        return _result(call_host_tool("math_shape_get", shape=shape, page=page))
+
+    def shape_list(self, *, page: int | None = None) -> _Item:
+        """List every LibreOffice Math formula object on a Draw/Impress page: index, name, StarMath, LaTeX form, position and size (1/100 mm) for each. Defaults to the active page.
+
+        Args:
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+        """
+        return _result(call_host_tool("math_shape_list", page=page))
+
+    def shape_update(self, shape: int | str, formula: str, *, page: int | None = None, formula_type: str = 'latex') -> _Item:
+        """Replace the formula of ONE existing LibreOffice Math object on a Draw/Impress page (by shape index or Name from math_shape_list): set its Formula from new LaTeX (default) or MathML, then refit the shape size from the new formula's visual area. Position is unchanged.
+
+        Args:
+            shape (required): Index or Name of the Math shape.
+            formula (required): New LaTeX or MathML formula text, per formula_type.
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
+            formula_type (optional): Whether formula is LaTeX (converted via LO) or MathML. One of: latex, mathml.
+        """
+        return _result(call_host_tool("math_shape_update", shape=shape, page=page, formula_type=formula_type, formula=formula))
 
 math = _MathProxy()
 
