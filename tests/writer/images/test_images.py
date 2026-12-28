@@ -1410,7 +1410,7 @@ def test_image_set_properties_advanced_editing_applies():
         return SimpleNamespace(value=member)
 
     with patch("plugin.doc.visual_helpers.get_graphic_object_by_name", return_value=graphic), patch("plugin.writer.images.images.uno.Enum", side_effect=fake_enum):
-        res = ImageSetProperties().execute(ctx, name="Pic", transparency=30, color_mode="greys", flip_vertical=True, rotation_degrees=45, surround="parallel", hyperlink_url="https://example.invalid/page", hyperlink_target="_blank")
+        res = ImageSetProperties().execute(ctx, name="Pic", transparency=30, color_mode="greys", flip_vertical=True, rotation_degrees=45, surround="parallel", hyperlink_url="https://example.invalid/page", hyperlink_target="_blank", adjust_contrast=-20, adjust_luminance=10)
     assert ("com.sun.star.drawing.ColorMode", "GREYS") in enum_calls
     assert ("com.sun.star.text.WrapTextMode", "PARALLEL") in enum_calls
     assert res["status"] == "ok", res
@@ -1422,10 +1422,12 @@ def test_image_set_properties_advanced_editing_applies():
     assert calls["Surround"].value == "PARALLEL"
     assert calls["HyperLinkURL"] == "https://example.invalid/page"
     assert calls["HyperLinkTarget"] == "_blank"
-    assert set(res["updated"]) == {"transparency", "color_mode", "flip_vertical", "rotation", "surround", "hyperlink_url", "hyperlink_target"}
+    assert calls["AdjustContrast"] == -20
+    assert calls["AdjustLuminance"] == 10
+    assert set(res["updated"]) == {"transparency", "color_mode", "flip_vertical", "rotation", "surround", "hyperlink_url", "hyperlink_target", "adjust_contrast", "adjust_luminance"}
 
 
-@pytest.mark.parametrize("kwargs", [{"transparency": 101}, {"transparency": -1}, {"transparency": True}, {"rotation_degrees": 361}, {"rotation_degrees": -1}, {"color_mode": "sepia"}, {"surround": "optimal"}])
+@pytest.mark.parametrize("kwargs", [{"transparency": 101}, {"transparency": -1}, {"transparency": True}, {"rotation_degrees": 361}, {"rotation_degrees": -1}, {"color_mode": "sepia"}, {"surround": "optimal"}, {"adjust_contrast": 101}, {"adjust_red": -101}, {"adjust_blue": True}])
 def test_image_set_properties_rejects_bad_advanced_values(kwargs):
     ctx = TestingFactory.create_context(doc_type="writer")
     graphic = MagicMock()

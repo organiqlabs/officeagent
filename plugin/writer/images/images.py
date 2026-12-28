@@ -604,7 +604,7 @@ class ImageGetInfo(ToolWriterImageBase):
     """Get detailed info about a specific image."""
 
     name: str | None = "image_get_info"
-    description: str = "Get detailed info about a specific image: URL, dimensions (mm, and width_px/height_px of the picture itself), anchor type, orientation, crop (crop_mm, mm trimmed per edge), hyperlink_url (the image link, including an internal target), paragraph index, and advanced editing state (transparency, color_mode, vert_mirrored, rotation_degrees, surround)."
+    description: str = "Get detailed info about a specific image: URL, dimensions (mm, and width_px/height_px of the picture itself), anchor type, orientation, crop (crop_mm, mm trimmed per edge), hyperlink_url (the image link, including an internal target), paragraph index, and advanced editing state (transparency, color_mode, vert_mirrored, rotation_degrees, surround, adjustment when any Adjust* value is non-zero)."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Name of the image (from image_list)."}, "sheet_index": {"type": "integer", "description": "Optional 0-based sheet index on Calc."}}, "required": ["name"]}
 
     def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
@@ -675,7 +675,13 @@ class ImageGetInfo(ToolWriterImageBase):
             except Exception as exc:
                 reraise_if_disposed(exc)
 
-        return {
+        adjustment: dict[str, Any] = {}
+        for key, prop in _ADJUST_PROPS.items():
+            adj_val = visual_helpers.safe_get_property(graphic, prop, None)
+            if isinstance(adj_val, int) and not isinstance(adj_val, bool):
+                adjustment[key] = adj_val
+
+        result = {
             "status": "ok",
             "image_name": image_name,
             "graphic_url": graphic_url,
@@ -699,6 +705,9 @@ class ImageGetInfo(ToolWriterImageBase):
             "rotation_degrees": rotation_degrees,
             "surround": surround,
         }
+        if any(adjustment.values()):
+            result["adjustment"] = adjustment
+        return result
 
 
 # ------------------------------------------------------------------
@@ -752,6 +761,9 @@ def _resolve_crop_edges(kwargs: Any, current: Any) -> tuple[int, int, int, int]:
 
 _COLOR_MODES = ("standard", "greys", "watermark")
 _SURROUND_MODES = ("none", "through", "dynamic", "left", "right", "parallel")
+# Graphic color adjustment properties, percent -100..100 (LibreOffice stores wider raw values;
+# the tool contract follows the UI range).
+_ADJUST_PROPS = {"adjust_luminance": "AdjustLuminance", "adjust_contrast": "AdjustContrast", "adjust_red": "AdjustRed", "adjust_green": "AdjustGreen", "adjust_blue": "AdjustBlue"}
 
 
 def _resolve_word_enum(value: Any, valid: tuple[str, ...], group: str, param: str) -> tuple[Any | None, str | None]:
@@ -775,7 +787,7 @@ class ImageSetProperties(ToolWriterImageBase):
     """Resize, reposition, crop, or update caption/alt-text for an image."""
 
     name: str | None = "image_set_properties"
-    description: str = "Resize, reposition, crop, or update caption/alt-text for an image. Crop trims the given millimetres off each edge (crop_*_mm); only the edges you pass change. Advanced editing: transparency (0 opaque to 100 fully transparent), color_mode (standard/greys/watermark), flip_vertical, rotation_degrees (0-360), surround (text wrap mode), and hyperlink_url/hyperlink_target (empty hyperlink_url clears the link)."
+    description: str = "Resize, reposition, crop, or update caption/alt-text for an image. Crop trims the given millimetres off each edge (crop_*_mm); only the edges you pass change. Advanced editing: transparency (0 opaque to 100 fully transparent), color_mode (standard/greys/watermark), flip_vertical, rotation_degrees (0-360), surround (text wrap mode), hyperlink_url/hyperlink_target (empty hyperlink_url clears the link), and color adjustments adjust_luminance/adjust_contrast/adjust_red/adjust_green/adjust_blue (-100 to 100)."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -798,6 +810,11 @@ class ImageSetProperties(ToolWriterImageBase):
             "surround": enum_param(["none", "through", "dynamic", "left", "right", "parallel"], "How text flows around the picture."),
             "hyperlink_url": {"type": "string", "description": "Link target when the picture is clicked (empty string clears it)."},
             "hyperlink_target": {"type": "string", "description": "Link target frame name, e.g. '_blank'."},
+            "adjust_luminance": {"type": "integer", "minimum": -100, "maximum": 100, "description": "Brightness adjustment -100..100 (0 is unchanged)."},
+            "adjust_contrast": {"type": "integer", "minimum": -100, "maximum": 100, "description": "Contrast adjustment -100..100 (0 is unchanged)."},
+            "adjust_red": {"type": "integer", "minimum": -100, "maximum": 100, "description": "Red channel adjustment -100..100 (0 is unchanged)."},
+            "adjust_green": {"type": "integer", "minimum": -100, "maximum": 100, "description": "Green channel adjustment -100..100 (0 is unchanged)."},
+            "adjust_blue": {"type": "integer", "minimum": -100, "maximum": 100, "description": "Blue channel adjustment -100..100 (0 is unchanged)."},
             "sheet_index": {"type": "integer", "description": "Optional 0-based sheet index on Calc."},
         },
         "required": ["name"],
@@ -827,6 +844,10 @@ class ImageSetProperties(ToolWriterImageBase):
         rotation_degrees = kwargs.get("rotation_degrees")
         if rotation_degrees is not None and (isinstance(rotation_degrees, bool) or not isinstance(rotation_degrees, (int, float)) or not 0 <= rotation_degrees <= 360):
             return self._tool_error("rotation_degrees must be a number from 0 to 360.", code="INVALID_PARAM", parameter="rotation_degrees")
+        for adj_key in _ADJUST_PROPS:
+            adj_val = kwargs.get(adj_key)
+            if adj_val is not None and (isinstance(adj_val, bool) or not isinstance(adj_val, int) or not -100 <= adj_val <= 100):
+                return self._tool_error(f"{adj_key} must be an integer from -100 to 100.", code="INVALID_PARAM", parameter=adj_key)
 
         sheet_index = kwargs.get("sheet_index")
         graphic, resolve_err = _resolve_graphic(ctx, image_name, sheet_index=sheet_index)
@@ -864,7 +885,7 @@ class ImageSetProperties(ToolWriterImageBase):
                 return self._tool_error("Graphic does not support setting size.", code="UNSUPPORTED_DOC_TYPE")
 
         has_crop = any(kwargs.get(k) is not None for k in _CROP_KEYS)
-        for prop, requested in (("AnchorType", anchor_type is not None), ("HoriOrient", "HoriOrient" in resolved_orient), ("VertOrient", "VertOrient" in resolved_orient), ("GraphicCrop", has_crop), ("Title", kwargs.get("title") is not None), ("Description", kwargs.get("description") is not None), ("Transparency", transparency is not None), ("GraphicColorMode", "GraphicColorMode" in resolved_enum), ("VertMirrored", kwargs.get("flip_vertical") is not None), ("GraphicRotation", rotation_degrees is not None), ("Surround", "Surround" in resolved_enum), ("HyperLinkURL", kwargs.get("hyperlink_url") is not None), ("HyperLinkTarget", kwargs.get("hyperlink_target") is not None)):
+        for prop, requested in (("AnchorType", anchor_type is not None), ("HoriOrient", "HoriOrient" in resolved_orient), ("VertOrient", "VertOrient" in resolved_orient), ("GraphicCrop", has_crop), ("Title", kwargs.get("title") is not None), ("Description", kwargs.get("description") is not None), ("Transparency", transparency is not None), ("GraphicColorMode", "GraphicColorMode" in resolved_enum), ("VertMirrored", kwargs.get("flip_vertical") is not None), ("GraphicRotation", rotation_degrees is not None), ("Surround", "Surround" in resolved_enum), ("HyperLinkURL", kwargs.get("hyperlink_url") is not None), ("HyperLinkTarget", kwargs.get("hyperlink_target") is not None)) + tuple((prop, kwargs.get(key) is not None) for key, prop in _ADJUST_PROPS.items()):
             if requested and not visual_helpers.has_uno_property(graphic, prop):
                 return self._tool_error("Graphic does not support %s." % prop, code="UNSUPPORTED_DOC_TYPE")
 
@@ -955,6 +976,11 @@ class ImageSetProperties(ToolWriterImageBase):
                 if kwargs.get("hyperlink_target") is not None:
                     graphic.setPropertyValue("HyperLinkTarget", kwargs["hyperlink_target"])
                     updated.append("hyperlink_target")
+
+                for adj_key, adj_prop in _ADJUST_PROPS.items():
+                    if kwargs.get(adj_key) is not None:
+                        graphic.setPropertyValue(adj_prop, kwargs[adj_key])
+                        updated.append(adj_key)
             except Exception as exc:
                 reraise_if_disposed(exc)
                 return self._tool_error(str(exc), code="SET_PROPERTIES_FAILED")

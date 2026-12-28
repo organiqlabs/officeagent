@@ -559,3 +559,10 @@ def test_image_advanced_editing_round_trip_uno(ctx, doc):
     assert info["rotation_degrees"] == 45, info
     assert info["surround"] == "parallel", info
     assert info["hyperlink_url"] == "https://example.invalid/page", info
+    assert "adjustment" not in info, info
+
+    res2 = ImageSetProperties().execute(tctx, name=name, adjust_contrast=-20, adjust_luminance=10)
+    assert res2["status"] == "ok", res2
+    info2 = ImageGetInfo().execute(tctx, name=name)
+    assert info2["adjustment"]["adjust_contrast"] == -20, info2
+    assert info2["adjustment"]["adjust_luminance"] == 10, info2
