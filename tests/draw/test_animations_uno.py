@@ -73,6 +73,42 @@ def test_slide_animation_transform_effects_uno(ctx, doc):
 
 @native_test
 @with_native_doc("impress", reuse=False)
+def test_slide_animation_transition_command_audio_uno(ctx, doc):
+    page = doc.getDrawPages().getByIndex(0)
+    shape = doc.createInstance("com.sun.star.drawing.RectangleShape")
+    shape.setPosition(Point(1000, 1000))
+    shape.setSize(Size(3000, 2000))
+    shape.setPropertyValue("Name", "AnimRect")
+    page.add(shape)
+    tctx = ToolContext(doc=doc, ctx=ctx, doc_type="impress", services=None, caller="test")
+
+    bad_transition = SlideAnimationAdd().execute(tctx, shape="AnimRect", page=0, effect="transition")
+    assert bad_transition["status"] == "error", bad_transition
+    bad_audio = SlideAnimationAdd().execute(tctx, page=0, effect="audio")
+    assert bad_audio["status"] == "error", bad_audio
+    bad_command = SlideAnimationAdd().execute(tctx, shape="AnimRect", page=0, effect="command", command="custom")
+    assert bad_command["status"] == "error", bad_command
+
+    transition = SlideAnimationAdd().execute(tctx, shape="AnimRect", page=0, effect="transition", transition="fade", mode="out", duration_s=1.0)
+    assert transition["status"] == "ok", transition
+    command = SlideAnimationAdd().execute(tctx, shape="AnimRect", page=0, effect="command", command="play")
+    assert command["status"] == "ok", command
+    audio = SlideAnimationAdd().execute(tctx, page=0, effect="audio", source="/tmp/anim_probe.wav")
+    assert audio["status"] == "ok", audio
+
+    tree = SlideAnimationGet().execute(tctx, page=0)
+    sequence = tree["animation"]["children"][0]
+    transition_leaf = sequence["children"][0]["children"][0]
+    assert transition_leaf["type"] == "TransitionFilter" and transition_leaf["transition"] == 37, transition_leaf
+    assert transition_leaf["mode"] is False and transition_leaf["target"] == "AnimRect", transition_leaf
+    command_leaf = sequence["children"][1]["children"][0]
+    assert command_leaf["type"] == "Command" and command_leaf["command"] == 2, command_leaf
+    audio_leaf = sequence["children"][2]["children"][0]
+    assert audio_leaf["type"] == "Audio" and audio_leaf["source"] == "file:///tmp/anim_probe.wav", audio_leaf
+
+
+@native_test
+@with_native_doc("impress", reuse=False)
 def test_slide_animation_add_get_clear(ctx, doc):
     page = doc.getDrawPages().getByIndex(0)
     shape = doc.createInstance("com.sun.star.drawing.RectangleShape")

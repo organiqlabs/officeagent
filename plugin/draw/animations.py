@@ -50,7 +50,12 @@ from plugin.framework.uno_context import enum_has_more
 
 log = logging.getLogger(__name__)
 
-_EFFECTS = ("fade_in", "fade_out", "appear", "motion", "color", "scale", "rotate", "skew_x", "skew_y")
+_EFFECTS = ("fade_in", "fade_out", "appear", "motion", "color", "scale", "rotate", "skew_x", "skew_y", "transition", "command", "audio")
+# TransitionFilter Transition ints, verified by ODF export (smil:type) round-trip for 0..41;
+# only the common subset gets friendly words here.
+_TRANSITIONS = {"bar": 1, "box": 2, "four_box": 3, "barn_door": 4, "diagonal": 5, "iris": 12, "ellipse": 17, "clock": 22, "fan": 25, "snake": 30, "spiral": 31, "waterfall": 34, "push": 35, "slide": 36, "fade": 37, "random_bars": 38, "checkerboard": 39, "dissolve": 40, "blinds": 41}
+# Command leaf Command ints, likewise export-verified (anim:command).
+_COMMANDS = {"custom": 0, "verb": 1, "play": 2, "toggle-pause": 3, "stop": 4, "stop-audio": 5}
 # SMIL/preset attribute words -> the UNO AttributeName the slideshow engine reads.
 _COLOR_ATTRIBUTES = {"color": "Color", "fill": "FillColor", "line": "LineColor"}
 # AnimateTransform TransformType ints, verified by ODF export (svg:type) round-trip:
@@ -199,14 +204,17 @@ class SlideAnimationAdd(ToolDrawShapeBase):
         "animate the slideshow engine's Opacity attribute (0->1 / 1->0); appear sets Visibility; motion follows a "
         "SMIL path (path, e.g. 'M 0 0 L 0.5 0' in slide-relative units, optional by_x/by_y offset in 1/100 mm); "
         "color interpolates an attribute (color_attribute: color/fill/line) from color_from to color_to; "
-        "scale grows/shrinks to to_x/to_y factors; rotate spins by rotation_degrees; skew_x/skew_y skew by skew_degrees."
+        "scale grows/shrinks to to_x/to_y factors; rotate spins by rotation_degrees; skew_x/skew_y skew by skew_degrees; "
+        "transition plays a TransitionFilter (transition word, subtype, in/out mode, fade_color for fade); "
+        "command runs a Command leaf (play/stop/toggle-pause/stop-audio, or custom/verb with parameter); "
+        "audio plays a media Source URL (shape optional for audio, ignored as a target)."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "shape": {"type": ["integer", "string"], "description": "Index or Name of the target shape."},
+            "shape": {"type": ["integer", "string"], "description": "Index or Name of the target shape (not required for effect='audio')."},
             "page": DRAW_PAGE_PROPERTY,
-            "effect": {"type": "string", "enum": list(_EFFECTS), "description": "fade_in, fade_out, appear, motion, color, scale, rotate, skew_x, or skew_y."},
+            "effect": {"type": "string", "enum": list(_EFFECTS), "description": "fade_in, fade_out, appear, motion, color, scale, rotate, skew_x, skew_y, transition, command, or audio."},
             "duration_s": {"type": "number", "default": 0.5, "description": "Effect duration in seconds."},
             "path": {"type": "string", "description": "Motion path for effect='motion' (required there), SMIL path syntax in slide-relative units, e.g. 'M 0 0 L 0.5 0 C 0.6 0.1 0.7 0.2 0.8 0.3'."},
             "by_x": {"type": "integer", "description": "Optional motion By offset X in 1/100 mm (with by_y)."},
@@ -218,8 +226,15 @@ class SlideAnimationAdd(ToolDrawShapeBase):
             "to_y": {"type": "number", "description": "Scale end factor Y for effect='scale'."},
             "rotation_degrees": {"type": "number", "description": "Spin amount in degrees for effect='rotate' (360 = one full turn)."},
             "skew_degrees": {"type": "number", "description": "Skew amount in degrees for effect='skew_x'/'skew_y'."},
+            "transition": {"type": "string", "enum": sorted(_TRANSITIONS), "description": "Transition kind for effect='transition' (required there)."},
+            "subtype": {"type": "integer", "minimum": 0, "default": 0, "description": "Transition subtype index for effect='transition' (0 = preset default variant)."},
+            "mode": {"type": "string", "enum": ["in", "out"], "default": "in", "description": "Transition direction for effect='transition'."},
+            "fade_color": color_param("Fade color for effect='transition' with transition='fade'."),
+            "command": {"type": "string", "enum": sorted(_COMMANDS), "description": "Command for effect='command' (required there): play/stop/toggle-pause/stop-audio media commands, or custom/verb with parameter."},
+            "parameter": {"type": "string", "description": "Command parameter for effect='command' with command='custom' (a UNO command URL like 'uno:NextSlide') or 'verb' (OLE verb name)."},
+            "source": {"type": "string", "description": "Media URL or absolute file path for effect='audio' (required there)."},
         },
-        "required": ["shape", "effect"],
+        "required": ["effect"],
     }
     is_mutation: bool | None = True
 
@@ -263,11 +278,42 @@ class SlideAnimationAdd(ToolDrawShapeBase):
                 spin_degrees = float(kwargs[param])
             except (KeyError, TypeError, ValueError):
                 return _invalid(_("effect '%s' requires numeric %s.") % (effect, param))
+        transition_int: int | None = None
+        fade_color_int: int | None = None
+        command_int: int | None = None
+        if effect == "transition":
+            transition_word = str(kwargs.get("transition") or "").strip().lower()
+            if transition_word not in _TRANSITIONS:
+                return _invalid(_("effect 'transition' requires transition to be one of: %s.") % ", ".join(sorted(_TRANSITIONS)))
+            transition_int = _TRANSITIONS[transition_word]
+            subtype = kwargs.get("subtype", 0)
+            if isinstance(subtype, bool) or not isinstance(subtype, int) or subtype < 0:
+                return _invalid(_("subtype must be a non-negative integer."))
+            if str(kwargs.get("mode") or "in").strip().lower() not in ("in", "out"):
+                return _invalid(_("mode must be 'in' or 'out'."))
+            if kwargs.get("fade_color") is not None:
+                fade_color_int = parse_color_to_uno_int(kwargs["fade_color"])
+                if fade_color_int is None:
+                    return _invalid(_("fade_color is not a color."))
+        elif effect == "command":
+            command_word = str(kwargs.get("command") or "").strip().lower()
+            if command_word not in _COMMANDS:
+                return _invalid(_("effect 'command' requires command to be one of: %s.") % ", ".join(sorted(_COMMANDS)))
+            command_int = _COMMANDS[command_word]
+            if command_word in ("custom", "verb") and not str(kwargs.get("parameter") or "").strip():
+                return _invalid(_("command '%s' requires parameter.") % command_word)
+        elif effect == "audio":
+            if not str(kwargs.get("source") or "").strip():
+                return _invalid(_("effect 'audio' requires source (a media URL or absolute file path)."))
         page, actual_idx = DrawBridge(ctx.doc).resolve_page(kwargs.get("page"), active_page_index=ctx.active_page_index)
-        _addr, shape, _parent, err = _lookup_ref(page, kwargs["shape"])
-        if err is not None:
-            return err
-        assert shape is not None
+        shape = None
+        if kwargs.get("shape") is not None or effect != "audio":
+            if kwargs.get("shape") is None:
+                return _invalid(_("shape is required for effect '%s'.") % effect)
+            _addr, shape, _parent, err = _lookup_ref(page, kwargs["shape"])
+            if err is not None:
+                return err
+            assert shape is not None
         root, err = _animation_root(page)
         if err is not None:
             return err
@@ -300,6 +346,27 @@ class SlideAnimationAdd(ToolDrawShapeBase):
                     else:
                         assert spin_degrees is not None
                         setattr(leaf, "By", spin_degrees)
+                elif effect == "transition":
+                    leaf = _create_node(ctx, "com.sun.star.animations.TransitionFilter")
+                    setattr(leaf, "Target", shape)
+                    assert transition_int is not None
+                    setattr(leaf, "Transition", transition_int)
+                    setattr(leaf, "Subtype", int(kwargs.get("subtype", 0)))
+                    # Mode True exports as the default fade-in; False exports smil:mode="out" (probed).
+                    setattr(leaf, "Mode", str(kwargs.get("mode") or "in").strip().lower() != "out")
+                    if fade_color_int is not None:
+                        setattr(leaf, "FadeColor", fade_color_int)
+                elif effect == "command":
+                    leaf = _create_node(ctx, "com.sun.star.animations.Command")
+                    setattr(leaf, "Target", shape)
+                    assert command_int is not None
+                    setattr(leaf, "Command", command_int)
+                    if kwargs.get("parameter") is not None:
+                        setattr(leaf, "Parameter", str(kwargs["parameter"]))
+                elif effect == "audio":
+                    leaf = _create_node(ctx, "com.sun.star.animations.Audio")
+                    source = str(kwargs["source"]).strip()
+                    setattr(leaf, "Source", "file://" + source if source.startswith("/") else source)
                 else:
                     leaf = _create_node(ctx, "com.sun.star.animations.AnimateSet")
                     setattr(leaf, "Target", shape)
@@ -310,13 +377,15 @@ class SlideAnimationAdd(ToolDrawShapeBase):
                         setattr(leaf, "AttributeName", "Opacity")
                         setattr(leaf, "From", 0.0 if effect == "fade_in" else 1.0)
                         setattr(leaf, "To", 1.0 if effect == "fade_in" else 0.0)
-                setattr(leaf, "Duration", duration)
+                if effect != "audio":
+                    # Audio length is the media's own; a Duration here would truncate playback.
+                    setattr(leaf, "Duration", duration)
                 parallel.appendChild(leaf)
         except Exception as exc:
             reraise_if_disposed(exc)
             log.exception("slide_animation_add failed")
             return self._tool_error(_("Could not add the animation: %s") % exc, code="ANIMATION_ADD_FAILED")
-        shape_name = uno_read(lambda: str(shape.getPropertyValue("Name") or ""), "")
+        shape_name = uno_read(lambda: str(shape.getPropertyValue("Name") or ""), "") if shape is not None else ""
         return {"status": "ok", "page": actual_idx, "effect": effect, "target": shape_name, "duration_s": duration}
 
 
