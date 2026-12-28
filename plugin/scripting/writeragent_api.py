@@ -1113,7 +1113,7 @@ class _ChartProxy:
         """
         return _result(call_host_tool("chart_list", sheet=sheet, page=page))
 
-    def upsert(self, *, name: str | None = None, sheet: str | None = None, page: int | None = None, data_range: str | None = None, has_header: bool | None = None, headers: builtins.list[str | float] | None = None, rows: builtins.list[builtins.list[Any]] | None = None, chart_type: str | None = None, title: str | None = None, subtitle: str | None = None, is_3d: bool | None = None, stacked: bool | None = None, percent: bool | None = None, x_axis_title: str | None = None, y_axis_title: str | None = None, legend_position: str | None = None, has_legend: bool | None = None, position: str | None = None, bg_color: str | int | None = None, colors: builtins.list[str | int] | None = None) -> _Item:
+    def upsert(self, *, name: str | None = None, sheet: str | None = None, page: int | None = None, data_range: str | None = None, has_header: bool | None = None, headers: builtins.list[str | float] | None = None, rows: builtins.list[builtins.list[Any]] | None = None, chart_type: str | None = None, title: str | None = None, subtitle: str | None = None, is_3d: bool | None = None, rotation_horizontal: int | None = None, rotation_vertical: int | None = None, perspective: int | None = None, stacked: bool | None = None, percent: bool | None = None, x_axis_title: str | None = None, y_axis_title: str | None = None, legend_position: str | None = None, has_legend: bool | None = None, position: str | None = None, bg_color: str | int | None = None, colors: builtins.list[str | int] | None = None) -> _Item:
         """Create or update a chart. Omit name to create a new chart (requires chart_type and a data source: data_range on Calc, or headers and rows on Writer/Draw/Impress). When name is set, update that chart if it exists. When it does not exist, create a chart with that name if chart_type and a valid data source are provided; otherwise the chart is not found. If the name is wrong but create fields are present, a new chart is created under that name rather than updating an existing chart — verify the name when editing.
 
         Args:
@@ -1128,6 +1128,9 @@ class _ChartProxy:
             title (optional): Chart title.
             subtitle (optional): Chart subtitle.
             is_3d (optional): Enable 3D mode.
+            rotation_horizontal (optional): 3D view horizontal rotation in degrees (diagram RotationHorizontal).
+            rotation_vertical (optional): 3D view vertical rotation in degrees (diagram RotationVertical).
+            perspective (optional): 3D perspective strength, 0 (orthographic) to 100 (diagram Perspective).
             stacked (optional): Stacked data series.
             percent (optional): Percentage stacked.
             x_axis_title (optional): Title for X axis.
@@ -1138,7 +1141,7 @@ class _ChartProxy:
             bg_color (optional): Chart area background color (hex: #FF0000 or name: green).
             colors (optional): List of hex/named colors to apply to each data series.
         """
-        return _result(call_host_tool("chart_upsert", name=name, sheet=sheet, page=page, data_range=data_range, has_header=has_header, headers=headers, rows=rows, chart_type=chart_type, title=title, subtitle=subtitle, is_3d=is_3d, stacked=stacked, percent=percent, x_axis_title=x_axis_title, y_axis_title=y_axis_title, legend_position=legend_position, has_legend=has_legend, position=position, bg_color=bg_color, colors=colors))
+        return _result(call_host_tool("chart_upsert", name=name, sheet=sheet, page=page, data_range=data_range, has_header=has_header, headers=headers, rows=rows, chart_type=chart_type, title=title, subtitle=subtitle, is_3d=is_3d, rotation_horizontal=rotation_horizontal, rotation_vertical=rotation_vertical, perspective=perspective, stacked=stacked, percent=percent, x_axis_title=x_axis_title, y_axis_title=y_axis_title, legend_position=legend_position, has_legend=has_legend, position=position, bg_color=bg_color, colors=colors))
 
 chart = _ChartProxy()
 
