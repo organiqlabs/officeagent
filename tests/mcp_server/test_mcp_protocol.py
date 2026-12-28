@@ -468,6 +468,26 @@ def test_stale_batch_containing_initialize_is_404():
     handler.send_response.assert_called_with(404)
 
 
+def test_missing_protocol_version_header_assumes_negotiated_or_2025_03_26():
+    """Transports spec: a missing Mcp-Protocol-Version header assumes the
+    session's negotiated version, else 2025-03-26; explicit bogus is 400."""
+    from types import SimpleNamespace
+
+    from plugin.mcp_server.mcp_protocol import _validate_http_protocol_version
+
+    sid = mcp_session.mint_session_id("2024-11-05")
+    try:
+        no_header_live = SimpleNamespace(headers={"Mcp-Session-Id": sid})
+        assert _validate_http_protocol_version(no_header_live) is None
+    finally:
+        mcp_session.terminate_session(sid)
+    no_header_anonymous = SimpleNamespace(headers={})
+    assert _validate_http_protocol_version(no_header_anonymous) is None
+    bogus = SimpleNamespace(headers={"Mcp-Protocol-Version": "2099-01-01"}, client_address=("127.0.0.1", 1234))
+    rejected = _validate_http_protocol_version(bogus)
+    assert rejected is not None and rejected[0] == 400
+
+
 def test_debug_endpoint_auth_matrix(monkeypatch):
     services = MagicMock()
     handler = MCPProtocolHandler(services, debug_token="secret-token-123")

@@ -189,10 +189,18 @@ def build_initialize_instructions(mode: str, *, now: datetime.datetime | None = 
 
 
 def _validate_http_protocol_version(transport: McpTransport) -> tuple[int, dict[str, Any]] | None:
-    """Return (status, jsonrpc_body) when the HTTP Mcp-Protocol-Version header is unsupported."""
+    """Return (status, jsonrpc_body) when the HTTP Mcp-Protocol-Version header is unsupported.
+
+    A missing header assumes the version the presented session negotiated
+    at initialize, or 2025-03-26 when there is no live session to ask —
+    the Transports spec's SHOULD for header-less requests. An explicit
+    unsupported version is a 400.
+    """
     value = transport.headers.get("Mcp-Protocol-Version")
     requested = value.strip() if value else None
-    if requested is None or requested in _SUPPORTED_HTTP_PROTOCOL_VERSIONS:
+    if requested is None:
+        requested = mcp_session.session_protocol_version(mcp_session.get_request_session_id(transport)) or "2025-03-26"
+    if requested in _SUPPORTED_HTTP_PROTOCOL_VERSIONS:
         return None
     log_unsupported_protocol_version(transport, requested)
     return (400, wire_types.jsonrpc_failure(None, wire_types.INVALID_REQUEST, "Unsupported MCP-Protocol-Version: %s" % requested))
