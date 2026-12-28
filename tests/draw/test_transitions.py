@@ -164,6 +164,44 @@ def test_set_slide_transition_effect_and_speed():
     page.setPropertyValue.assert_any_call("Change", 1)
 
 
+def test_set_slide_transition_legacy_fields():
+    ctx = MagicMock()
+    page = MagicMock()
+    with patch("plugin.draw.transitions.DrawBridge") as bridge_cls:
+        bridge_cls.return_value.resolve_page.return_value = (page, 0)
+        out = SetSlideTransition().execute(ctx, page=0, transition_type="fade", transition_subtype=2, transition_direction="out", transition_fade_color="#FF0000", high_res_duration=2.5)
+
+    assert out["status"] == "ok", out
+    assert out["updated"] == ["transition_type", "transition_subtype", "transition_direction", "transition_fade_color", "high_res_duration"]
+    page.setPropertyValue.assert_any_call("TransitionType", 37)
+    page.setPropertyValue.assert_any_call("TransitionSubtype", 2)
+    page.setPropertyValue.assert_any_call("TransitionDirection", False)
+    page.setPropertyValue.assert_any_call("TransitionFadeColor", 0xFF0000)
+    page.setPropertyValue.assert_any_call("HighResDuration", 2.5)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"transition_type": 99},
+        {"transition_type": True},
+        {"transition_type": "warp"},
+        {"transition_subtype": -1},
+        {"transition_direction": "sideways"},
+        {"transition_fade_color": "not-a-color"},
+        {"high_res_duration": 0},
+    ],
+)
+def test_set_slide_transition_legacy_validation_writes_nothing(kwargs):
+    ctx = MagicMock()
+    page = MagicMock()
+    with patch("plugin.draw.transitions.DrawBridge") as bridge_cls:
+        bridge_cls.return_value.resolve_page.return_value = (page, 0)
+        out = SetSlideTransition().execute(ctx, page=0, **kwargs)
+    assert out["status"] == "error"
+    page.setPropertyValue.assert_not_called()
+
+
 def test_set_slide_transition_unknown_effect_writes_nothing():
     ctx = MagicMock()
     page = MagicMock()

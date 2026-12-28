@@ -10,9 +10,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 import uno
 
+from plugin.doc.visual_helpers import color_param
 from plugin.draw.base import DRAW_PAGE_PROPERTY, ToolDrawSlideLayoutBase, ToolDrawSlideTransitionsBase
 from plugin.draw.bridge import DrawBridge
 from plugin.draw.layouts import apply_slide_layout, available_layout_names, layout_id, layout_name, unknown_layout_error
+from plugin.framework.color import parse_color_to_uno_int
 from plugin.framework.errors import available_miss_details, is_disposal, uno_read
 
 if TYPE_CHECKING:
@@ -53,6 +55,10 @@ _FADE_EFFECTS = frozenset(
 _ADVANCE_MODES: dict[int, str] = {0: "on_click", 1: "auto", 2: "semi_auto"}
 _ADVANCE_CHANGES: dict[str, int] = {name: change for change, name in _ADVANCE_MODES.items()}
 _SPEED_ENUM: tuple[str, ...] = ("slow", "medium", "fast")
+# Legacy TransitionType ints (same family as the animation TransitionFilter enum),
+# verified by ODF export round-trips: setting the modern Effect syncs this value,
+# setting it does not sync back (Effect can read none for types with no FadeEffect).
+_TRANSITION_TYPES = {"bar": 1, "box": 2, "four_box": 3, "barn_door": 4, "diagonal": 5, "iris": 12, "ellipse": 17, "clock": 22, "fan": 25, "snake": 30, "spiral": 31, "waterfall": 34, "push": 35, "slide": 36, "fade": 37, "random_bars": 38, "checkerboard": 39, "dissolve": 40, "blinds": 41}
 
 
 def _pres_enum(type_name: str, member: str) -> Any:
@@ -117,7 +123,8 @@ class SetSlideTransition(ToolDrawSlideTransitionsBase):
         "roll_from_left/top/right/bottom, "
         "uncover_to_left/top/right/bottom, fade_to_center, fade_from_center. "
         "Speed: slow, medium, fast. "
-        "Advance: on_click, auto, semi_auto (set duration for auto-advance)."
+        "Advance: on_click, auto, semi_auto (set duration for auto-advance). "
+        "Legacy/alternate fields can also be set directly: transition_type (integer 0-41 or a word like 'fade'), transition_subtype (integer), transition_direction (in/out), transition_fade_color, high_res_duration. Legacy fields apply after effect; setting transition_type does not update the modern Effect readback."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
@@ -128,6 +135,11 @@ class SetSlideTransition(ToolDrawSlideTransitionsBase):
             "duration": {"type": "integer", "description": "Auto-advance duration in seconds (0 = manual advance)."},
             "transition_duration": {"type": "number", "description": "Transition animation time in seconds (e.g. 1.5)."},
             "advance": {"type": "string", "enum": list(_ADVANCE_CHANGES), "description": "How to advance: on_click (default), auto, or semi_auto (object effects run automatically, click still changes the page)."},
+            "transition_type": {"type": ["integer", "string"], "description": "Legacy transition type: integer 0-41, or a word (fade, dissolve, blinds, bar, box, iris, ellipse, clock, fan, snake, spiral, waterfall, push, slide, random_bars, checkerboard, diagonal, barn_door, four_box)."},
+            "transition_subtype": {"type": "integer", "minimum": 0, "description": "Legacy transition subtype index (>= 0; meaning depends on transition_type)."},
+            "transition_direction": {"type": "string", "enum": ["in", "out"], "description": "Legacy transition direction: in (forward) or out (reverse)."},
+            "transition_fade_color": color_param("Legacy fade-through color for fade transitions."),
+            "high_res_duration": {"type": "number", "description": "High-resolution transition duration in seconds (> 0); independent of transition_duration/speed."},
         },
         "required": [],
     }
@@ -162,6 +174,48 @@ class SetSlideTransition(ToolDrawSlideTransitionsBase):
         advance = kwargs.get("advance")
         if advance is not None:
             ops.append(("advance", "Change", _ADVANCE_CHANGES[advance]))
+
+        # Legacy/alternate fields apply after the modern Effect/speed writes (probed:
+        # setting Effect syncs TransitionType, setting TransitionType does not sync back).
+        raw_type = kwargs.get("transition_type")
+        if raw_type is not None:
+            if isinstance(raw_type, bool):
+                return self._tool_error("transition_type must be an integer 0-41 or a transition word.", code="INVALID_PARAM")
+            if isinstance(raw_type, int):
+                if not 0 <= raw_type <= 41:
+                    return self._tool_error("transition_type integer must be from 0 to 41.", code="INVALID_PARAM")
+                type_int = raw_type
+            elif isinstance(raw_type, str) and raw_type.strip().lower() in _TRANSITION_TYPES:
+                type_int = _TRANSITION_TYPES[raw_type.strip().lower()]
+            else:
+                avail = sorted(_TRANSITION_TYPES)
+                return self._tool_error("Unknown transition_type: %s" % (raw_type,), available=avail, **available_miss_details(str(raw_type), avail))
+            ops.append(("transition_type", "TransitionType", type_int))
+
+        subtype = kwargs.get("transition_subtype")
+        if subtype is not None:
+            if isinstance(subtype, bool) or not isinstance(subtype, int) or subtype < 0:
+                return self._tool_error("transition_subtype must be a non-negative integer.", code="INVALID_PARAM")
+            ops.append(("transition_subtype", "TransitionSubtype", subtype))
+
+        direction = kwargs.get("transition_direction")
+        if direction is not None:
+            if str(direction).strip().lower() not in ("in", "out"):
+                return self._tool_error("transition_direction must be 'in' or 'out'.", code="INVALID_PARAM")
+            ops.append(("transition_direction", "TransitionDirection", str(direction).strip().lower() == "in"))
+
+        fade_color = kwargs.get("transition_fade_color")
+        if fade_color is not None:
+            fade_int = parse_color_to_uno_int(fade_color)
+            if fade_int is None:
+                return self._tool_error("transition_fade_color is not a color.", code="INVALID_PARAM")
+            ops.append(("transition_fade_color", "TransitionFadeColor", fade_int))
+
+        high_res = kwargs.get("high_res_duration")
+        if high_res is not None:
+            if isinstance(high_res, bool) or not isinstance(high_res, (int, float)) or not high_res > 0:
+                return self._tool_error("high_res_duration must be a positive number of seconds.", code="INVALID_PARAM")
+            ops.append(("high_res_duration", "HighResDuration", float(high_res)))
 
         updated: list[str] = []
         try:

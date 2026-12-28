@@ -93,3 +93,11 @@ def test_slide_get_transition_reports_legacy_fields_uno(ctx, doc):
     assert got["transition_direction"] == "out", got
     assert got["transition_fade_color"] == "#FF0000", got
     assert got["high_res_duration"] == 2.5, got
+
+    set_res = exec_tool(doc, ctx, "slide_set_transition", {"page": 0, "transition_type": "dissolve", "transition_subtype": 1, "transition_direction": "in", "transition_fade_color": "#00FF00", "high_res_duration": 3.5})
+    assert set_res["status"] == "ok", set_res
+    assert set_res["updated"] == ["transition_type", "transition_subtype", "transition_direction", "transition_fade_color", "high_res_duration"], set_res
+    reread = exec_tool(doc, ctx, "slide_get_transition", {"page": 0})
+    assert reread["transition_type"] == 40 and reread["transition_subtype"] == 1, reread
+    assert reread["transition_direction"] == "in" and reread["transition_fade_color"] == "#00FF00", reread
+    assert reread["high_res_duration"] == 3.5, reread
