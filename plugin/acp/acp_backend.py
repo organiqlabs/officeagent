@@ -489,6 +489,28 @@ def _model_choices(result: Any) -> _ModelChoices:
     )
 
 
+def _merge_reported_choices(current: _ModelChoices, parsed: _ModelChoices) -> _ModelChoices:
+    """Overlay *parsed* (a set_* response or config_option_update) onto *current*.
+
+    Only fields the agent actually reported replace the stored ones, so a
+    partial response keeps the session/new lists it omits.
+    """
+    if not (parsed.model_ids or parsed.config_values or parsed.modes or parsed.mode_config_values or parsed.config_id or parsed.mode_config_id):
+        return current
+    return _ModelChoices(
+        model_ids=parsed.model_ids or current.model_ids,
+        current_model_id=parsed.current_model_id or current.current_model_id,
+        config_id=parsed.config_id or current.config_id,
+        config_values=parsed.config_values or current.config_values,
+        current_config_value=parsed.current_config_value or current.current_config_value,
+        modes=parsed.modes or current.modes,
+        current_mode_id=parsed.current_mode_id or current.current_mode_id,
+        mode_config_id=parsed.mode_config_id or current.mode_config_id,
+        mode_config_values=parsed.mode_config_values or current.mode_config_values,
+        current_mode_config_value=parsed.current_mode_config_value or current.current_mode_config_value,
+    )
+
+
 def _match_choice(wanted: str, choices: tuple[tuple[str, str], ...]) -> str | None:
     """Exact id first; else the single id whose id or name equals wanted ignoring case; ambiguous -> None."""
     for cid, _name in choices:
@@ -992,7 +1014,8 @@ class ACPBackend(AgentBackend):
         if chosen == current:
             return
 
-        if not self._send_choice_request(conn, session_id, method, params):
+        reported = self._send_choice_request(conn, session_id, method, params)
+        if reported is None:
             with self._state_lock:
                 if not self._slot_lost_locked(conn):
                     # Remember the failure for this session so a rejected or
@@ -1002,20 +1025,28 @@ class ACPBackend(AgentBackend):
 
         with self._state_lock:
             if not self._slot_lost_locked(conn):
-                self._session_model = chosen
+                self._model_choices = _merge_reported_choices(self._model_choices, reported)
+                # The reply carries the complete state; prefer what the
+                # agent reports (a dependent option may have moved).
+                self._session_model = reported.current_config_value or reported.current_model_id or chosen
 
-    def _send_choice_request(self, conn: ACPConnection, session_id: str, method: str, params: dict[str, str]) -> bool:
-        """Send one model/mode switch request. False (already logged) on rejection or timeout."""
+    def _send_choice_request(self, conn: ACPConnection, session_id: str, method: str, params: dict[str, str]) -> _ModelChoices | None:
+        """Send one model/mode switch request.
+
+        Returns the choices parsed from the reply (empty when the agent
+        answered without state), or None (already logged) on rejection or
+        timeout.
+        """
         try:
-            self._request(conn, method, {"sessionId": session_id, **params}, _SESSION_NEW_TIMEOUT_SEC)
+            result = self._request(conn, method, {"sessionId": session_id, **params}, _SESSION_NEW_TIMEOUT_SEC)
         except _TurnStopped:
             raise
         except Exception as exc:
             if self._user_stopped():
                 raise _TurnStopped() from exc
             log.warning("%s %s failed: %s", self.display_name, method, exc, exc_info=True)
-            return False
-        return True
+            return None
+        return _model_choices(result)
 
     def _select_session_mode(self, conn: ACPConnection) -> None:
         """Apply ``agent_backend.mode`` after ``session/new`` and before each prompt, like the model.
@@ -1050,7 +1081,8 @@ class ACPBackend(AgentBackend):
         if chosen == current:
             return
 
-        if not self._send_choice_request(conn, session_id, method, params):
+        reported = self._send_choice_request(conn, session_id, method, params)
+        if reported is None:
             with self._state_lock:
                 if not self._slot_lost_locked(conn):
                     self._mode_warn_key = (session_id, wanted)
@@ -1058,7 +1090,8 @@ class ACPBackend(AgentBackend):
 
         with self._state_lock:
             if not self._slot_lost_locked(conn):
-                self._session_mode = chosen
+                self._model_choices = _merge_reported_choices(self._model_choices, reported)
+                self._session_mode = reported.current_mode_config_value or reported.current_mode_id or chosen
 
     def named_agents(self) -> tuple[tuple[str, str], ...]:
         """(stem, display name) for agents in ``~/.config/opencode/agents`` (OpenCode backend only)."""
@@ -1136,14 +1169,15 @@ class ACPBackend(AgentBackend):
                         self._session_model = chosen
                 return True
             try:
-                sent = self._send_choice_request(conn, session_id, method, params)
+                reported = self._send_choice_request(conn, session_id, method, params)
             except _TurnStopped:
                 return False
-            if not sent:
+            if reported is None:
                 return False
             with self._state_lock:
                 if not self._slot_lost_locked(conn):
-                    self._session_model = chosen
+                    self._model_choices = _merge_reported_choices(self._model_choices, reported)
+                    self._session_model = reported.current_config_value or reported.current_model_id or chosen
             return True
         finally:
             self._send_lock.release()
@@ -1206,14 +1240,15 @@ class ACPBackend(AgentBackend):
                         self._session_mode = chosen
                 return True
             try:
-                sent = self._send_choice_request(conn, session_id, method, params)
+                reported = self._send_choice_request(conn, session_id, method, params)
             except _TurnStopped:
                 return False
-            if not sent:
+            if reported is None:
                 return False
             with self._state_lock:
                 if not self._slot_lost_locked(conn):
-                    self._session_mode = chosen
+                    self._model_choices = _merge_reported_choices(self._model_choices, reported)
+                    self._session_mode = reported.current_mode_config_value or reported.current_mode_id or chosen
             return True
         finally:
             self._send_lock.release()
@@ -1343,19 +1378,7 @@ class ACPBackend(AgentBackend):
                     model_id = parsed.current_config_value or parsed.current_model_id
                     if model_id:
                         self._session_model = model_id
-                    if parsed.model_ids or parsed.config_values or parsed.modes or parsed.mode_config_values or parsed.config_id or parsed.mode_config_id:
-                        self._model_choices = _ModelChoices(
-                            model_ids=parsed.model_ids or current.model_ids,
-                            current_model_id=parsed.current_model_id or current.current_model_id,
-                            config_id=parsed.config_id or current.config_id,
-                            config_values=parsed.config_values or current.config_values,
-                            current_config_value=parsed.current_config_value or current.current_config_value,
-                            modes=parsed.modes or current.modes,
-                            current_mode_id=parsed.current_mode_id or current.current_mode_id,
-                            mode_config_id=parsed.mode_config_id or current.mode_config_id,
-                            mode_config_values=parsed.mode_config_values or current.mode_config_values,
-                            current_mode_config_value=parsed.current_mode_config_value or current.current_mode_config_value,
-                        )
+                    self._model_choices = _merge_reported_choices(current, parsed)
             # user_message_chunk is already the user turn. plan / usage updates
             # are not the assistant answer, so they are not queued.
             return

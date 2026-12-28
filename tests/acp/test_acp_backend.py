@@ -2492,6 +2492,26 @@ class TestSessionModelSelection:
         backend._session_id = None
         assert backend.set_session_model("m-one") is False
 
+    def test_set_session_model_adopts_reported_current_over_requested(self):
+        """The set reply carries complete state; a dependent change wins over the requested pick."""
+        backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
+        backend.backend_id = "opencode"
+        conn = _mock_conn()
+        backend._conn = conn
+        backend._session_id = "sess-oc"
+        backend._model_choices = _model_choices(
+            {"configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "One"}, {"value": "m-two", "name": "Two"}]}]}
+        )
+
+        def send_request(method, params=None, timeout=120):
+            # Agent reports it stayed on m-one (dependent option moved it back).
+            return {"configOptions": [{"id": "model", "category": "model", "currentValue": "m-one", "options": [{"value": "m-one", "name": "One"}, {"value": "m-two", "name": "Two"}]}]}
+
+        conn.send_request.side_effect = send_request
+        with patch("plugin.framework.config.get_config", return_value=""):
+            assert backend.set_session_model("m-two") is True
+            assert backend.current_session_model() == "m-one"
+
     def test_current_session_model_prefers_configured_offered_pick(self):
         backend = _bare_backend(display_name="OpenCode", binary_name="opencode")
         backend.backend_id = "opencode"
