@@ -794,12 +794,12 @@ class _Guards:
 
         def writable(owner: Any) -> Any:
             if isinstance(owner, (types.ModuleType, type)):
-                _gates._reject_shared_object_mutation(owner)
+                _gates._reject_shared_object_change(owner, "assign")
             return owner
 
         def deletable(owner: Any) -> Any:
             if isinstance(owner, (types.ModuleType, type)):
-                _gates._reject_shared_object_deletion(owner)
+                _gates._reject_shared_object_change(owner, "delete")
             return owner
 
         def run_import(node: ast.Import | ast.ImportFrom) -> dict[str, Any]:

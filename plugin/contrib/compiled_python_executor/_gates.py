@@ -1030,17 +1030,15 @@ def _nodunder_hasattr(obj: Any, name: Any) -> bool:
     return hasattr(obj, name)
 
 
-def _reject_shared_object_mutation(obj: Any) -> None:
-    """Block assignment onto a module or a type.
+def _reject_shared_object_change(obj: Any, verb: str) -> None:
+    """Block *verb* ("assign"/"delete") onto a module or a type.
 
     ``import numpy`` returns the live module (wrapping it SIGILLs).
     ``setattr(np, "array", ...)`` or ``list.append = ...`` would change every
-    later cell and trusted action in this process. Instance assignment stays.
+    later cell and trusted action in this process. Instance changes stay.
     """
-    import types
-
-    if isinstance(obj, (types.ModuleType, type)):
-        raise InterpreterError("Cannot assign attributes on a module or a type")
+    if isinstance(obj, (_types.ModuleType, type)):
+        raise InterpreterError(f"Cannot {verb} attributes on a module or a type")
 
 
 def _guarded_setattr(obj: Any, name: str, value: Any) -> None:
@@ -1048,15 +1046,8 @@ def _guarded_setattr(obj: Any, name: str, value: Any) -> None:
     # allowing setattr(obj, "__class__", ...) to bypass the dunder attribute guard.
     if is_forbidden_dunder_attribute(name):
         raise InterpreterError(f"Forbidden access to dunder attribute: {name}")
-    _reject_shared_object_mutation(obj)
+    _reject_shared_object_change(obj, "assign")
     setattr(obj, name, value)
-
-
-def _reject_shared_object_deletion(obj: Any) -> None:
-    import types
-
-    if isinstance(obj, (types.ModuleType, type)):
-        raise InterpreterError("Cannot delete attributes on a module or a type")
 
 
 def _safe_attrgetter(*attrs: Any, authorized_imports: list[str] | None = None) -> Any:
