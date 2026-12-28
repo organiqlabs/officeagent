@@ -1332,6 +1332,111 @@ def _execute_create_shape(ctx: ToolContext, page: Any, actual_idx: int, *, taken
     return result
 
 
+def _edit_shape(ctx: ToolContext, page: Any, actual_idx: Any, kwargs: dict[str, Any], taken_names: set[str] | None = None) -> dict[str, Any]:
+    """Run the edit path of a shape upsert on the already-resolved *page*."""
+    # Index is fragile for peer "fill field X"; Name from shape_get_tree stays stable
+    # when non-fields sit between boxes. Index wins when both are passed, and then
+    # name is the new Name (a rename), not a lookup key.
+    if "index" in kwargs:
+        shape_idx, shape, parent, find_err = find_shape_on_page(page, index=kwargs["index"])
+        if find_err:
+            return make_tool_error(find_err)
+        assert shape is not None and parent is not None
+    else:
+        # _lookup_ref is the shared not-found path (also used by shape_delete): an unknown
+        # Name returns details.available (the page's shape Names, capped) plus similar, so
+        # the model can retry with a real Name instead of guessing.
+        shape_idx, shape, parent, err_res = _lookup_ref(page, kwargs.get("name") or "", by_name=True)
+        if err_res is not None:
+            return err_res
+        assert shape is not None and parent is not None
+    assert shape_idx is not None
+
+    # Without this check, renaming by index to an existing name would
+    # create a duplicate on the page.
+    old_name = str(shape.Name or "").strip()
+    new_name = _wanted_name(kwargs)
+    if "index" in kwargs and new_name and new_name != old_name and new_name in (taken_names if taken_names is not None else page_shape_names(page)):
+        return _name_taken_error(new_name)
+
+    has_pos = "x" in kwargs or "y" in kwargs
+    has_size = "width" in kwargs or "height" in kwargs
+    is_line = _is_line_shape_type(shape.getShapeType())
+
+    cur_pos = shape.getPosition() if (has_pos or has_size) else None
+    turned = shape_geometry(shape) if cur_pos is not None else None
+    if turned is not None and "rotation_angle" not in turned:
+        turned = None
+    cur_x = turned["x"] if turned is not None else (cur_pos.X if cur_pos is not None else 0)
+    cur_y = turned["y"] if turned is not None else (cur_pos.Y if cur_pos is not None else 0)
+    new_x = "x" in kwargs and cur_pos is not None and kwargs["x"] != cur_x
+    # A negative width shifts a box's x left (normalize_negative_span); a line only changes direction.
+    negative_width = not is_line and kwargs.get("width", 0) < 0
+    if (new_x or negative_width) and _x_follows_text(shape_idx, shape):
+        return make_tool_error("Shape %s is anchored as a character, so its x follows the text and cannot be set. %s; y is the offset of its top from the text baseline." % (shape_idx, "Omit x" if new_x else "Pass a positive width"), code="INVALID_PARAM", parameter="x" if new_x else "width")
+    err = _rotation_origin_error(shape, kwargs, shape_idx)
+    if err is not None:
+        return err
+
+    if "points" in kwargs:
+        if not _is_point_shape(shape.getShapeType()):
+            return make_tool_error(f"Parameter 'points' is only supported on polygon and line shapes, not {shape.getShapeType()!r}.", code="INVALID_PARAM", parameter="points")
+        _write_points(shape, kwargs["points"], doc=ctx.doc)
+    cur_size = shape.getSize() if has_size else None
+    target_x = kwargs.get("x", cur_x) if cur_pos is not None else 0
+    target_y = kwargs.get("y", cur_y) if cur_pos is not None else 0
+    target_w = kwargs.get("width", cur_size.Width) if cur_size is not None else 0
+    target_h = kwargs.get("height", cur_size.Height) if cur_size is not None else 0
+    if has_size and not is_line:
+        box_x, box_y, target_w, target_h = normalize_negative_span(target_x, target_y, target_w, target_h)
+    else:
+        box_x, box_y = target_x, target_y
+
+    if has_size:
+        if is_line:
+            _write_points(shape, ((target_x, target_y), (target_x + target_w, target_y + target_h)), doc=ctx.doc)
+        else:
+            if has_pos or box_x != target_x or box_y != target_y:
+                shape.setPosition(Point(box_x, box_y))
+            shape.setSize(Size(target_w, target_h))
+    elif has_pos:
+        shape.setPosition(Point(box_x, box_y))
+
+    failed_props = _apply_shape_properties(shape, kwargs)
+    # Keep old_name in taken_names: another shape on a Word-origin page may
+    # still hold it, so discarding could allow a later create to duplicate it.
+    if taken_names is not None and "index" in kwargs and new_name and new_name != old_name and "name" not in failed_props:
+        taken_names.add(new_name)
+    if "text" in kwargs and has_size:
+        if is_line:
+            _write_points(shape, ((target_x, target_y), (target_x + target_w, target_y + target_h)), doc=ctx.doc)
+        else:
+            shape.setSize(Size(target_w, target_h))
+    if turned is not None:
+        g = shape_geometry(shape)
+        if g is not None:
+            _shift(shape, box_x - g["x"], box_y - g["y"])
+    _apply_rotation(shape, kwargs, failed_props)
+
+    if "z" in kwargs:
+        new_slot = _apply_z(shape, kwargs["z"])
+        shape_idx = new_slot if isinstance(shape_idx, int) else f"{shape_idx.rsplit('.', 1)[0]}.{new_slot}"
+
+    result = {"status": "ok", "action": "edit", "message": "Shape updated", "page": actual_idx, "index": shape_idx, "name": shape.Name or ""}
+    bbox = shape_bbox(shape, writer=is_writer(ctx.doc))
+    if bbox is not None:
+        result["bbox"] = bbox
+    if failed_props:
+        result["warnings"] = [f"Failed to apply properties: {', '.join(failed_props)}"]
+    if _outside_page(page, shape):
+        existing_warnings = result.get("warnings")
+        result["warnings"] = (existing_warnings if isinstance(existing_warnings, list) else []) + [_OUTSIDE_PAGE_WARNING]
+
+    flag_untracked(result, ctx.doc, _(_SHAPE_EDIT_UNTRACKED_WARNING))
+    return result
+
+
+
 def _execute_upsert_shape(ctx: ToolContext, *, taken_names: set[str] | None = None, invalidate: bool = True, **kwargs: Any) -> dict[str, Any]:
     """Run one create or edit.
 
@@ -1347,106 +1452,7 @@ def _execute_upsert_shape(ctx: ToolContext, *, taken_names: set[str] | None = No
         return _execute_create_shape(ctx, page, actual_idx, taken_names=taken_names, invalidate=invalidate, kwargs=kwargs)
 
     if action == "edit":
-        # Index is fragile for peer "fill field X"; Name from shape_get_tree stays stable
-        # when non-fields sit between boxes. Index wins when both are passed, and then
-        # name is the new Name (a rename), not a lookup key.
-        if "index" in kwargs:
-            shape_idx, shape, parent, find_err = find_shape_on_page(page, index=kwargs["index"])
-            if find_err:
-                return make_tool_error(find_err)
-            assert shape is not None and parent is not None
-        else:
-            # _lookup_ref is the shared not-found path (also used by shape_delete): an unknown
-            # Name returns details.available (the page's shape Names, capped) plus similar, so
-            # the model can retry with a real Name instead of guessing.
-            shape_idx, shape, parent, err_res = _lookup_ref(page, kwargs.get("name") or "", by_name=True)
-            if err_res is not None:
-                return err_res
-            assert shape is not None and parent is not None
-        assert shape_idx is not None
-
-        # Without this check, renaming by index to an existing name would
-        # create a duplicate on the page.
-        old_name = str(shape.Name or "").strip()
-        new_name = _wanted_name(kwargs)
-        if "index" in kwargs and new_name and new_name != old_name and new_name in (taken_names if taken_names is not None else page_shape_names(page)):
-            return _name_taken_error(new_name)
-
-        has_pos = "x" in kwargs or "y" in kwargs
-        has_size = "width" in kwargs or "height" in kwargs
-        is_line = _is_line_shape_type(shape.getShapeType())
-
-        cur_pos = shape.getPosition() if (has_pos or has_size) else None
-        turned = shape_geometry(shape) if cur_pos is not None else None
-        if turned is not None and "rotation_angle" not in turned:
-            turned = None
-        cur_x = turned["x"] if turned is not None else (cur_pos.X if cur_pos is not None else 0)
-        cur_y = turned["y"] if turned is not None else (cur_pos.Y if cur_pos is not None else 0)
-        new_x = "x" in kwargs and cur_pos is not None and kwargs["x"] != cur_x
-        # A negative width shifts a box's x left (normalize_negative_span); a line only changes direction.
-        negative_width = not is_line and kwargs.get("width", 0) < 0
-        if (new_x or negative_width) and _x_follows_text(shape_idx, shape):
-            return make_tool_error("Shape %s is anchored as a character, so its x follows the text and cannot be set. %s; y is the offset of its top from the text baseline." % (shape_idx, "Omit x" if new_x else "Pass a positive width"), code="INVALID_PARAM", parameter="x" if new_x else "width")
-        err = _rotation_origin_error(shape, kwargs, shape_idx)
-        if err is not None:
-            return err
-
-        if "points" in kwargs:
-            if not _is_point_shape(shape.getShapeType()):
-                return make_tool_error(f"Parameter 'points' is only supported on polygon and line shapes, not {shape.getShapeType()!r}.", code="INVALID_PARAM", parameter="points")
-            _write_points(shape, kwargs["points"], doc=ctx.doc)
-        cur_size = shape.getSize() if has_size else None
-        target_x = kwargs.get("x", cur_x) if cur_pos is not None else 0
-        target_y = kwargs.get("y", cur_y) if cur_pos is not None else 0
-        target_w = kwargs.get("width", cur_size.Width) if cur_size is not None else 0
-        target_h = kwargs.get("height", cur_size.Height) if cur_size is not None else 0
-        if has_size and not is_line:
-            box_x, box_y, target_w, target_h = normalize_negative_span(target_x, target_y, target_w, target_h)
-        else:
-            box_x, box_y = target_x, target_y
-
-        if has_size:
-            if is_line:
-                _write_points(shape, ((target_x, target_y), (target_x + target_w, target_y + target_h)), doc=ctx.doc)
-            else:
-                if has_pos or box_x != target_x or box_y != target_y:
-                    shape.setPosition(Point(box_x, box_y))
-                shape.setSize(Size(target_w, target_h))
-        elif has_pos:
-            shape.setPosition(Point(box_x, box_y))
-
-        failed_props = _apply_shape_properties(shape, kwargs)
-        # Keep old_name in taken_names: another shape on a Word-origin page may
-        # still hold it, so discarding could allow a later create to duplicate it.
-        if taken_names is not None and "index" in kwargs and new_name and new_name != old_name and "name" not in failed_props:
-            taken_names.add(new_name)
-        if "text" in kwargs and has_size:
-            if is_line:
-                _write_points(shape, ((target_x, target_y), (target_x + target_w, target_y + target_h)), doc=ctx.doc)
-            else:
-                shape.setSize(Size(target_w, target_h))
-        if turned is not None:
-            g = shape_geometry(shape)
-            if g is not None:
-                _shift(shape, box_x - g["x"], box_y - g["y"])
-        _apply_rotation(shape, kwargs, failed_props)
-
-        if "z" in kwargs:
-            new_slot = _apply_z(shape, kwargs["z"])
-            shape_idx = new_slot if isinstance(shape_idx, int) else f"{shape_idx.rsplit('.', 1)[0]}.{new_slot}"
-
-        result = {"status": "ok", "action": "edit", "message": "Shape updated", "page": actual_idx, "index": shape_idx, "name": shape.Name or ""}
-        bbox = shape_bbox(shape, writer=is_writer(ctx.doc))
-        if bbox is not None:
-            result["bbox"] = bbox
-        if failed_props:
-            result["warnings"] = [f"Failed to apply properties: {', '.join(failed_props)}"]
-        if _outside_page(page, shape):
-            existing_warnings = result.get("warnings")
-            result["warnings"] = (existing_warnings if isinstance(existing_warnings, list) else []) + [_OUTSIDE_PAGE_WARNING]
-
-        flag_untracked(result, ctx.doc, _(_SHAPE_EDIT_UNTRACKED_WARNING))
-        return result
+        return _edit_shape(ctx, page, actual_idx, kwargs, taken_names=taken_names)
 
     # validate() rejects other actions; keep execute returning dict[str, Any] for ToolBase.execute.
     return make_tool_error("Unknown action: '%s'. Must be 'create' or 'edit'" % action)
