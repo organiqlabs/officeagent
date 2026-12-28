@@ -2210,7 +2210,7 @@ class _ImageProxy:
         return _png_array(self.get(image=image, selection=selection, page=page, sheet_index=sheet_index))
 
     def get_info(self, name: str, *, sheet_index: int | None = None) -> _Item:
-        """Get detailed info about a specific image: URL, dimensions (mm, and width_px/height_px of the picture itself), anchor type, orientation, crop (crop_mm, mm trimmed per edge), hyperlink_url (the image link, including an internal target), and paragraph index.
+        """Get detailed info about a specific image: URL, dimensions (mm, and width_px/height_px of the picture itself), anchor type, orientation, crop (crop_mm, mm trimmed per edge), hyperlink_url (the image link, including an internal target), paragraph index, and advanced editing state (transparency, color_mode, vert_mirrored, rotation_degrees, surround, adjustment when any Adjust* value is non-zero, borders/margins_mm when customized).
 
         Args:
             name (required): Name of the image (from image_list).
@@ -2260,8 +2260,8 @@ class _ImageProxy:
         """
         return _result(call_host_tool("image_replace", name=name, path=path, width_mm=width_mm, height_mm=height_mm, sheet_index=sheet_index))
 
-    def set_properties(self, name: str, *, width_mm: float | None = None, height_mm: float | None = None, title: str | None = None, description: str | None = None, anchor_type: int | None = None, hori_orient: str | None = None, vert_orient: str | None = None, crop_top_mm: float | None = None, crop_bottom_mm: float | None = None, crop_left_mm: float | None = None, crop_right_mm: float | None = None, sheet_index: int | None = None) -> _Item:
-        """Resize, reposition, crop, or update caption/alt-text for an image. Crop trims the given millimetres off each edge (crop_*_mm); only the edges you pass change.
+    def set_properties(self, name: str, *, width_mm: float | None = None, height_mm: float | None = None, title: str | None = None, description: str | None = None, anchor_type: int | None = None, hori_orient: str | None = None, vert_orient: str | None = None, crop_top_mm: float | None = None, crop_bottom_mm: float | None = None, crop_left_mm: float | None = None, crop_right_mm: float | None = None, transparency: int | None = None, color_mode: str | None = None, flip_vertical: bool | None = None, rotation_degrees: float | None = None, surround: str | None = None, hyperlink_url: str | None = None, hyperlink_target: str | None = None, adjust_luminance: int | None = None, adjust_contrast: int | None = None, adjust_red: int | None = None, adjust_green: int | None = None, adjust_blue: int | None = None, borders: dict[str, Any] | None = None, top_margin_mm: float | None = None, bottom_margin_mm: float | None = None, left_margin_mm: float | None = None, right_margin_mm: float | None = None, sheet_index: int | None = None) -> _Item:
+        """Resize, reposition, crop, or update caption/alt-text for an image. Crop trims the given millimetres off each edge (crop_*_mm); only the edges you pass change. Advanced editing: transparency (0 opaque to 100 fully transparent), color_mode (standard/greys/watermark), flip_vertical, rotation_degrees (0-360), surround (text wrap mode), hyperlink_url/hyperlink_target (empty hyperlink_url clears the link), color adjustments adjust_luminance/adjust_contrast/adjust_red/adjust_green/adjust_blue (-100 to 100), frame borders (per-side BorderLine2 objects, null clears a side), and frame margins (top/bottom/left/right_margin_mm).
 
         Args:
             name (required): Name of the image (from image_list).
@@ -2276,9 +2276,26 @@ class _ImageProxy:
             crop_bottom_mm (optional): Millimetres to crop off the BOTTOM edge.
             crop_left_mm (optional): Millimetres to crop off the LEFT edge.
             crop_right_mm (optional): Millimetres to crop off the RIGHT edge.
+            transparency (optional): Transparency percent: 0 is opaque, 100 is fully transparent.
+            color_mode (optional): Picture color mode. One of: standard, greys, watermark.
+            flip_vertical (optional): Mirror the picture top-to-bottom.
+            rotation_degrees (optional): Rotation in degrees, 0-360.
+            surround (optional): How text flows around the picture. One of: none, through, dynamic, left, right, parallel.
+            hyperlink_url (optional): Link target when the picture is clicked (empty string clears it).
+            hyperlink_target (optional): Link target frame name, e.g. '_blank'.
+            adjust_luminance (optional): Brightness adjustment -100..100 (0 is unchanged).
+            adjust_contrast (optional): Contrast adjustment -100..100 (0 is unchanged).
+            adjust_red (optional): Red channel adjustment -100..100 (0 is unchanged).
+            adjust_green (optional): Green channel adjustment -100..100 (0 is unchanged).
+            adjust_blue (optional): Blue channel adjustment -100..100 (0 is unchanged).
+            borders (optional): Frame borders per side as BorderLine2 objects keyed top/bottom/left/right, e.g. {"top": {"Color": "#FF0000", "LineWidth": 100}, "left": null} (null clears that side). Color is a hex string or -1; LineWidth is in 1/100 mm.
+            top_margin_mm (optional): Space between frame border and picture, top edge, in millimetres (>= 0).
+            bottom_margin_mm (optional): Frame margin at the bottom edge in millimetres (>= 0).
+            left_margin_mm (optional): Frame margin at the left edge in millimetres (>= 0).
+            right_margin_mm (optional): Frame margin at the right edge in millimetres (>= 0).
             sheet_index (optional): Optional 0-based sheet index on Calc.
         """
-        return _result(call_host_tool("image_set_properties", name=name, width_mm=width_mm, height_mm=height_mm, title=title, description=description, anchor_type=anchor_type, hori_orient=hori_orient, vert_orient=vert_orient, crop_top_mm=crop_top_mm, crop_bottom_mm=crop_bottom_mm, crop_left_mm=crop_left_mm, crop_right_mm=crop_right_mm, sheet_index=sheet_index))
+        return _result(call_host_tool("image_set_properties", name=name, width_mm=width_mm, height_mm=height_mm, title=title, description=description, anchor_type=anchor_type, hori_orient=hori_orient, vert_orient=vert_orient, crop_top_mm=crop_top_mm, crop_bottom_mm=crop_bottom_mm, crop_left_mm=crop_left_mm, crop_right_mm=crop_right_mm, transparency=transparency, color_mode=color_mode, flip_vertical=flip_vertical, rotation_degrees=rotation_degrees, surround=surround, hyperlink_url=hyperlink_url, hyperlink_target=hyperlink_target, adjust_luminance=adjust_luminance, adjust_contrast=adjust_contrast, adjust_red=adjust_red, adjust_green=adjust_green, adjust_blue=adjust_blue, borders=borders, top_margin_mm=top_margin_mm, bottom_margin_mm=bottom_margin_mm, left_margin_mm=left_margin_mm, right_margin_mm=right_margin_mm, sheet_index=sheet_index))
 
 image = _ImageProxy()
 
