@@ -380,6 +380,51 @@ def test_search_replace_inside_frame_in_host_cell_uno(ctx: Any, doc: Any) -> Non
 
 @native_test
 @with_native_doc("writer", reuse=False)
+def test_search_replace_inside_section_in_host_cell_uno(ctx: Any, doc: Any) -> None:
+    """A paragraph inside a section in a host cell rewrites in place; section and nested table stay."""
+    outer = insert_named_table(doc, "Outer", 1, 1)
+    cell = outer.getCellByName("A1")
+    cur = cell.createTextCursor()
+    cell.insertString(cur, "Seller shall pay.", False)
+    cell.insertControlCharacter(cur, PARAGRAPH_BREAK, False)
+    insert_named_table(doc, "Inner", 1, 1, {"A1": "inner cell"}, at=cur)
+    section = doc.createInstance("com.sun.star.text.TextSection")
+    section.setName("SecS")
+    cell.insertTextContent(cell.getEnd(), section, False)
+    section.getAnchor().setString("Buyer pays too.")
+    assert body_structure(cell) == ["Paragraph:Seller shall pay.", "TextTable", "Paragraph:Buyer pays too.", "Paragraph:"]
+
+    res = _search(ctx, doc, "pays", "settles")
+    assert res.get("status") == "ok", res
+    assert body_structure(cell) == ["Paragraph:Seller shall pay.", "TextTable", "Paragraph:Buyer settles too.", "Paragraph:"]
+    buyer = next(e for e in body_paragraphs(cell) if e.getString().startswith("Buyer"))
+    assert buyer.getPropertyValue("TextSection").getName() == "SecS"
+    assert doc.getTextTables().getByName("Inner").getCellByName("A1").getString() == "inner cell"
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_search_replace_inside_frame_hosting_nested_table_uno(ctx: Any, doc: Any) -> None:
+    """Frame text in a host cell that itself hosts a nested table rewrites without touching either table."""
+    _outer, cell = _host_cell(doc)
+    frame = doc.createInstance("com.sun.star.text.TextFrame")
+    fcur = cell.createTextCursorByRange(cell.getStart())
+    fcur.goRight(6, False)
+    cell.insertTextContent(fcur, frame, True)
+    ftext = frame.getText()
+    ftext.setString("frame words here")
+    finner = insert_named_table(doc, "FrameInner", 1, 1, {"A1": "frame inner"}, at=ftext.getEnd())
+
+    res = _search(ctx, doc, "words", "terms")
+    assert res.get("status") == "ok", res
+    assert body_structure(ftext) == ["Paragraph:frame terms here", "TextTable", "Paragraph:"]
+    assert finner.getCellByName("A1").getString() == "frame inner"
+    assert body_structure(cell) == _HOST_SHAPE
+    assert doc.getTextTables().getByName("Inner").getCellByName("A1").getString() == "inner cell"
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
 def test_adjacent_header_footer_tables_stay_apart_in_docx_uno(ctx: Any, doc: Any) -> None:
     def region_text(document: Any, region: str) -> Any:
         style = document.getStyleFamilies().getByName("PageStyles").getByName("Standard")
