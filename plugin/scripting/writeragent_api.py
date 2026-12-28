@@ -1334,15 +1334,19 @@ class _DocumentProxy:
         """
         return _result(call_host_tool("document_create_master", path=path, subdocuments=subdocuments, title=title, overwrite=overwrite))
 
-    def export(self, path: str, *, sheet: str | None = None, page: int | None = None) -> _Item:
-        """Write a copy of the target document to path (absolute or file:// URL) in the format the extension picks: Writer .odt, .ott, .docx, .doc, .rtf, .txt, .html, .pdf; Calc .ods, .ots, .xlsx, .xls, .csv, .html, .pdf; Impress .odp, .otp, .pptx, .ppt, .pdf, .png, .jpg, .gif, .svg; Draw .odg, .otg, .pdf, .png, .svg. The open document keeps its current file and format. An existing file is overwritten. Impress image formats (.png/.jpg/.gif/.svg) export one slide: the slide named by page (0-based), or the editor's current slide when omitted (the view is restored afterwards).
+    def export(self, path: str, *, sheet: str | None = None, page: int | None = None, page_range: str | None = None, export_hidden_slides: bool | None = None, export_notes: bool | None = None, export_notes_pages: bool | None = None) -> _Item:
+        """Write a copy of the target document to path (absolute or file:// URL) in the format the extension picks: Writer .odt, .ott, .docx, .doc, .rtf, .txt, .html, .pdf; Calc .ods, .ots, .xlsx, .xls, .csv, .html, .pdf; Impress .odp, .otp, .pptx, .ppt, .pdf, .png, .jpg, .gif, .svg; Draw .odg, .otg, .pdf, .png, .svg. The open document keeps its current file and format. An existing file is overwritten. Impress image formats (.png/.jpg/.gif/.svg) export one slide: the slide named by page (0-based), or the editor's current slide when omitted (the view is restored afterwards). PDF exports accept page_range ('1;3-5', 1-based), export_hidden_slides, export_notes, and export_notes_pages (Impress notes pages) via the PDF filter options.
 
         Args:
             path (required): Target absolute file path or file:// URL.
             sheet (optional): Calc .csv only: name of the sheet to export (active sheet if omitted).
             page (optional): Impress image exports only: 0-based slide to export (editor's current slide if omitted).
+            page_range (optional): PDF exports only: pages to include, 1-based like '1;3-5' (omitted exports all pages).
+            export_hidden_slides (optional): PDF exports only: include hidden Impress slides (default: exclude them).
+            export_notes (optional): PDF exports only: include notes/comments in the PDF as the filter supports them.
+            export_notes_pages (optional): PDF exports only (Impress): also export each slide's notes page after the slide.
         """
-        return _result(call_host_tool("document_export", path=path, sheet=sheet, page=page))
+        return _result(call_host_tool("document_export", path=path, sheet=sheet, page=page, page_range=page_range, export_hidden_slides=export_hidden_slides, export_notes=export_notes, export_notes_pages=export_notes_pages))
 
     def get_font_embedding(self) -> _Item:
         """Read font-embedding settings: whether fonts are embedded in the file, which script subsets and system fonts are included, and whether only used fonts are embedded."""
