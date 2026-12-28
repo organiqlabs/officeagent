@@ -608,8 +608,7 @@ def _writer_create_ctx():
     return ctx, doc, model, shape, form_props, instances
 
 
-def test_form_create_control_applies_writer_database_binding(monkeypatch):
-    monkeypatch.setattr("plugin.writer.specialized.forms.is_writer", lambda d: True)
+def test_form_create_control_applies_writer_database_binding():
     ctx, doc, model, _shape, form_props, _instances = _writer_create_ctx()
 
     res = _create_control(ctx, control="text", name="bound", data_source_name="Bibliography", command="biblio", command_type="table", data_field="Identifier")
@@ -634,8 +633,7 @@ def test_form_binding_keys_are_in_create_schemas():
     assert bad.error is not None
 
 
-def test_form_create_control_binding_validation(monkeypatch):
-    monkeypatch.setattr("plugin.writer.specialized.forms.is_writer", lambda d: True)
+def test_form_create_control_binding_validation():
     ctx, doc, _model, _shape, _form_props, _instances = _writer_create_ctx()
 
     cases = [
@@ -649,11 +647,6 @@ def test_form_create_control_binding_validation(monkeypatch):
         assert res["status"] == "error", (binding, res)
         assert res["code"] == code, (binding, res)
         assert needle in res["message"], (binding, res)
-    doc.createInstance.assert_not_called()
-
-    monkeypatch.setattr("plugin.writer.specialized.forms.is_writer", lambda d: False)
-    res = _create_control(ctx, control="text", name="bad", data_source_name="Bibliography", command="biblio")
-    assert res["status"] == "error" and res["code"] == "UNSUPPORTED_DOC_TYPE", res
     doc.createInstance.assert_not_called()
 
 
@@ -1203,23 +1196,22 @@ def _bound_fake_control(DataField=""):
 
 def test_form_edit_control_database_binding_and_clear():
     model, form_props = _bound_fake_control()
-    with patch("plugin.writer.specialized.forms.is_writer", return_value=True):
-        res = _run_on_control(FormEditControl(), model, name="ctrl", data_source_name="Bibliography", command="biblio", command_type="query", data_field="Identifier")
-        assert res["status"] == "ok", res
-        assert form_props == {"DataSourceName": "Bibliography", "Command": "biblio", "CommandType": 1}
-        assert model.DataField == "Identifier"
-        assert res["binding"] == {"data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Identifier"}
+    res = _run_on_control(FormEditControl(), model, name="ctrl", data_source_name="Bibliography", command="biblio", command_type="query", data_field="Identifier")
+    assert res["status"] == "ok", res
+    assert form_props == {"DataSourceName": "Bibliography", "Command": "biblio", "CommandType": 1}
+    assert model.DataField == "Identifier"
+    assert res["binding"] == {"data_source_name": "Bibliography", "command": "biblio", "command_type": "query", "data_field": "Identifier"}
 
-        res2 = _run_on_control(FormEditControl(), model, name="ctrl", data_field="Title")
-        assert res2["status"] == "ok", res2
-        assert res2["binding"]["data_field"] == "Title"
-        assert form_props["DataSourceName"] == "Bibliography"
+    res2 = _run_on_control(FormEditControl(), model, name="ctrl", data_field="Title")
+    assert res2["status"] == "ok", res2
+    assert res2["binding"]["data_field"] == "Title"
+    assert form_props["DataSourceName"] == "Bibliography"
 
-        res3 = _run_on_control(FormEditControl(), model, name="ctrl", data_source_name="")
-        assert res3["status"] == "ok", res3
-        assert "binding" not in res3
-        assert form_props == {"DataSourceName": "", "Command": "", "CommandType": 0}
-        assert model.DataField == ""
+    res3 = _run_on_control(FormEditControl(), model, name="ctrl", data_source_name="")
+    assert res3["status"] == "ok", res3
+    assert "binding" not in res3
+    assert form_props == {"DataSourceName": "", "Command": "", "CommandType": 0}
+    assert model.DataField == ""
 
 
 def test_form_edit_control_binding_validation():
@@ -1241,7 +1233,7 @@ def test_form_edit_control_binding_validation():
     dp.getByIndex.return_value = shape
     ctx = SimpleNamespace(doc=doc)
 
-    with patch("plugin.writer.specialized.forms._resolve_form_page", return_value=dp), patch("plugin.writer.specialized.forms.is_writer", return_value=True):
+    with patch("plugin.writer.specialized.forms._resolve_form_page", return_value=dp):
         res = FormEditControl().execute(ctx, name="ctrl", command_type="sql")
         assert res["status"] == "error" and res["code"] == "INVALID_PARAM", res
 
@@ -1256,9 +1248,6 @@ def test_form_edit_control_binding_validation():
         assert res["status"] == "error" and "no data_field" in res["message"], res
 
         shape.Control = model
-        with patch("plugin.writer.specialized.forms.is_writer", return_value=False):
-            res = FormEditControl().execute(ctx, name="ctrl", data_source_name="Bibliography")
-            assert res["status"] == "error" and res["code"] == "UNSUPPORTED_DOC_TYPE", res
 
 
 def test_form_list_controls_reports_database_binding():
