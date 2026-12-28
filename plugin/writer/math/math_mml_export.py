@@ -16,7 +16,7 @@ import logging
 import os
 import re
 import tempfile
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from html import escape as _html_escape, unescape as _html_unescape
 from typing import Any, Iterable, Iterator, Literal
 
@@ -60,6 +60,9 @@ class WriterMathHit:
     starmath: str
     display_block: bool
     embed_name: str | None = None
+    # The live TextEmbeddedObject, for in-place replacement; excluded from
+    # equality/repr so hits stay value objects for export comparisons.
+    embed: Any = field(default=None, repr=False, compare=False)
 
 
 def convert_mathml_to_latex(mathml_fragment: str) -> MathExportResult:
@@ -490,5 +493,5 @@ def _math_hits_in_paragraph(para: Any, state: DeletionState, *, allow_display: b
                 embeds.append(emb)
 
     display_block = allow_display and is_display_formula_paragraph(para, portions)
-    hits = [WriterMathHit(starmath=read_starmath(emb), display_block=display_block, embed_name=math_embed_name(emb)) for emb in embeds]
+    hits = [WriterMathHit(starmath=read_starmath(emb), display_block=display_block, embed_name=math_embed_name(emb), embed=emb) for emb in embeds]
     return hits, has_visible_non_math_text(portions)

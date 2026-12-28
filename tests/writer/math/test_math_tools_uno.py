@@ -1,0 +1,39 @@
+# WriterAgent - AI Writing Assistant for LibreOffice
+# Copyright (c) 2026 KeithCu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""UNO tests for math_list / math_replace on a real Writer document."""
+
+from typing import Any
+
+from plugin.testing_runner import native_test
+from plugin.tests.testing_utils import TestingFactory, with_native_doc
+from plugin.writer import html_replace
+from plugin.writer.math.tools import MathList, MathReplace
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_list_and_replace_round_trip_uno(ctx: Any, doc: Any) -> None:
+    html_replace.replace_full_document(doc, ctx, r"<p>Euler \(\mathrm{e}^{x}\) and half \(\frac{1}{2}\)</p>")
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+
+    listed = MathList().execute(tctx)
+    assert listed["status"] == "ok" and listed["count"] == 2, listed
+    first = listed["formulas"][0]
+    assert first["latex"] and "e" in first["latex"], first
+
+    bad = MathReplace().execute(tctx, index=9, latex="y")
+    assert bad["status"] == "error", bad
+
+    replaced = MathReplace().execute(tctx, index=0, latex=r"\ce{H2O}")
+    assert replaced["status"] == "ok", replaced
+    relisted = MathList().execute(tctx)
+    assert relisted["count"] == 2, relisted
+    assert "_ 2" in relisted["formulas"][0]["starmath"], relisted
+
+    # Replacing once more by name edits the same object in place (still two formulas).
+    by_name = MathReplace().execute(tctx, name=relisted["formulas"][0]["name"], latex="y+1")
+    assert by_name["status"] == "ok", by_name
+    restored = MathList().execute(tctx)
+    assert restored["count"] == 2 and "_ 2" not in restored["formulas"][0]["starmath"], restored

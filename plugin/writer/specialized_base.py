@@ -214,6 +214,11 @@ class ToolWriterStructuralBase(ToolWriterSpecialBase):
     required_core_tools: ClassVar[frozenset[str] | None] = _writer_core_tools("page_get_objects", "section_list")
 
 
+class ToolWriterMathBase(ToolWriterSpecialBase):
+    specialized_domain: ClassVar[str | None] = "math"
+    specialized_domain_description: ClassVar[str | None] = "Read and edit LibreOffice Math formula objects and plot functions as charts."
+
+
 class ToolWriterTableBase(ToolWriterSpecialBase, ToolDrawTableBase):
     specialized_domain: ClassVar[str | None] = "tables"
     specialized_domain_description: ClassVar[str | None] = "Read and edit table structure, cell contents and cell formatting (rows, columns, cells; merge and split cells; format a cell)."
