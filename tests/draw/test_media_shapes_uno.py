@@ -39,6 +39,10 @@ def test_media_shape_lifecycle(ctx, doc):
 
         got = _exec(doc, ctx, "media_shape_get", {"shape": "WaTone", "page": 0})
         assert got["media_shape"]["media_url"].endswith("/tone.wav")
+        # Edit mode has no player (probed: no Player property, XPlayer query is None).
+        assert got["media_shape"]["playback_available"] is False, got
+        unavailable = _exec(doc, ctx, "media_shape_playback", {"shape": "WaTone", "page": 0, "action": "play"})
+        assert unavailable["status"] == "error" and unavailable["code"] == "PLAYBACK_UNAVAILABLE", unavailable
 
         updated = _exec(doc, ctx, "media_shape_update", {"shape": "WaTone", "page": 0, "mute": True, "volume_db": -12.0})
         assert updated["status"] == "ok", updated

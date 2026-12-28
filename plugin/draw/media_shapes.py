@@ -30,6 +30,7 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 from urllib.request import pathname2url
 
+import uno
 from com.sun.star.awt import Point, Size
 
 from plugin.doc.compound_undo import WriterCompoundUndo
@@ -94,6 +95,26 @@ def _shape_name(shape: Any) -> str:
     return uno_read(lambda: str(shape.Name or ""), "")
 
 
+def _media_player(shape: Any) -> Any | None:
+    """Live playback player for *shape*, or None when playback is not available here.
+
+    A MediaShape exposes neither a ``Player`` property nor ``XPlayer`` in edit mode
+    (probed on 26.8.4.1: the property is unknown and ``queryInterface`` returns None);
+    the player exists only while the presentation runs in a visible window.
+    """
+    player = uno_read(lambda: shape.getPropertyValue("Player"), None)
+    if player is not None:
+        return player
+    query = getattr(shape, "queryInterface", None)
+    if not callable(query):
+        return None
+    try:
+        return query(uno.getTypeByName("com.sun.star.media.XPlayer"))
+    except Exception as exc:
+        reraise_if_disposed(exc)
+        return None
+
+
 def _describe_media(shape: Any) -> dict[str, Any]:
     described: dict[str, Any] = {
         "name": _shape_name(shape),
@@ -102,6 +123,7 @@ def _describe_media(shape: Any) -> dict[str, Any]:
         "loop": uno_read(lambda: bool(shape.getPropertyValue("Loop")), False),
         "mute": uno_read(lambda: bool(shape.getPropertyValue("Mute")), False),
         "volume_db": uno_read(lambda: float(shape.getPropertyValue("VolumeDB")), 0.0),
+        "playback_available": _media_player(shape) is not None,
     }
     position = uno_read(lambda: shape.getPosition(), None)
     if position is not None:
@@ -199,7 +221,7 @@ class MediaShapeGet(ToolDrawShapeBase):
     """Read a media shape's URL and playback properties."""
 
     name: str | None = "media_shape_get"
-    description: str = "Get a media shape's name, media URL and MIME type, loop/mute/volume_db, position, and size."
+    description: str = "Get a media shape's name, media URL and MIME type, loop/mute/volume_db, playback_available (whether a live player backs the shape), position, and size."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"shape": {"type": ["integer", "string"], "description": "Index or Name of the media shape."}, "page": DRAW_PAGE_PROPERTY}, "required": ["shape"]}
     is_mutation: bool | None = False
 
@@ -282,3 +304,62 @@ class MediaShapeDelete(ToolDrawShapeBase):
             log.exception("media_shape_delete failed")
             return self._tool_error(_("Could not delete the media shape: %s") % exc, code="MEDIA_DELETE_FAILED")
         return {"status": "ok", "name": name}
+
+
+class MediaShapePlayback(ToolDrawShapeBase):
+    """Play, pause, stop, or seek a media shape when a live player backs it."""
+
+    name: str | None = "media_shape_playback"
+    description: str = "Control playback of a media shape: play, pause, stop, or seek (position_s in seconds, required for seek). Playback needs the presentation running in a visible window — in edit mode or headless there is no player (probed: MediaShape exposes neither a Player property nor XPlayer then), and the tool returns PLAYBACK_UNAVAILABLE instead of pretending to play."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "shape": {"type": ["integer", "string"], "description": "Index or Name of the media shape."},
+            "page": DRAW_PAGE_PROPERTY,
+            "action": {"type": "string", "enum": ["play", "pause", "stop", "seek"], "description": "Playback action to perform."},
+            "position_s": {"type": "number", "minimum": 0, "description": "Seek target in seconds (required for action='seek')."},
+        },
+        "required": ["shape", "action"],
+    }
+    is_mutation: bool | None = True
+
+    def execute(self, ctx: Any, **kwargs: Any) -> dict[str, Any]:
+        action = str(kwargs.get("action") or "").strip().lower()
+        if action not in ("play", "pause", "stop", "seek"):
+            return _invalid(_("action must be one of: play, pause, stop, seek."))
+        position_s = kwargs.get("position_s")
+        if action == "seek" and (isinstance(position_s, bool) or not isinstance(position_s, (int, float)) or position_s < 0):
+            return _invalid(_("seek requires position_s >= 0 (seconds)."))
+        _page, shape, actual_idx, err = _resolve_media_shape(ctx, kwargs)
+        if err is not None:
+            return err
+        assert shape is not None
+        player = _media_player(shape)
+        if player is None:
+            return self._tool_error(_("Playback is not available for this media shape here: no player exists in edit mode or headless; start the presentation in a visible window first."), code="PLAYBACK_UNAVAILABLE")
+        try:
+            if action == "seek":
+                seek = getattr(player, "setMediaTime", None)
+                if not callable(seek):
+                    return self._tool_error(_("This player does not support seeking."), code="PLAYBACK_UNSUPPORTED")
+                assert isinstance(position_s, (int, float))
+                seek(float(position_s))
+            else:
+                method = getattr(player, action, None)
+                if not callable(method):
+                    return self._tool_error(_("This player does not support %s.") % action, code="PLAYBACK_UNSUPPORTED")
+                method()
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            log.exception("media_shape_playback failed")
+            return self._tool_error(_("Could not %s the media shape: %s") % (action, exc), code="PLAYBACK_FAILED")
+        result: dict[str, Any] = {"status": "ok", "page": actual_idx, "action": action, "name": _shape_name(shape)}
+        get_time = getattr(player, "getMediaTime", None)
+        if callable(get_time):
+            try:
+                current = get_time()
+                if isinstance(current, (int, float)) and not isinstance(current, bool):
+                    result["position_s"] = float(current)
+            except Exception as exc:
+                reraise_if_disposed(exc)
+        return result

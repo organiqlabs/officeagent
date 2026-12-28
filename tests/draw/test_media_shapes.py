@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from plugin.draw.media_shapes import MediaShapeDelete, MediaShapeGet, MediaShapeInsert, MediaShapeUpdate
+from plugin.draw.media_shapes import MediaShapeDelete, MediaShapeGet, MediaShapeInsert, MediaShapePlayback, MediaShapeUpdate
 
 
 class FakeMediaShape:
@@ -151,6 +151,39 @@ def test_get_update_delete(tmp_path: Any):
     deleted = _run(MediaShapeDelete(), setup, shape="Clip")
     assert deleted["status"] == "ok" and deleted["name"] == "Clip"
     assert page.shapes == []
+
+
+def test_media_shape_playback_with_fake_player(tmp_path: Any):
+    page = FakePage()
+    setup = _setup(page)
+    _run(MediaShapeInsert(), setup, x=0, y=0, width=4000, height=3000, media_path=_wav(tmp_path), name="Clip")
+    shape = page.shapes[0]
+    calls: list[Any] = []
+    shape.props["Player"] = SimpleNamespace(
+        play=lambda: calls.append("play"),
+        pause=lambda: calls.append("pause"),
+        stop=lambda: calls.append("stop"),
+        setMediaTime=lambda seconds: calls.append(("seek", seconds)),
+        getMediaTime=lambda: 2.5,
+    )
+    got = _run(MediaShapeGet(), setup, shape="Clip")
+    assert got["media_shape"]["playback_available"] is True
+
+    played = _run(MediaShapePlayback(), setup, shape="Clip", action="play")
+    assert played["status"] == "ok" and played["position_s"] == 2.5, played
+    seeked = _run(MediaShapePlayback(), setup, shape="Clip", action="seek", position_s=3)
+    assert seeked["status"] == "ok", seeked
+    assert calls == ["play", ("seek", 3.0)]
+
+
+def test_media_shape_playback_unavailable_without_player(tmp_path: Any):
+    page = FakePage()
+    setup = _setup(page)
+    _run(MediaShapeInsert(), setup, x=0, y=0, width=4000, height=3000, media_path=_wav(tmp_path), name="Clip")
+    assert _run(MediaShapeGet(), setup, shape="Clip")["media_shape"]["playback_available"] is False
+    assert _run(MediaShapePlayback(), setup, shape="Clip", action="play")["code"] == "PLAYBACK_UNAVAILABLE"
+    assert _run(MediaShapePlayback(), setup, shape="Clip", action="seek")["code"] == "INVALID_PARAM"
+    assert _run(MediaShapePlayback(), setup, shape="Clip", action="rewind")["code"] == "INVALID_PARAM"
 
 
 def test_get_rejects_non_media_shape(tmp_path: Any):
