@@ -267,7 +267,7 @@ def _catch_and_log(func: Any = None, *, failure: Any = None) -> Any:
                     log.debug("%s disposing: source already disposed", self.__class__.__name__)
                     return failure
                 if signal is not None:
-                    reraise_listener_boundary(exc)
+                    reraise_listener_boundary(signal)
                 log.exception("%s failed in %s", self.__class__.__name__, fn.__name__)
                 return failure
 

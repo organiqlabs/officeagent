@@ -366,6 +366,29 @@ def test_veto_valueerror_is_the_original_type():
     raise AssertionError("CloseVetoException(ValueError) was swallowed")
 
 
+def test_catch_and_log_classifies_disposal_once(monkeypatch):
+    """The wrapper re-raises the signal it already classified, not the raw exception."""
+    import plugin.framework.uno_listeners as ul
+
+    calls: list[BaseException] = []
+    real = ul.listener_boundary
+
+    def counting(exc: BaseException) -> ListenerBoundary | None:
+        calls.append(exc)
+        return real(exc)
+
+    monkeypatch.setattr(ul, "listener_boundary", counting)
+
+    class Dummy:
+        @_catch_and_log
+        def on_click(self, ev):
+            raise DisposedException("gone")
+
+    with pytest.raises(ListenerBoundary):
+        Dummy().on_click(MagicMock())
+    assert len(calls) == 1
+
+
 @pytest.mark.parametrize(("base_cls", "uno_methods", "expected"), [(BaseMouseClickHandler, ("mousePressed", "mouseReleased"), False), (BaseKeyHandler, ("keyPressed", "keyReleased"), False), (BaseMouseListener, ("mousePressed",), None)])
 def test_unannotated_override_returns_fallback(base_cls, uno_methods: tuple[str, ...], expected: object) -> None:
     def boom(self, e):
