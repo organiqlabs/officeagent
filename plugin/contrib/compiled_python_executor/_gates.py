@@ -1800,29 +1800,20 @@ def evaluate_import(
             raw_module = __import__(expression.module, fromlist=[alias.name for alias in expression.names])
             module = get_safe_module(raw_module, authorized_imports)
             if expression.names[0].name == "*":  # Handle "from module import *"
-                if hasattr(module, "__all__"):  # If module has __all__, import only those names
-                    for name in module.__all__:
-                        if is_forbidden_dunder_attribute(name):
-                            raise InterpreterError(f"Forbidden access to dunder attribute: {name}")
-                        if name in tools:
-                            # Silently skip names in static_tools (overridable or not)
-                            continue
-                        val = safe_getattr(module, name)
-                        if isinstance(val, ModuleType):
-                            val = get_safe_module(val, authorized_imports)
-                        _check_dangerous_value(val, authorized_imports)
-                        state[name] = val
-                else:  # If no __all__, import all public names (those not starting with '_')
-                    for name in dir(module):
-                        if not name.startswith("_"):
-                            if name in tools:
-                                # Silently skip names in static_tools (overridable or not)
-                                continue
-                            val = safe_getattr(module, name)
-                            if isinstance(val, ModuleType):
-                                val = get_safe_module(val, authorized_imports)
-                            _check_dangerous_value(val, authorized_imports)
-                            state[name] = val
+                # If module has __all__, import only those names; otherwise
+                # import all public names (those not starting with '_').
+                candidate_names = module.__all__ if hasattr(module, "__all__") else [name for name in dir(module) if not name.startswith("_")]
+                for name in candidate_names:
+                    if is_forbidden_dunder_attribute(name):
+                        raise InterpreterError(f"Forbidden access to dunder attribute: {name}")
+                    if name in tools:
+                        # Silently skip names in static_tools (overridable or not)
+                        continue
+                    val = safe_getattr(module, name)
+                    if isinstance(val, ModuleType):
+                        val = get_safe_module(val, authorized_imports)
+                    _check_dangerous_value(val, authorized_imports)
+                    state[name] = val
             else:  # regular from imports
                 sentinel = object()
                 for alias in expression.names:
