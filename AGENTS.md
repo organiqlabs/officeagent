@@ -43,7 +43,7 @@ Explain the code that is here **now** for a reader who does not know this projec
 
 **OfficeAgent** is a LibreOffice extension (Python + UNO) for Writer, Calc, and Draw (Impress paths where registered).
 
-**Python:** Dev/tooling **3.11–3.13** (`pyproject.toml`), with `.venv` pinned to **3.13** (`.python-version`). Extension runtime is whatever LibreOffice bundles (often older)—**shipped code under `plugin/` must not rely on stdlib newer than that runtime.**
+**Python:** Dev/tooling **3.11+** (`pyproject.toml` `requires-python`), with `.venv` pinned to **3.14** (`.python-version`). Extension runtime is whatever LibreOffice bundles (often older)—**shipped code under `plugin/` must not rely on stdlib newer than that runtime.**
 
 **Environment:** Use `.venv/bin/python` or the make targets for tests and checks. Use `~/Desktop/Python/venv` only to run NumPy-based code. Don't create venvs or install packages; if something's missing, say so.
 
