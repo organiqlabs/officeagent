@@ -117,7 +117,7 @@ def ensure_html_linebreaks(content: str) -> str:
     for p in paras:
         p_html = p.replace("\n", "<br>\n")
         out.append("<p>%s</p>" % p_html)
-    return _wrap_html_fragment("\n".join(out))
+    return _wrap_html_fragment("".join(out))
 
 
 _ANNOTATION_SPAN_OPEN_RE = re.compile(r"""<span\b[^>]*\stitle=(?:"annotation"|'annotation')[^>]*>""", re.IGNORECASE)
@@ -324,7 +324,7 @@ def place_formulas(model: Any, ctx: Any, text_obj: Any, formulas: list[MathSegme
             shown = _readable_math_fallback(seg).replace("\n", " ")[:120]
             fallback = "[Math import failed] " + shown
             cursor.getText().insertString(cursor, fallback, False)
-            log.debug("math import failed: %s snippet=%r", res.error_message, snippet)
+            log.debug("math import failed: %s snippet=%r", res.error_message, snippet[:120])
             attempts.append(_math_attempt_entry(seg, snippet, ok=False, error=res.error_message))
             continue
         if seg.display_block:

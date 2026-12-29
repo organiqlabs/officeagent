@@ -578,7 +578,7 @@ def test_conversion():
 
     # 2. Plain text with double newlines
     inp = "Para 1\n\nPara 2"
-    expected_body = "<p>Para 1</p>\n<p>Para 2</p>"
+    expected_body = "<p>Para 1</p><p>Para 2</p>"
     result = ensure_html_linebreaks(inp)
     assert expected_body in result
 
@@ -589,7 +589,7 @@ def test_conversion():
 
     # 4. Mix of single and double newlines
     inp = "Title\nSubtitle\n\nMain content\nMore content"
-    expected_body = "<p>Title<br>\nSubtitle</p>\n<p>Main content<br>\nMore content</p>"
+    expected_body = "<p>Title<br>\nSubtitle</p><p>Main content<br>\nMore content</p>"
     result = ensure_html_linebreaks(inp)
     assert expected_body in result
 
