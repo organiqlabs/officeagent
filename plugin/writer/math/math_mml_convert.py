@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
+from html import unescape
 from typing import Any
 
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK  # type: ignore
@@ -61,6 +62,23 @@ def math_root(fragment: str) -> str | None:
     """Extract a <math>...</math> root element from MathML markup."""
     m = MATH_ROOT_RE.search(fragment)
     return m.group(0) if m else None
+
+
+# KaTeX and MathJax embed the TeX source in an annotation element; the encoding
+# value distinguishes it from other annotations (e.g. presentation MathML).
+_TEX_ANNOTATION_RE = re.compile(r"<annotation\b[^>]*?\bencoding\s*=\s*(['\"])application/x-tex\s*\1[^>]*>(.*?)</annotation\s*>", re.IGNORECASE | re.DOTALL)
+
+
+def extract_tex_annotation(fragment: str) -> str | None:
+    """Return the TeX source carried by an ``application/x-tex`` annotation, or None.
+
+    The annotation text is entity-decoded (``&gt;``, ``&#92;`` …) and stripped;
+    an empty annotation yields None so callers do not retry with nothing.
+    """
+    m = _TEX_ANNOTATION_RE.search(fragment)
+    if m is None:
+        return None
+    return unescape(m.group(2)).strip() or None
 
 
 def exception_message(exc: Exception) -> str:

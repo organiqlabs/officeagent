@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.writer.math.math_mml_convert import MathConversionResult, _with_mathml_namespace, collapse_starmath_newline_tokens_for_writer_embed, convert_latex_to_starmath, expand_chemistry_notation, insert_writer_math_formula
+from plugin.writer.math.math_mml_convert import MathConversionResult, _with_mathml_namespace, collapse_starmath_newline_tokens_for_writer_embed, convert_latex_to_starmath, expand_chemistry_notation, extract_tex_annotation, insert_writer_math_formula
 from tests.uno_fakes import PyUnoSimulatedException
 
 
@@ -84,6 +84,37 @@ def test_with_mathml_namespace(raw: str) -> None:
         assert 'alttext="a>b"' in out
     if 'display="block"' in raw:
         assert 'display="block"' in out
+
+
+class TestExtractTexAnnotation:
+    def test_katex_semantics_annotation(self):
+        fragment = (
+            '<math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow>'
+            '<annotation encoding="application/x-tex">x+1</annotation></semantics></math>'
+        )
+        assert extract_tex_annotation(fragment) == "x+1"
+
+    def test_single_quotes_other_attributes_and_whitespace(self):
+        assert extract_tex_annotation("<annotation data-x='1' encoding='application/x-tex'>  \\frac{1}{2}\n</annotation>") == r"\frac{1}{2}"
+
+    def test_entities_are_decoded(self):
+        assert extract_tex_annotation('<annotation encoding="application/x-tex">a &gt; b</annotation>') == "a > b"
+        assert extract_tex_annotation('<annotation encoding="application/x-tex">&#92;alpha</annotation>') == r"\alpha"
+
+    def test_case_insensitive(self):
+        assert extract_tex_annotation('<ANNOTATION ENCODING="APPLICATION/X-TEX">x</ANNOTATION>') == "x"
+
+    def test_non_tex_annotation_is_not_extracted(self):
+        assert extract_tex_annotation('<math><annotation encoding="text/plain">x+1</annotation></math>') is None
+        assert extract_tex_annotation('<math><annotation encoding="application/mathml-presentation+xml">x+1</annotation></math>') is None
+
+    def test_tex_annotation_after_other_annotation_wins(self):
+        fragment = '<annotation encoding="text/plain">ignore</annotation><annotation encoding="application/x-tex">x+1</annotation>'
+        assert extract_tex_annotation(fragment) == "x+1"
+
+    def test_missing_or_empty_annotation(self):
+        assert extract_tex_annotation("<math><mi>x</mi></math>") is None
+        assert extract_tex_annotation('<annotation encoding="application/x-tex">  </annotation>') is None
 
 
 def test_convert_mathml_to_starmath_rejects_non_math_root() -> None:
