@@ -27,6 +27,9 @@ model**: `uno.getTypeByName` reports `com.sun.star.document.XDocumentVersion`,
 All tools are Writer-only (`UNSUPPORTED_DOC_TYPE` otherwise) and live in the `document_management`
 domain; the domain also pulls in `tracking_list` so a compare/merge result can be inspected.
 
+The three version tools also run on Impress documents (same storage mechanism, probed on
+LibreOffice 26.8.4.1); compare/merge/file-insert/master assembly stay Writer-only.
+
 - `document_version_list` — stored versions of the current document (1-based `index`, identifier,
   author, comment, timestamp).
 - `document_version_create` (`comment`) — save in place and store a version snapshot. Needs a file
