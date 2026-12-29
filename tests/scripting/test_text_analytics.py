@@ -178,13 +178,15 @@ def test_text_analytics_topics_accepts_list_for_sections():
     out = ta.run_text_analytics("topics", secs)
     assert out["status"] == "ok"
     res = out.get("result", {})
-    if "error" not in res:
-        assert "topics" in res
-        assignments = res.get("assignments", [])
-        assert len(assignments) == 3
-        assert [a["section_index"] for a in assignments] == [0, 1, 2]
-        meta = res.get("meta", {})
-        assert meta["n_topics"] == len(res["topics"])
+    if res.get("error") == "MISSING_PACKAGE":
+        pytest.skip("scikit-learn not available for topics test")
+    assert "error" not in res, res
+    assert "topics" in res
+    assignments = res.get("assignments", [])
+    assert len(assignments) == 3
+    assert [a["section_index"] for a in assignments] == [0, 1, 2]
+    meta = res.get("meta", {})
+    assert meta["n_topics"] == len(res["topics"])
 
 
 def test_report_html_escapes_markup():
