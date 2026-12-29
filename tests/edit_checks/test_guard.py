@@ -365,6 +365,7 @@ LEFT_OUT: dict[LeftOutKey, str] = {
     ("writer", "document_set_font_embedding"): "to do",
     ("writer", "document_version_create"): "to do",
     ("writer", "index_update"): "to do",
+    ("writer", "math_legacy_convert"): "to do",
     ("writer", "math_plot"): "to do",
     ("writer", "math_replace"): "to do",
     ("writer", "page_set_picture_watermark"): "to do",
