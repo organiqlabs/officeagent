@@ -27,7 +27,7 @@ def _touch(root: Path, rel: str, text: str = "x = 1\n") -> None:
 def _init_repo(root: Path) -> None:
     _touch(root, "plugin/base.py")
     _touch(root, "tests/writer/test_base_uno.py")
-    git(root, "init", "-b", "master")
+    git(root, "init", "-b", "main")
     git(root, "config", "user.name", "Test")
     git(root, "config", "user.email", "test@example.com")
     git(root, "add", ".")

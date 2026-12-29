@@ -29,6 +29,7 @@ from plugin.framework.doc_type import DOCUMENT_SERVICES, doc_type_label_for_enum
 from plugin.framework.errors import best_effort, is_disposal
 from plugin.framework.thread_guard import unwrap_uno
 from plugin.framework.tool import ToolBase, ToolContext
+from plugin.framework.tool_schema import page_index_param
 from plugin.framework.uno_context import create_property_value, get_desktop, resolve_document_by_url, uno_any, uno_same
 from plugin.framework.url_utils import path_to_file_url
 
@@ -417,7 +418,7 @@ class DocumentExport(ToolBase):
         "properties": {
             "path": {"type": "string", "description": "Target absolute file path or file:// URL."},
             "sheet": {"type": "string", "description": "Calc .csv only: name of the sheet to export (active sheet if omitted)."},
-            "page": {"type": "integer", "description": "Impress image exports only: 0-based slide to export (editor's current slide if omitted)."},
+            "page": page_index_param("Impress image exports only; the editor's current slide if omitted."),
             "page_range": {"type": "string", "description": "PDF exports only: pages to include, 1-based like '1;3-5' (omitted exports all pages)."},
             "export_hidden_slides": {"type": "boolean", "description": "PDF exports only: include hidden Impress slides (default: exclude them)."},
             "export_notes": {"type": "boolean", "description": "PDF exports only: include notes/comments in the PDF as the filter supports them."},

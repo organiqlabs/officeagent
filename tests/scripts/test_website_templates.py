@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _TEMPLATES_DIR = _REPO_ROOT / "website" / "templates"
 _STATIC_DIR = _REPO_ROOT / "website" / "static"
@@ -19,6 +21,8 @@ _OPTIONAL_STATIC = {"images/Sonnet46Spreadsheet.png", "images/Sonnet46ArchDiagra
 
 
 def test_website_template_static_files_exist() -> None:
+    if not _TEMPLATES_DIR.is_dir():
+        pytest.skip("website/ is a local-only tree not tracked in this repo")
     templates = sorted(_TEMPLATES_DIR.glob("*.html"))
     assert templates
     found = 0

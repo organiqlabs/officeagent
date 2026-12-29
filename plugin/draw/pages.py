@@ -729,7 +729,7 @@ class SlideshowStart(ToolBase):
         "headless documents abort LibreOffice on start, so the tool refuses when no top window is active. Configure "
         "playback with slideshow_configure first. Fails when a show is already running."
     )
-    parameters: dict[str, Any] | None = {"type": "object", "properties": {"first_page": {"type": "integer", "description": "0-based index of the slide to start from; omitted starts at the first slide."}}, "required": []}
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"first_page": page_index_param("Omitted starts at the first slide.", name="first_page")}, "required": []}
     uno_services: list[str] | None = [IMPRESS_DOCUMENT_SERVICE]
     tier: str = "core"
     is_mutation: bool | None = True

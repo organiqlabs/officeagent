@@ -58,7 +58,7 @@ _PLOT_EDGE_INSET = 10
 # overwrite it; the ``WriterAgentPlot`` name prefix is checked too.
 _DRAW_GRAPHIC_SERVICE = "com.sun.star.drawing.GraphicObjectShape"
 _PLOT_SHAPE_NAME_PREFIX = "WriterAgentPlot"
-_IMAGE_ANNOTATION_PREFIX = "WriterAgent image: "
+_IMAGE_ANNOTATION_PREFIX = "OfficeAgent image: "
 
 # Each plot shape carries a wa-plot:<oc>,<or>[@<ac>,<ar>][:<sha>][;formula] tag naming its owner
 # formula cell, the shape's anchor cell when the tag was written, the SHA-256 digest of its
@@ -503,10 +503,10 @@ def _attach_to_newest_undo(um: Any, on_undone: Callable[[], None]) -> None:
 
 
 def _workbook_has_image_egress(doc: Any) -> bool:
-    """True when some sheet has a ``WriterAgentPlot`` slot or a ``WriterAgent image:`` note.
+    """True when some sheet has a ``WriterAgentPlot`` slot or a ``OfficeAgent image:`` note.
 
     A non-image recalc off the UI thread checks this before locating the formula cell.
-    A workbook with no plot slot and no ``WriterAgent image:`` note skips that scan.
+    A workbook with no plot slot and no ``OfficeAgent image:`` note skips that scan.
     """
     sheets = doc.getSheets()
     for sheet_index in range(sheets.getCount()):
@@ -525,7 +525,7 @@ def _workbook_has_image_egress(doc: Any) -> bool:
 
 
 def _drop_cell_egress(doc: Any, sheet: Any, cell: Any, *, formula_only: bool = False) -> None:
-    """Remove *cell*'s plot slots and its ``WriterAgent image:`` note, without an undo entry.
+    """Remove *cell*'s plot slots and its ``OfficeAgent image:`` note, without an undo entry.
 
     ``formula_only`` removes the formula-marked plots this cell would refresh, including
     a plot whose shifted owner is this cell. Clear uses the refresh owner rule so that
@@ -570,7 +570,7 @@ def clear_image_results_on_sheet(doc: Any | None, *, origin: FormulaOrigin | Non
     Pass *origin* when the caller is already on the UI thread and has located the cell:
     the removal runs now. Pass only *code* to post the removal; the UI thread locates the
     unique formula cell, and skips that locate when no sheet has a plot slot and no
-    ``WriterAgent image:`` note. Zero or two matching formulas remove nothing. The removal
+    ``OfficeAgent image:`` note. Zero or two matching formulas remove nothing. The removal
     adds no undo entry. A tool plot owned by the cell stays. A non-image recalc removes
     the formula-marked plots that the cell would refresh, including a plot whose shifted
     owner is this cell. A plot dragged onto another ``=PY()`` cell is therefore removed
@@ -623,7 +623,7 @@ def _located_image_cell(doc: Any, code: str | None) -> tuple[Any, Any, tuple[int
 
 
 def _remove_image_note(doc: Any, sheet: Any, cell: Any) -> None:
-    """Remove *cell*'s note if it is a ``WriterAgent image:`` note, without an undo entry."""
+    """Remove *cell*'s note if it is a ``OfficeAgent image:`` note, without an undo entry."""
     if not cell.getAnnotation().getString().startswith(_IMAGE_ANNOTATION_PREFIX):
         return
     addr = cell.getCellAddress()
@@ -651,7 +651,7 @@ def _set_image_cell_annotation(doc: Any, code: str | None, error_message: str) -
             ann.setString(text)
             return
         if note:
-            # User notes stay: setString only for WriterAgent image: prefix; insertNew only when empty
+            # User notes stay: setString only for OfficeAgent image: prefix; insertNew only when empty
             # (ReplaceNote would overwrite the cell's sole annotation).
             log.debug("_set_image_cell_annotation: user annotation left in place")
             return
@@ -666,7 +666,7 @@ def _set_image_cell_annotation(doc: Any, code: str | None, error_message: str) -
 
 
 def _clear_image_cell_annotation(doc: Any, code: str | None) -> None:
-    """Remove the located formula cell's WriterAgent image: note."""
+    """Remove the located formula cell's OfficeAgent image: note."""
     located = _located_image_cell(doc, code)
     if located is None:
         return
@@ -747,7 +747,7 @@ def insert_image_result_on_sheet(payload: dict[str, Any], *, code: str | None = 
             caught and logged by MainThread.process_queue when notify_cell is false.
             When notify_cell is true, a posted ImageEgressError is written to the formula
             cell's note only if that note is empty or already starts with
-            "WriterAgent image: "; any other note is left unchanged. main.post
+            "OfficeAgent image: "; any other note is left unchanged. main.post
             can still raise TimeoutError or RuntimeError to this caller.
     """
 

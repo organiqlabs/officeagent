@@ -327,6 +327,11 @@ def _hook(event: str, args: tuple[Any, ...], _kind: Any = _EVENT_KIND.get) -> No
     elif kind == _NETWORK:
         if caps.network or socketpair:
             return
+        # AF_UNIX endpoints (family 1) are local IPC, not networking: multiprocessing
+        # forkserver/listener plumbing binds and connects them when process-capable
+        # sandboxes spawn workers.
+        if caps.process and args and getattr(args[0], "family", None) == 1:
+            return
     elif kind == _CTYPES:
         if not caps.opened.isdisjoint(("ctypes", "_ctypes")):
             return

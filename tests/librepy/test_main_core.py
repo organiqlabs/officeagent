@@ -16,11 +16,11 @@ from plugin.framework.main_shared import get_action_handler
 def _bootstrap_stubs(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     bootstrap.mark_uninitialized()
     bootstrap.clear_bootstrap_error()
-    monkeypatch.setattr("plugin.framework.config.init_config", lambda _ctx: None)
-    monkeypatch.setattr("plugin.framework.i18n.init_i18n", lambda _ctx: None)
+    monkeypatch.setattr("plugin.framework.config.init_config", lambda _ctx, **_kw: None)
+    monkeypatch.setattr("plugin.framework.i18n.init_i18n", lambda _ctx, **_kw: None)
     monkeypatch.setattr("plugin.scripting.native_binaries.ensure_native_binaries_on_path", lambda: None)
-    monkeypatch.setattr("plugin.calc.python.editor_context_menu.install_calc_cell_context_menu", lambda _ctx: None)
-    monkeypatch.setattr("plugin.calc.python.workbook_lifecycle.install_global_document_event_listener", lambda _ctx: None)
+    monkeypatch.setattr("plugin.calc.python.editor_context_menu.install_calc_cell_context_menu", lambda _ctx, **_kw: None)
+    monkeypatch.setattr("plugin.calc.python.workbook_lifecycle.install_global_document_event_listener", lambda _ctx, **_kw: None)
     try:
         yield
     finally:
@@ -44,7 +44,7 @@ def test_bootstrap_reentry_returns_without_lock(monkeypatch: pytest.MonkeyPatch,
 
     calls = 0
 
-    def fake_init_config(ctx):
+    def fake_init_config(ctx, **_kw):
         nonlocal calls
         calls += 1
         if calls == 1:
@@ -96,7 +96,7 @@ def test_trigger_wraps_bootstrap_errors(monkeypatch) -> None:
     def boom(_ctx):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(main_core, "init_logging", lambda _ctx: None)
+    monkeypatch.setattr(main_core, "init_logging", lambda _ctx, **_kw: None)
     monkeypatch.setattr(main_core, "bootstrap", boom)
     job = main_core.MainBootstrapJob(MagicMock())
     job.trigger("")
@@ -112,7 +112,7 @@ def test_dispatch_command_reports_handler_failure(monkeypatch) -> None:
         reported.append((cmd, exc))
 
     monkeypatch.setattr("plugin.main_core.report_action_failure", fake_report)
-    monkeypatch.setattr(main_core, "bootstrap", lambda _ctx: None)
+    monkeypatch.setattr(main_core, "bootstrap", lambda _ctx, **_kw: None)
 
     def bad_handler(_frame=None):
         raise RuntimeError("boom")
@@ -139,8 +139,8 @@ def test_dispatch_reports_failure_once(monkeypatch) -> None:
 
     reported: list[tuple[str, Exception]] = []
     monkeypatch.setattr("plugin.main_core.report_action_failure", lambda cmd, exc: reported.append((cmd, exc)))
-    monkeypatch.setattr(main_core, "init_logging", lambda _ctx: None)
-    monkeypatch.setattr(main_core, "bootstrap", lambda _ctx: None)
+    monkeypatch.setattr(main_core, "init_logging", lambda _ctx, **_kw: None)
+    monkeypatch.setattr(main_core, "bootstrap", lambda _ctx, **_kw: None)
 
     def boom(_cmd, _ctx):
         raise RuntimeError("dispatch error")
@@ -166,8 +166,8 @@ def test_dispatch_survives_report_failure(monkeypatch) -> None:
         raise RuntimeError("report failed")
 
     monkeypatch.setattr("plugin.main_core.report_action_failure", report_boom)
-    monkeypatch.setattr(main_core, "init_logging", lambda _ctx: None)
-    monkeypatch.setattr(main_core, "bootstrap", lambda _ctx: None)
+    monkeypatch.setattr(main_core, "init_logging", lambda _ctx, **_kw: None)
+    monkeypatch.setattr(main_core, "bootstrap", lambda _ctx, **_kw: None)
 
     def boom(_cmd, _ctx):
         raise RuntimeError("dispatch error")

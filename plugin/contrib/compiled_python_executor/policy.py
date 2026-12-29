@@ -84,6 +84,8 @@ BLOCKED_SYNTAX_LABELS: dict[str, tuple[str, str]] = {
     "NamedExpr": (":=", "walrus (:=)"),
     "TryStar": ("except*", "except* (TryStar)"),
     "TypeAlias": ("type aliases", "type aliases (TypeAlias)"),
+    "TemplateStr": ("t-strings", "t-string templates (TemplateStr)"),
+    "Interpolation": ("t-strings", "t-string interpolation (Interpolation)"),
 }
 
 # --- Python sandbox policy flags and os proxy allowlist ---
