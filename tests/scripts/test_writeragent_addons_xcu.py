@@ -15,7 +15,7 @@ _OOR_NAME = "{%s}name" % _OOR_NS
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _ADDONS_XCU = _REPO_ROOT / "extension" / "Addons.xcu"
 
-_FULL_CONTEXT = "com.sun.star.sheet.SpreadsheetDocument,com.sun.star.text.GlobalDocument,com.sun.star.text.TextDocument,com.sun.star.text.WebDocument,com.sun.star.drawing.DrawingDocument,com.sun.star.presentation.PresentationDocument,com.sun.star.formula.FormulaDocument"
+_FULL_CONTEXT = "com.sun.star.sheet.SpreadsheetDocument,com.sun.star.text.GlobalDocument,com.sun.star.text.TextDocument,com.sun.star.text.WebDocument,com.sun.star.drawing.DrawingDocument,com.sun.star.presentation.PresentationDocument,com.sun.star.formula.FormulaProperties"
 
 _CALC_SVC = "com.sun.star.sheet.SpreadsheetDocument"
 _WRITER_SVC = "com.sun.star.text.TextDocument"

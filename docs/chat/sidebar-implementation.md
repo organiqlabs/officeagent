@@ -4,7 +4,7 @@
 
 **Goal:** Move "Chat with Document" from a menu item to a sidebar panel (or right-dockable toolbar) so users can have it persistently visible on the right side of Writer.
 
-**Current state:** The sidebar panel is **working**. "Chat with Document" appears in the OfficeAgent deck in the sidebar with Response area, Ask field, and Send button. There is no separate "Chat with Document" menu item in `Addons.xcu` (Edit Selection / Extend Selection remain menu and hamburger actions). The deck, panel, and shared menu items also register for Math documents (`com.sun.star.formula.FormulaDocument`); chat context for Math is the document's `Formula` source property, and app-specific Writer/Calc-only menu items stay hidden there.
+**Current state:** The sidebar panel is **working**. "Chat with Document" appears in the OfficeAgent deck in the sidebar with Response area, Ask field, and Send button. There is no separate "Chat with Document" menu item in `Addons.xcu` (Edit Selection / Extend Selection remain menu and hamburger actions). The deck, panel, and shared menu items also register for Math documents (`com.sun.star.formula.FormulaProperties`); chat context for Math is the document's `Formula` source property, and app-specific Writer/Calc-only menu items stay hidden there.
 
 In-chat `/` **popup** is a toolkit listbox window parented to the Ask peer (prefix filter, LRU, Esc/arrows/Tab/Enter); `ENABLE_SLASH` is on in `slash_popup.py`. Tier 1 presets also run on Send via `slash_commands.py` (rewrite / answer / local router). Full list: [slash-commands.md](slash-commands.md).
 

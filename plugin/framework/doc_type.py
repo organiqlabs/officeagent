@@ -33,7 +33,9 @@ TEXT_DOCUMENT_SERVICE = "com.sun.star.text.TextDocument"
 CALC_DOCUMENT_SERVICE = "com.sun.star.sheet.SpreadsheetDocument"
 DRAW_DOCUMENT_SERVICE = "com.sun.star.drawing.DrawingDocument"
 IMPRESS_DOCUMENT_SERVICE = "com.sun.star.presentation.PresentationDocument"
-MATH_DOCUMENT_SERVICE = "com.sun.star.formula.FormulaDocument"
+# Math documents support FormulaProperties; there is no FormulaDocument service
+# (probed on LibreOffice 26.8: getSupportedServiceNames of private:factory/smath).
+MATH_DOCUMENT_SERVICE = "com.sun.star.formula.FormulaProperties"
 WEB_DOCUMENT_SERVICE = "com.sun.star.text.WebDocument"
 
 DOCUMENT_SERVICES: tuple[str, ...] = (TEXT_DOCUMENT_SERVICE, CALC_DOCUMENT_SERVICE, DRAW_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE, MATH_DOCUMENT_SERVICE)

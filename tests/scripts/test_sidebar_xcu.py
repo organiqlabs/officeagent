@@ -88,7 +88,7 @@ def _context_list_by_node(xcu_path: Path, list_name: str) -> dict[str, str]:
 
 def test_writeragent_deck_and_panel_include_math() -> None:
     xcu_path = _REPO_ROOT / "extension" / "registry" / "org" / "openoffice" / "Office" / "UI" / "Sidebar.xcu"
-    math_context = "com.sun.star.formula.FormulaDocument"
+    math_context = "com.sun.star.formula.FormulaProperties"
     decks = _context_list_by_node(xcu_path, "DeckList")
     assert math_context in decks["WriterAgentDeck"]
     assert math_context not in decks["LibrePyDeck"]

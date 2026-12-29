@@ -624,7 +624,7 @@ def test_with_math_ole_chat_hint_appends_section_or_falls_back_to_hint():
 
 def test_get_document_context_for_chat_math_returns_formula_source():
     model = MagicMock()
-    model.supportsService.side_effect = lambda s: s == "com.sun.star.formula.FormulaDocument"
+    model.supportsService.side_effect = lambda s: s == "com.sun.star.formula.FormulaProperties"
     model.Formula = "a^2 + b^2 = c^2"
 
     context = get_document_context_for_chat(model, 1000, ctx=MagicMock())

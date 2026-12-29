@@ -121,6 +121,21 @@ def test_get_document_type_impress_before_drawing_document():
     assert doc_type_label_for_enum(get_document_type(draw_only)) == "draw"
 
 
+def test_get_document_type_math_uses_formula_properties_service():
+    """Real smath documents support FormulaProperties only.
+
+    Probed on LibreOffice 26.8 via getSupportedServiceNames of a
+    private:factory/smath document: OfficeDocument + FormulaProperties, and
+    supportsService("com.sun.star.formula.FormulaDocument") is False. The
+    literal service name is spelled out here so this test pins the probed
+    UNO contract, not just the constant's current value.
+    """
+    math_doc = _ServiceModel({"com.sun.star.document.OfficeDocument", "com.sun.star.formula.FormulaProperties"})
+    assert get_document_type(math_doc) == DocumentType.MATH
+    assert is_math(math_doc) is True
+    assert doc_type_label_for_enum(get_document_type(math_doc)) == "math"
+
+
 @pytest.mark.parametrize(
     ("services", "expected_type", "expected_label", "expected_family", "expected_title"),
     [
