@@ -381,6 +381,13 @@ class WriterAgentConfig:
     last_latex_input: str = r"x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"
     last_latex_display_block: bool = False
 
+    # Optional external LaTeX -> image fallback (off by default; needs a TeX install).
+    # Empty paths mean "find on PATH".
+    latex_image_fallback_enabled: bool = False
+    latex_image_latex_path: str = ""
+    latex_image_dvisvgm_path: str = ""
+    latex_image_dvipng_path: str = ""
+
     # Persists multiple user-saved Python scripts (name -> code)
     saved_python_scripts: Dict[str, str] = dataclasses.field(default_factory=lambda: dict(_DEFAULT_PYTHON_SCRIPTS))
 

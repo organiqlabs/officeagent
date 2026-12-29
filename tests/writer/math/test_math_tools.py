@@ -14,7 +14,7 @@ import pytest
 from plugin.writer.math.legacy_texmaths import LegacyGraphicHit, LegacyTexMath
 from plugin.writer.math.math_mml_convert import MathConversionResult
 from plugin.writer.math.math_mml_export import MathExportResult, WriterMathHit
-from plugin.writer.math.tools import MathConvertSelection, MathHintsGet, MathHintsSet, MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace, _page_text_width_hmm, _plot_points, _sequence_master, _strip_tex_delimiters
+from plugin.writer.math.tools import MathConvertSelection, MathHintsGet, MathHintsSet, MathInsertNumbered, MathLatexToImage, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace, _page_text_width_hmm, _plot_points, _sequence_master, _strip_tex_delimiters
 
 
 def _ctx():
@@ -271,6 +271,79 @@ def test_math_hints_set_rejects_overlong():
         res = MathHintsSet().execute(_ctx(), hints="x" * 501)
     assert res["code"] == "INVALID_PARAM"
     mock_write.assert_not_called()
+
+
+def _image_ctx():
+    fake_cursor = SimpleNamespace(gotoEnd=lambda _expand: None)
+    fake_text = SimpleNamespace(createTextCursor=lambda: fake_cursor)
+    fake_doc = SimpleNamespace(getCurrentController=lambda: None, getText=lambda: fake_text)
+    return SimpleNamespace(doc=fake_doc, ctx=object())
+
+
+def _image_config(enabled=True):
+    values = {"latex_image_fallback_enabled": enabled, "latex_image_latex_path": "", "latex_image_dvisvgm_path": "", "latex_image_dvipng_path": ""}
+    return lambda key: values.get(key)
+
+
+def test_math_latex_to_image_disabled_by_default():
+    with patch("plugin.writer.math.tools.get_config", return_value=False), patch("plugin.writer.math.tools.subprocess.run") as mock_run:
+        res = MathLatexToImage().execute(_image_ctx(), latex="x+1")
+    assert res["code"] == "MATH_IMAGE_DISABLED", res
+    mock_run.assert_not_called()
+
+
+def test_math_latex_to_image_missing_binaries():
+    with patch("plugin.writer.math.tools.get_config", side_effect=_image_config()), patch("plugin.writer.math.tools.shutil.which", return_value=None):
+        res = MathLatexToImage().execute(_image_ctx(), latex="x+1")
+    assert res["code"] == "MATH_IMAGE_MISSING_BINARIES" and "latex" in res["message"], res
+
+
+def test_math_latex_to_image_latex_failure():
+    def fake_run(cmd, **_kw):
+        return SimpleNamespace(returncode=1, stdout="", stderr="! Undefined control sequence")
+
+    with (
+        patch("plugin.writer.math.tools.get_config", side_effect=_image_config()),
+        patch("plugin.writer.math.tools.shutil.which", side_effect=lambda name: f"/fake/{name}"),
+        patch("plugin.writer.math.tools.subprocess.run", side_effect=fake_run),
+        patch("plugin.writer.math.tools._insert_latex_image_graphic") as mock_insert,
+        patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()),
+    ):
+        res = MathLatexToImage().execute(_image_ctx(), latex=r"\badcmd")
+    assert res["code"] == "MATH_IMAGE_FAILED", res
+    mock_insert.assert_not_called()
+
+
+def test_math_latex_to_image_svg_and_png_success():
+    from pathlib import Path as _P
+
+    inserted = []
+
+    def fake_run(cmd, cwd=None, **_kw):
+        base = cmd[0].rsplit("/", 1)[-1]
+        if base == "latex":
+            (_P(cwd) / "doc.dvi").write_bytes(b"dvi")
+        elif base == "dvisvgm":
+            (_P(cwd) / "doc.svg").write_text("<svg/>", encoding="utf-8")
+        elif base == "dvipng":
+            (_P(cwd) / "doc.png").write_bytes(b"png")
+        elif base == "magick":
+            _P(cmd[-1]).write_bytes(b"trimmed")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    with (
+        patch("plugin.writer.math.tools.get_config", side_effect=_image_config()),
+        patch("plugin.writer.math.tools.shutil.which", side_effect=lambda name: f"/fake/{name}"),
+        patch("plugin.writer.math.tools.subprocess.run", side_effect=fake_run),
+        patch("plugin.writer.math.tools._insert_latex_image_graphic", side_effect=lambda doc, ctx_, cursor, path, latex: inserted.append((path.name, latex))),
+        patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()),
+    ):
+        ctx = _image_ctx()
+        svg_res = MathLatexToImage().execute(ctx, latex="x+1")
+        png_res = MathLatexToImage().execute(ctx, latex="x+1", format="png", dpi=150)
+    assert svg_res["status"] == "ok" and svg_res["format"] == "svg", svg_res
+    assert png_res["status"] == "ok" and png_res["format"] == "png", png_res
+    assert inserted == [("doc.svg", "x+1"), ("doc_trim.png", "x+1")], inserted
 
 
 def test_math_replace_requires_exactly_one_selector():

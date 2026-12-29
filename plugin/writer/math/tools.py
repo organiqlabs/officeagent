@@ -14,20 +14,27 @@ from __future__ import annotations
 import ast
 import math
 import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import uno
 
 from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.doc.math_hints import MAX_MATH_HINTS_CHARS, read_math_hints, write_math_hints
+from plugin.framework.config import get_config
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
 from plugin.framework.errors import ToolExecutionError, uno_read
 from plugin.framework.i18n import _
+from plugin.framework.uno_context import create_property_value, get_service_manager
+from plugin.framework.url_utils import path_to_file_url
 from plugin.writer.host_para_props import set_para_props
 from plugin.writer.specialized_base import ToolWriterMathBase, enum_param
 
 from .legacy_texmaths import convert_legacy_graphic, iter_legacy_tex_graphics
-from .math_mml_convert import convert_latex_to_starmath, insert_writer_math_formula, replace_writer_math_formula
+from .math_mml_convert import AS_CHARACTER, convert_latex_to_starmath, insert_writer_math_formula, replace_writer_math_formula, set_math_source_tex
 from .math_mml_export import OBJECT_REPLACEMENT, MathExportBatch, MathExportResult, iter_writer_math_objects, lookup_math_embed
 
 if TYPE_CHECKING:
@@ -464,6 +471,115 @@ class MathHintsSet(ToolWriterMathBase):
         if len(hints.strip()) > MAX_MATH_HINTS_CHARS:
             return self._tool_error("hints exceeds %d characters." % MAX_MATH_HINTS_CHARS, code="INVALID_PARAM", parameter="hints")
         return {"status": "ok", "hints": write_math_hints(ctx.doc, hints)}
+
+
+def _latex_image_document(latex: str, *, display_block: bool, for_svg: bool) -> str:
+    """Minimal standalone document wrapping *latex* for the external toolchain."""
+    preview = "\\usepackage[active,tightpage]{preview}\n" if for_svg else ""
+    body = f"\\[{latex}\\]" if display_block else f"${latex}$"
+    return (
+        "\\documentclass[12pt]{article}\n"
+        f"{preview}"
+        "\\usepackage{amsmath,amssymb}\n"
+        "\\pagestyle{empty}\n"
+        "\\begin{document}\n"
+        f"{body}\n"
+        "\\end{document}\n"
+    )
+
+
+def _run_toolchain(cmd: list[str], workdir: Path) -> tuple[bool, str]:
+    """Run one external binary; return (ok, stderr tail) with a 60s ceiling."""
+    try:
+        proc = subprocess.run(cmd, cwd=str(workdir), capture_output=True, text=True, timeout=60, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, str(exc)
+    tail = (proc.stderr or proc.stdout or "").strip()[-400:]
+    return proc.returncode == 0, tail
+
+
+def _insert_latex_image_graphic(doc: Any, ctx: Any, cursor: Any, image_path: Path, latex: str) -> None:
+    """Insert the rendered image as an as-character graphic at *cursor*, tagged with its source TeX."""
+    graphic = doc.createInstance("com.sun.star.text.TextGraphicObject")
+    graphic.AnchorType = AS_CHARACTER
+    set_math_source_tex(graphic, latex)
+    smgr = get_service_manager(_uno_ctx(ctx))
+    if smgr is None:
+        raise RuntimeError("GraphicProvider unavailable")
+    provider = smgr.createInstanceWithContext("com.sun.star.graphic.GraphicProvider", _uno_ctx(ctx))
+    graphic.Graphic = provider.queryGraphic((create_property_value("URL", path_to_file_url(str(image_path))),))
+    cursor.getText().insertTextContent(cursor, graphic, False)
+
+
+class MathLatexToImage(ToolWriterMathBase):
+    """Render LaTeX to an SVG/PNG image via an external TeX toolchain and insert it."""
+
+    name: str | None = "math_latex_to_image"
+    is_mutation: bool | None = True
+    description: str = "Fallback only: render LaTeX to an SVG or PNG image with an external TeX toolchain (latex + dvisvgm/dvipng) and insert the image at the cursor, for documents the native converter cannot handle. Disabled by default: enable latex_image_fallback_enabled in config and install/configure the binaries first (latex_image_latex_path, latex_image_dvisvgm_path, latex_image_dvipng_path, or PATH lookup)."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "latex": {"type": "string", "description": "LaTeX to render, e.g. '\\frac{1}{2}'. Surrounding $ delimiters are stripped."},
+            "format": enum_param(["svg", "png"], "Output image format (default 'svg'; png needs dvipng)."),
+            "dpi": {"type": "integer", "description": "Rasterization DPI for png format (default 300, range 72-600)."},
+            "display_block": {"type": "boolean", "description": "Wrap as display math \\[...\\] instead of inline $...$ (default true)."},
+        },
+        "required": ["latex"],
+    }
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        if not get_config("latex_image_fallback_enabled"):
+            return self._tool_error("LaTeX-to-image fallback is disabled. Enable latex_image_fallback_enabled and install a TeX toolchain (latex + dvisvgm or dvipng), or set latex_image_*_path config keys.", code="MATH_IMAGE_DISABLED")
+        latex, _delim_display = _strip_tex_delimiters(str(kwargs.get("latex") or ""))
+        if not latex:
+            return self._tool_error("latex is required.", code="INVALID_PARAM", parameter="latex")
+        fmt = str(kwargs.get("format") or "svg").strip().lower()
+        if fmt not in ("svg", "png"):
+            return self._tool_error("format must be 'svg' or 'png'.", code="INVALID_PARAM", parameter="format")
+        dpi = kwargs.get("dpi") or 300
+        if isinstance(dpi, bool) or not isinstance(dpi, int) or not 72 <= dpi <= 600:
+            return self._tool_error("dpi must be an integer in 72..600.", code="INVALID_PARAM", parameter="dpi")
+        display_block = kwargs.get("display_block") is not False
+        latex_bin = str(get_config("latex_image_latex_path") or "") or shutil.which("latex") or ""
+        conv_name = "dvisvgm" if fmt == "svg" else "dvipng"
+        conv_bin = str(get_config(f"latex_image_{conv_name}_path") or "") or shutil.which(conv_name) or ""
+        missing = [name for name, path in (("latex", latex_bin), (conv_name, conv_bin)) if not path]
+        if missing:
+            return self._tool_error("Missing external TeX binaries: %s. Install them or set the latex_image_*_path config keys." % ", ".join(missing), code="MATH_IMAGE_MISSING_BINARIES")
+        doc = ctx.doc
+        with tempfile.TemporaryDirectory(prefix="wa-latex-image-") as td:
+            workdir = Path(td)
+            tex_path = workdir / "doc.tex"
+            tex_path.write_text(_latex_image_document(latex, display_block=display_block, for_svg=fmt == "svg"), encoding="utf-8")
+            ok, tail = _run_toolchain([latex_bin, "-interaction=nonstopmode", "-halt-on-error", "doc.tex"], workdir)
+            if not ok or not (workdir / "doc.dvi").exists():
+                return self._tool_error("LaTeX compilation failed: %s" % tail, code="MATH_IMAGE_FAILED")
+            if fmt == "svg":
+                ok, tail = _run_toolchain([conv_bin, "-o", "doc.svg", "doc.dvi"], workdir)
+                image_path = workdir / "doc.svg"
+            else:
+                ok, tail = _run_toolchain([conv_bin, "-D", str(dpi), "-bg", "Transparent", "-o", "doc.png", "doc.dvi"], workdir)
+                image_path = workdir / "doc.png"
+                if ok and image_path.exists():
+                    trimmed = workdir / "doc_trim.png"
+                    proc = subprocess.run(["magick", "-background", "none", "-depth", "8", str(image_path), "-trim", "+repage", "-define", "png:exclude-chunk=time,date", str(trimmed)], capture_output=True, text=True, timeout=60, check=False)
+                    if proc.returncode == 0 and trimmed.exists():
+                        image_path = trimmed
+                    else:
+                        tail = (proc.stderr or tail).strip()[-400:]
+            if not ok or not image_path.exists():
+                return self._tool_error("%s conversion failed: %s" % (conv_name, tail), code="MATH_IMAGE_FAILED")
+            controller = uno_read(lambda: doc.getCurrentController(), None)
+            cursor = uno_read(lambda: controller.getViewCursor(), None) if controller is not None else None
+            if cursor is None:
+                text = doc.getText()
+                cursor = text.createTextCursor()
+                cursor.gotoEnd(False)
+            with WriterCompoundUndo(doc, _("OfficeAgent: Insert LaTeX image")):
+                _insert_latex_image_graphic(doc, ctx, cursor, image_path, latex)
+        return {"status": "ok", "format": fmt, "display_block": display_block}
 
 
 _PLOT_FUNCS: dict[str, Any] = {"sqrt": math.sqrt, "abs": abs, "exp": math.exp, "log": math.log, "sin": math.sin, "cos": math.cos, "tan": math.tan}
