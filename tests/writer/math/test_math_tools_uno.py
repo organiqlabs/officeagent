@@ -483,3 +483,37 @@ def test_get_math_in_range_and_targeted_replace_uno(ctx: Any, doc: Any) -> None:
 
     missing = GetMathInRange().execute(tctx, bookmark="NoSuchBookmark")
     assert missing["code"] == "BOOKMARK_NOT_FOUND", missing
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_list_and_replace_in_table_cell_uno(ctx: Any, doc: Any) -> None:
+    """Formulas inside table cells are listed and replaceable like body formulas."""
+    from plugin.writer.math.math_mml_convert import convert_latex_to_starmath, insert_writer_math_formula
+
+    text = doc.getText()
+    cursor = text.createTextCursor()
+    text.insertString(cursor, "intro ", False)
+    conv = convert_latex_to_starmath(ctx, "x + 1", display_block=False)
+    assert conv.ok, conv.error_message
+    insert_writer_math_formula(doc, cursor, conv.starmath, display_block=False, source_tex="x + 1")
+
+    table = doc.createInstance("com.sun.star.text.TextTable")
+    table.initialize(1, 1)
+    text.insertTextContent(cursor, table, False)
+    cell_text = table.getCellByName("A1").getText()
+    cell_cursor = cell_text.createTextCursor()
+    cell_text.insertString(cell_cursor, "cell ", False)
+    conv2 = convert_latex_to_starmath(ctx, r"\frac{1}{2}", display_block=False)
+    assert conv2.ok, conv2.error_message
+    insert_writer_math_formula(doc, cell_cursor, conv2.starmath, display_block=False, source_tex=r"\frac{1}{2}")
+
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    listed = MathList().execute(tctx)
+    assert listed["status"] == "ok" and listed["count"] == 2, listed
+    assert "frac" in listed["formulas"][1]["starmath"], listed
+
+    replaced = MathReplace().execute(tctx, index=1, starmath="{ frac { x } { y } }")
+    assert replaced["status"] == "ok" and "frac" in replaced["starmath"], replaced
+    relisted = MathList().execute(tctx)
+    assert "x" in relisted["formulas"][1]["starmath"] and "y" in relisted["formulas"][1]["starmath"], relisted
