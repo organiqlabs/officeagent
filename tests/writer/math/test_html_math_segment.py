@@ -329,11 +329,7 @@ class TestMathPlaceholders:
         assert out == "pre [[WA-MATH:n1:0]] post"
 
     def test_mathjax_chtml_becomes_mathml_segment(self):
-        html = (
-            '<p>Before <mjx-container class="MathJax" jax="CHTML" display="false">'
-            '<mjx-math><mjx-mrow><mjx-mi>x</mjx-mi><mjx-mo>+</mjx-mo><mjx-mn>1</mjx-mn></mjx-mrow></mjx-math>'
-            "</mjx-container> after</p>"
-        )
+        html = '<p>Before <mjx-container class="MathJax" jax="CHTML" display="false"><mjx-math><mjx-mrow><mjx-mi>x</mjx-mi><mjx-mo>+</mjx-mo><mjx-mn>1</mjx-mn></mjx-mrow></mjx-math></mjx-container> after</p>'
         assert html_fragment_contains_mixed_math(html)
         segs = segment_html_with_mixed_math(html)
         assert [s.kind for s in segs] == ["html", "math", "html"]
@@ -342,12 +338,7 @@ class TestMathPlaceholders:
         assert segs[2].text == "</mjx-container> after</p>"
 
     def test_mathjax_display_and_nested_scripts(self):
-        html = (
-            '<mjx-container class="MathJax" display="true"><mjx-math>'
-            "<mjx-msub><mjx-mi>x</mjx-mi><mjx-mn>1</mjx-mn></mjx-msub>"
-            "<mjx-mfrac><mjx-mn>1</mjx-mn><mjx-mn>2</mjx-mn></mjx-mfrac>"
-            "</mjx-math></mjx-container>"
-        )
+        html = '<mjx-container class="MathJax" display="true"><mjx-math><mjx-msub><mjx-mi>x</mjx-mi><mjx-mn>1</mjx-mn></mjx-msub><mjx-mfrac><mjx-mn>1</mjx-mn><mjx-mn>2</mjx-mn></mjx-mfrac></mjx-math></mjx-container>'
         segs = segment_html_with_mixed_math(html)
         assert [s.kind for s in segs] == ["html", "math", "html"]
         assert segs[1].display_block
@@ -394,10 +385,7 @@ class TestMathPlaceholders:
         assert tex_segs[0].display_block
 
     def test_katex_with_mathml_uses_mathml_path(self):
-        html = (
-            '<span class="katex"><span class="katex-mathml"><math><mi>x</mi></math></span>'
-            '<span class="katex-html"><span class="base"><span class="mord">x</span></span></span></span> tail'
-        )
+        html = '<span class="katex"><span class="katex-mathml"><math><mi>x</mi></math></span><span class="katex-html"><span class="base"><span class="mord">x</span></span></span></span> tail'
         segs = segment_html_with_mixed_math(html)
         assert [s.kind for s in segs] == ["html", "math", "html"]
         assert segs[1].text == "<math><mi>x</mi></math>"

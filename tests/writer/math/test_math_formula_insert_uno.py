@@ -157,14 +157,7 @@ def test_replace_full_document_mathjax_chtml(ctx: Any, doc: Any) -> None:
     """MathJax CHTML (mjx-* DOM, no <math>/TeX markers) imports as an editable formula."""
     from plugin.writer.math.math_mml_export import iter_writer_math_objects
 
-    html = (
-        "<p>Before "
-        '<mjx-container class="MathJax" jax="CHTML" display="false"><mjx-math>'
-        "<mjx-mrow><mjx-msub><mjx-mi>x</mjx-mi><mjx-mn>1</mjx-mn></mjx-msub>"
-        "<mjx-mo>+</mjx-mo><mjx-mfrac><mjx-mn>1</mjx-mn><mjx-mn>2</mjx-mn></mjx-mfrac></mjx-mrow>"
-        "</mjx-math></mjx-container>"
-        " after</p>"
-    )
+    html = '<p>Before <mjx-container class="MathJax" jax="CHTML" display="false"><mjx-math><mjx-mrow><mjx-msub><mjx-mi>x</mjx-mi><mjx-mn>1</mjx-mn></mjx-msub><mjx-mo>+</mjx-mo><mjx-mfrac><mjx-mn>1</mjx-mn><mjx-mn>2</mjx-mn></mjx-mfrac></mjx-mrow></mjx-math></mjx-container> after</p>'
     html_replace.replace_full_document(doc, ctx, html)
     hits = iter_writer_math_objects(doc)
     assert len(hits) == 1, hits

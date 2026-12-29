@@ -365,13 +365,13 @@ Detect supported math reliably before content hits the normal HTML filter.
 
 ### Expected work
 
-| Item                                              | Status                                                             |
-| ------------------------------------------------- | ------------------------------------------------------------------ |
-| `<math>` tags                                     | **Done** (`html_math_segment.py`)                                  |
+| Item                                              | Status                                                                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `<math>` tags                                     | **Done** (`html_math_segment.py`)                                                                                               |
 | KaTeX / MathJax DOM signatures (without `<math>`) | **Done** — MathJax CHTML transcoded to MathML; KaTeX HTML-only reconstructed to TeX (subset: symbols, scripts, fractions, sqrt) |
-| TeX delimiters (`$`, `$$`, `\(\)`, `\[...\]`)     | **Done** (`html_math_segment.py`)                                  |
-| Segmentation preserving source order              | **Done**                                                           |
-| DOM vs token vs hybrid                            | **Done** for MVP: tag-boundary scan on string (not full HTML5 DOM) |
+| TeX delimiters (`$`, `$$`, `\(\)`, `\[...\]`)     | **Done** (`html_math_segment.py`)                                                                                               |
+| Segmentation preserving source order              | **Done**                                                                                                                        |
+| DOM vs token vs hybrid                            | **Done** for MVP: tag-boundary scan on string (not full HTML5 DOM)                                                              |
 
 ### Review questions
 
