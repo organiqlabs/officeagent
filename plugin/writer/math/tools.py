@@ -354,13 +354,7 @@ class MathConvertSelection(ToolWriterMathBase):
     name: str | None = "math_convert_selection"
     is_mutation: bool | None = True
     description: str = "Convert the currently selected plain LaTeX text into a native editable formula in place, replacing the selection (TexMaths 'Text to LaTeX'). Surrounding $...$ / $$...$$ / \\(...\\) / \\[...\\] delimiters are optional and decide inline vs display unless display_block is passed. The selection must be plain text (a selection containing an embedded object is refused)."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "display_block": {"type": "boolean", "description": "Force display (own centered paragraph) or inline placement; omitted follows the delimiter style, defaulting to inline."},
-        },
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"display_block": {"type": "boolean", "description": "Force display (own centered paragraph) or inline placement; omitted follows the delimiter style, defaulting to inline."}}, "required": []}
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:

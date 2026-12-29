@@ -7,6 +7,8 @@
 Shared by ``scripts/lo_paths.py``, ``scripts/lo_profile.py``, and the test
 runner, so the runtime package never imports dev-only ``scripts/`` modules
 to drop the caller's checkout venv from a child soffice environment.
+``scripts/lo_paths.sh`` ``lo_scrub_venv_env`` mirrors these rules for the
+bash launch scripts.
 """
 
 from __future__ import annotations

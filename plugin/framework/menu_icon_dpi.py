@@ -6,7 +6,10 @@
 
 Pick shipped menu-icon pixel sizes (16/24/32/40) from display scale using
 LibreOffice's DPI buckets. Generic actions use LibreOffice stock icons
-(``private:graphicrepository/...``); brand marks stay PNG.
+(``private:graphicrepository/...``); brand marks stay PNG. Shipped PNG glyphs
+(extension/assets) are transparent-background renders with lightened
+``_*_dark.png`` variants that ``menu_icon_filename``/``apply_deck_icons``
+select when ``appearance.is_dark_theme`` says the UI theme is dark.
 
 Probes in order: VCL DPI, font, toolbar config, then env scale.
 Only VCL DPI is a strong reading; other probes remain weak until VCL DPI is available.

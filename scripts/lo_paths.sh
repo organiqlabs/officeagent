@@ -172,3 +172,51 @@ clear_lo_profile_locks() {
         rm -rf "$conf/user/extensions/tmp/"*.tmp_ 2>/dev/null || true
     done < <(lo_profile_search_roots)
 }
+
+# Drop the caller's virtualenv from this process's environment. LibreOffice's
+# pythonloader (pyuno/source/loader/pyuno_loader.cxx pythonInit) starts the
+# embedded interpreter with no program name, and distro builds set no
+# PYUNO_LOADER_PYTHONHOME; CPython then derives sys.prefix from the first
+# python3 on PATH. A venv bin dir there has a sibling pyvenv.cfg with
+# include-system-site-packages=false, hiding system site-packages (uno.py), so
+# pythonloader aborts in pyuno. Mirrors plugin/framework/venv_env.py.
+lo_scrub_venv_env() {
+    unset PYTHONPATH PYTHONHOME VIRTUAL_ENV __PYVENV_LAUNCHER__
+    local rest="${PATH-}" entry dir parent out="" sep="" more keep
+    while :; do
+        if [[ "$rest" == *:* ]]; then
+            entry="${rest%%:*}"
+            rest="${rest#*:}"
+            more=1
+        else
+            entry="$rest"
+            more=""
+        fi
+        keep=1
+        if [[ -n "$entry" ]]; then
+            dir="$entry"
+            while [[ "$dir" == */ && "$dir" != "/" ]]; do
+                dir="${dir%/}"
+            done
+            if [[ "$dir" == */* ]]; then
+                parent="${dir%/*}"
+                if [[ -z "$parent" ]]; then
+                    parent="/"
+                fi
+            else
+                parent="."
+            fi
+            if [[ -f "$parent/pyvenv.cfg" ]]; then
+                keep=""
+            fi
+        fi
+        if [[ -n "$keep" ]]; then
+            out+="$sep$entry"
+            sep=":"
+        fi
+        if [[ -z "$more" ]]; then
+            break
+        fi
+    done
+    PATH="$out"
+}

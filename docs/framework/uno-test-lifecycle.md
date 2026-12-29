@@ -871,7 +871,13 @@ reads `pyvenv.cfg` next to that binary or one directory up, and sets
 leaves out the system site-packages directory that holds `uno.py` and
 startup aborts with `DeploymentException`. When at least one such
 directory is removed, the runner prints one `BOOTSTRAP stripped venv dir
-from PATH` line on stderr.
+from PATH` line on stderr. The visible debug launch (`make deploy` /
+`make lo-start` → `scripts/launch-lo-debug.sh`) applies the same scrub
+through `lo_scrub_venv_env` in `scripts/lo_paths.sh`; without it the same
+path fails even earlier: `pythonloader` cannot import `uno`, and pyuno's
+secondary `import uno` in `importUnoModule` returns NULL, hits the
+`PyRef` `NOT_NULL` constructor (`std::bad_alloc`), and terminates soffice
+(`terminate called after throwing an instance of 'std::bad_alloc'`).
 
 `LO_PYTHON_ENV` adds environment variables to the LibreOffice Python child that runs
 the tests (`lo_paths.build_child_env`). It is a shell-quoted list of `KEY=VALUE` items, set in the environment or on the make command line:

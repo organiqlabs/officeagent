@@ -163,12 +163,7 @@ def test_strip_tex_delimiters():
 
 
 def test_math_convert_selection_inline_and_display():
-    for selected, kwargs, exp_display, exp_source in (
-        ("x+1", {}, False, "x+1"),
-        ("$$x+1$$", {}, True, "x+1"),
-        ("$$x+1$$", {"display_block": False}, False, "x+1"),
-        (r"\(\frac{1}{2}\)", {"display_block": True}, True, r"\frac{1}{2}"),
-    ):
+    for selected, kwargs, exp_display, exp_source in (("x+1", {}, False, "x+1"), ("$$x+1$$", {}, True, "x+1"), ("$$x+1$$", {"display_block": False}, False, "x+1"), (r"\(\frac{1}{2}\)", {"display_block": True}, True, r"\frac{1}{2}")):
         rng, cursor = _sel_range(selected)
         with (
             patch("plugin.writer.target_resolver.require_selection_range", return_value=rng),
@@ -190,11 +185,7 @@ def test_math_convert_selection_rejections_preserve_selection():
     ok_conv = MathConversionResult(True, "s", None)
     for selected, code in (("", "EMPTY_SELECTION"), ("  ", "EMPTY_SELECTION"), ("a\ufffcb", "SELECTION_HAS_OBJECT")):
         rng, cursor = _sel_range(selected)
-        with (
-            patch("plugin.writer.target_resolver.require_selection_range", return_value=rng),
-            patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=ok_conv) as conv,
-            patch("plugin.writer.math.tools.insert_writer_math_formula") as mock_insert,
-        ):
+        with patch("plugin.writer.target_resolver.require_selection_range", return_value=rng), patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=ok_conv) as conv, patch("plugin.writer.math.tools.insert_writer_math_formula") as mock_insert:
             res = MathConvertSelection().execute(_ctx())
         assert res["code"] == code, res
         assert cursor.cleared == 0
@@ -202,11 +193,7 @@ def test_math_convert_selection_rejections_preserve_selection():
         mock_insert.assert_not_called()
 
     rng, cursor = _sel_range("x^{")
-    with (
-        patch("plugin.writer.target_resolver.require_selection_range", return_value=rng),
-        patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=MathConversionResult(False, None, "bad tex")),
-        patch("plugin.writer.math.tools.insert_writer_math_formula") as mock_insert,
-    ):
+    with patch("plugin.writer.target_resolver.require_selection_range", return_value=rng), patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=MathConversionResult(False, None, "bad tex")), patch("plugin.writer.math.tools.insert_writer_math_formula") as mock_insert:
         res = MathConvertSelection().execute(_ctx())
     assert res["code"] == "MATH_CONVERSION_FAILED" and cursor.cleared == 0, res
     mock_insert.assert_not_called()

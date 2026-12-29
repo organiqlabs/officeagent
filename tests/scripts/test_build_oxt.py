@@ -62,13 +62,7 @@ def test_hugeicons_glyph_pngs_match_filename_sizes():
 
     assert should_exclude("extension/assets/hugeicons/settings-01.svg") is True
     assert should_exclude("extension/assets/hugeicons/hugeicons.NOTICE") is True
-    stems = {
-        "gear": (32,),
-        "running": (16, 24, 32, 40),
-        "stopped": (16, 24, 32, 40),
-        "python": (16, 24, 32, 40, 48),
-        "python_cell": (16, 24, 32, 40),
-    }
+    stems = {"gear": (32,), "running": (16, 24, 32, 40), "stopped": (16, 24, 32, 40), "python": (16, 24, 32, 40, 48), "python_cell": (16, 24, 32, 40)}
     expected = {}
     for stem, sizes in stems.items():
         for px in sizes:

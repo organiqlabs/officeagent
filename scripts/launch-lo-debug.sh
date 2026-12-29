@@ -79,6 +79,10 @@ if [ -n "$WRITERAGENT_SET_CONFIG" ]; then
     echo "Config overrides: $WRITERAGENT_SET_CONFIG"
 fi
 
+# An activated .venv in PATH makes soffice's embedded Python (pythonloader.cxx
+# pythonInit) adopt the venv prefix, hide uno.py and abort in pyuno.
+lo_scrub_venv_env
+
 echo "Launching LibreOffice ($SOFFICE)..."
 # setsid detaches soffice into its own session: a plain background child dies
 # with the launching shell (terminal closed, make stopped, runner cleanup),

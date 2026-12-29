@@ -7,14 +7,19 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
 from plugin.framework.venv_env import path_without_venv_bins
 from scripts import lo_paths
+
+_SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
+_BASH_SKIP = pytest.mark.skipif(sys.platform == "win32" or shutil.which("bash") is None, reason="needs bash")
 
 
 def _touch(path: Path) -> Path:
@@ -484,3 +489,62 @@ def test_windows_uno_link_dirs_path_soffice(monkeypatch: pytest.MonkeyPatch, tmp
     uno_dir, extra = lo_paths.uno_link_dirs()
     assert uno_dir == prog
     assert extra is None
+
+
+@_BASH_SKIP
+def test_lo_scrub_venv_env_matches_path_without_venv_bins(tmp_path: Path) -> None:
+    """The bash launcher helper must match the Python venv/PATH scrub rules."""
+    venv = tmp_path / ".venv"
+    bindir = _venv_bin(venv)
+    normal = tmp_path / "usr" / "bin"
+    normal.mkdir(parents=True)
+    mixed = os.pathsep.join(["", str(bindir), str(normal), ""])
+    env = {**os.environ, "PATH": mixed, "PYTHONPATH": "/checkout", "PYTHONHOME": "/pyhome", "VIRTUAL_ENV": str(venv), "__PYVENV_LAUNCHER__": str(bindir / "python")}
+    script = 'source "$1"\nlo_scrub_venv_env\nprintf "PATH=%s\\n" "$PATH"\nfor key in PYTHONPATH PYTHONHOME VIRTUAL_ENV __PYVENV_LAUNCHER__; do\n    if [[ "${!key+x}" == x ]]; then printf "KEPT=%s\\n" "$key"; fi\ndone\n'
+    res = subprocess.run([shutil.which("bash") or "bash", "-c", script, "_", str(_SCRIPTS_DIR / "lo_paths.sh")], env=env, capture_output=True, text=True, check=False)
+    assert res.returncode == 0, res.stderr
+    expected_kept, expected_removed = path_without_venv_bins(mixed)
+    assert expected_removed == [str(bindir)]
+    assert res.stdout == f"PATH={expected_kept}\n"
+
+
+@_BASH_SKIP
+def test_launch_lo_debug_scrubs_venv_before_soffice(tmp_path: Path) -> None:
+    """Activated .venv on PATH made soffice's embedded Python miss uno.py and abort."""
+    venv = tmp_path / ".venv"
+    venvbin = _venv_bin(venv)
+    fakebin = tmp_path / "fakebin"
+    fakebin.mkdir()
+    home = tmp_path / "home"
+    home.mkdir()
+    conf = tmp_path / "conf"
+    capture = tmp_path / "soffice-env.txt"
+    launch_dir = tmp_path / "launch"
+    launch_dir.mkdir()
+    shutil.copy2(_SCRIPTS_DIR / "launch-lo-debug.sh", launch_dir / "launch-lo-debug.sh")
+    (launch_dir / "lo_paths.sh").write_text(f'source "{_SCRIPTS_DIR / "lo_paths.sh"}"\nfind_soffice() {{ echo "{fakebin / "soffice"}"; }}\nlo_user_conf_dir() {{ echo "{conf}"; }}\n', encoding="utf-8")
+    (fakebin / "soffice").write_text('#!/bin/bash\n{\n  for key in VIRTUAL_ENV PYTHONHOME PYTHONPATH __PYVENV_LAUNCHER__; do\n    printf "%s=%s\\n" "$key" "${!key-__UNSET__}"\n  done\n  printf "PATH=%s\\n" "$PATH"\n  printf "DONE=1\\n"\n} > "$CAPTURE_FILE"\n', encoding="utf-8")
+    (fakebin / "pkill").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    (fakebin / "pgrep").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    (fakebin / "sleep").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    (fakebin / "setsid").write_text('#!/bin/sh\nexec "$@"\n', encoding="utf-8")
+    for stub in fakebin.iterdir():
+        stub.chmod(0o755)
+    env = {**os.environ, "HOME": str(home), "PATH": os.pathsep.join([str(venvbin), str(fakebin), "/usr/bin", "/bin"]), "VIRTUAL_ENV": str(venv), "PYTHONPATH": "/checkout", "PYTHONHOME": "/pyhome", "__PYVENV_LAUNCHER__": str(venvbin / "python"), "CAPTURE_FILE": str(capture)}
+    res = subprocess.run(["bash", str(launch_dir / "launch-lo-debug.sh")], cwd=launch_dir, env=env, capture_output=True, text=True, timeout=30, check=False)
+    assert res.returncode == 0, res.stderr
+    deadline = time.monotonic() + 10
+    content = ""
+    while time.monotonic() < deadline:
+        if capture.exists():
+            content = capture.read_text(encoding="utf-8")
+            if "DONE=1" in content:
+                break
+        time.sleep(0.02)
+    assert "DONE=1" in content, res.stdout + res.stderr
+    got = dict(line.split("=", 1) for line in content.splitlines() if "=" in line)
+    assert got["VIRTUAL_ENV"] == "__UNSET__"
+    assert got["PYTHONHOME"] == "__UNSET__"
+    assert got["PYTHONPATH"] == "__UNSET__"
+    assert got["__PYVENV_LAUNCHER__"] == "__UNSET__"
+    assert got["PATH"].split(os.pathsep) == [str(fakebin), "/usr/bin", "/bin"]
