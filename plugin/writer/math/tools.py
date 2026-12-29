@@ -193,9 +193,13 @@ class MathDocumentSet(ToolWriterMathBase):
 _MATH_PROP_ALIGNMENT = {"left": 0, "center": 1, "right": 2}
 _MATH_PROP_GREEK = {"literal": 0, "italic": 1, "mixed": 2}
 _MATH_PROP_BOOL: dict[str, str] = {"is_text_mode": "IsTextMode", "is_right_to_left": "IsRightToLeft", "is_scale_all_brackets": "IsScaleAllBrackets"}
+# Font bold/italic flags are reported by get but are NOT settable: on LibreOffice 26.8.4.1
+# their setters accept the value yet readback never changes (probed for all 16), so offering
+# them in the set tool would claim success for a no-op.
+_MATH_FONT_STYLE_PROPS: dict[str, str] = {}
 for _cat, _uno_cat in (("text", "Text"), ("variables", "Variables"), ("numbers", "Numbers"), ("functions", "Functions"), ("math", "Math"), ("serif", "Serif"), ("sans", "Sans"), ("fixed", "Fixed")):
-    _MATH_PROP_BOOL[f"font_{_cat}_is_bold"] = f"Font{_uno_cat}IsBold"
-    _MATH_PROP_BOOL[f"font_{_cat}_is_italic"] = f"Font{_uno_cat}IsItalic"
+    _MATH_FONT_STYLE_PROPS[f"font_{_cat}_is_bold"] = f"Font{_uno_cat}IsBold"
+    _MATH_FONT_STYLE_PROPS[f"font_{_cat}_is_italic"] = f"Font{_uno_cat}IsItalic"
 _MATH_PROP_SHORT: dict[str, str] = {
     "left_margin": "LeftMargin",
     "right_margin": "RightMargin",
@@ -290,6 +294,8 @@ def _math_properties_snapshot(doc: Any) -> dict[str, Any]:
         elif kind == "greek":
             value = _MATH_GREEK_LABELS.get(value, value)
         out[key] = value
+    for key, uno_name in _MATH_FONT_STYLE_PROPS.items():
+        out[key] = doc.getPropertyValue(uno_name)
     out["syntax_version"] = doc.getPropertyValue("SyntaxVersion")
     return out
 
@@ -299,7 +305,7 @@ class MathDocumentPropertiesGet(ToolWriterMathBase):
 
     name: str | None = "math_document_properties_get"
     is_mutation: bool | None = False
-    description: str = "Read the current standalone Math document's FormulaProperties: alignment, Greek char style, base font height, text/RTL/bracket modes, margins, the relative spacing/height/matrix/bracket values, font names and per-category bold/italic flags, plus the read-only syntax_version. Read-only; use math_document_properties_set to change values."
+    description: str = "Read the current standalone Math document's FormulaProperties: alignment, Greek char style, base font height, text/RTL/bracket modes, margins, the relative spacing/height/matrix/bracket values, font names and per-category bold/italic flags, plus the read-only syntax_version. The bold/italic flags are read-only on this build (their setters do not stick, probed LO 26.8.4.1). Read-only; use math_document_properties_set to change values."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
     uno_services: list[str] | None = [MATH_DOCUMENT_SERVICE]
 
@@ -318,7 +324,6 @@ class MathDocumentPropertiesSet(ToolWriterMathBase):
     description: str = (
         "Set properties of the current standalone Math document from a properties object (snake_case keys from math_document_properties_get): "
         "alignment (left/center/right), greek_char_style (literal/italic/mixed), base_font_height (points, > 0), is_text_mode, is_right_to_left, is_scale_all_brackets, "
-        "font_<text|variables|numbers|functions|math|serif|sans|fixed>_is_bold/is_italic (booleans), "
         "font_name_text/variables/numbers/functions/math and custom_font_name_serif/sans/fixed (font name strings), "
         "left/right/top/bottom_margin and the relative_* spacing, fraction, bracket, matrix, root, symbol, limit and font-height values (integers >= 0). "
         "All values validate before anything is written; save with document_save to persist."

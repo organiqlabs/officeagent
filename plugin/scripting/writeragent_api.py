@@ -3124,11 +3124,11 @@ class _MathProxy:
         return _result(call_host_tool("math_document_get"))
 
     def document_properties_get(self) -> _Item:
-        """Read the current standalone Math document's FormulaProperties: alignment, Greek char style, base font height, text/RTL/bracket modes, margins, the relative spacing/height/matrix/bracket values, font names and per-category bold/italic flags, plus the read-only syntax_version. Read-only; use math_document_properties_set to change values."""
+        """Read the current standalone Math document's FormulaProperties: alignment, Greek char style, base font height, text/RTL/bracket modes, margins, the relative spacing/height/matrix/bracket values, font names and per-category bold/italic flags, plus the read-only syntax_version. The bold/italic flags are read-only on this build (their setters do not stick, probed LO 26.8.4.1). Read-only; use math_document_properties_set to change values."""
         return _result(call_host_tool("math_document_properties_get"))
 
     def document_properties_set(self, properties: dict[str, Any]) -> _Item:
-        """Set properties of the current standalone Math document from a properties object (snake_case keys from math_document_properties_get): alignment (left/center/right), greek_char_style (literal/italic/mixed), base_font_height (points, > 0), is_text_mode, is_right_to_left, is_scale_all_brackets, font_<text|variables|numbers|functions|math|serif|sans|fixed>_is_bold/is_italic (booleans), font_name_text/variables/numbers/functions/math and custom_font_name_serif/sans/fixed (font name strings), left/right/top/bottom_margin and the relative_* spacing, fraction, bracket, matrix, root, symbol, limit and font-height values (integers >= 0). All values validate before anything is written; save with document_save to persist.
+        """Set properties of the current standalone Math document from a properties object (snake_case keys from math_document_properties_get): alignment (left/center/right), greek_char_style (literal/italic/mixed), base_font_height (points, > 0), is_text_mode, is_right_to_left, is_scale_all_brackets, font_name_text/variables/numbers/functions/math and custom_font_name_serif/sans/fixed (font name strings), left/right/top/bottom_margin and the relative_* spacing, fraction, bracket, matrix, root, symbol, limit and font-height values (integers >= 0). All values validate before anything is written; save with document_save to persist.
 
         Args:
             properties (required): Property subset to set, snake_case keys as returned by math_document_properties_get (syntax_version is read-only).

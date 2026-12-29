@@ -33,6 +33,7 @@ from plugin.writer.math.tools import (
     _page_text_width_hmm,
     _plot_points,
     _sequence_master,
+    _MATH_FONT_STYLE_PROPS,
     _MATH_PROPERTY_SPEC,
     _strip_tex_delimiters,
 )
@@ -496,6 +497,7 @@ def _math_props_ctx(*, readonly=False):
     defaults = {"bool": False, "short": 10, "positive": 12, "font": "Liberation Serif", "alignment": 1, "greek": 2}
     values = {uno_name: defaults[kind] for uno_name, kind in _MATH_PROPERTY_SPEC.values()}
     values["SyntaxVersion"] = 5
+    values.update({uno_name: False for uno_name in _MATH_FONT_STYLE_PROPS.values()})
     doc = MagicMock()
     doc.supportsService.side_effect = lambda s: s == "com.sun.star.formula.FormulaProperties"
     doc.isReadonly.return_value = readonly
@@ -517,11 +519,11 @@ def test_math_document_properties_get_labels_enums():
 def test_math_document_properties_set_maps_and_applies():
     ctx, doc, values = _math_props_ctx()
     with patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()):
-        res = MathDocumentPropertiesSet().execute(ctx, properties={"alignment": "left", "greek_char_style": "italic", "base_font_height": 14, "relative_spacing": 25, "font_variables_is_bold": True, "font_name_math": "Liberation Serif"})
+        res = MathDocumentPropertiesSet().execute(ctx, properties={"alignment": "left", "greek_char_style": "italic", "base_font_height": 14, "relative_spacing": 25, "is_text_mode": True, "font_name_math": "Liberation Serif"})
     assert res["status"] == "ok", res
-    assert res["updated"] == sorted(["alignment", "greek_char_style", "base_font_height", "relative_spacing", "font_variables_is_bold", "font_name_math"])
+    assert res["updated"] == sorted(["alignment", "greek_char_style", "base_font_height", "relative_spacing", "is_text_mode", "font_name_math"])
     assert values["Alignment"] == 0 and values["GreekCharStyle"] == 1 and values["BaseFontHeight"] == 14
-    assert values["RelativeSpacing"] == 25 and values["FontVariablesIsBold"] is True and values["FontNameMath"] == "Liberation Serif"
+    assert values["RelativeSpacing"] == 25 and values["IsTextMode"] is True and values["FontNameMath"] == "Liberation Serif"
     doc.setPropertyValue.assert_called()
 
 
