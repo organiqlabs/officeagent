@@ -313,9 +313,11 @@ def place_formulas(model: Any, ctx: Any, text_obj: Any, formulas: list[MathSegme
         if seg.kind == "tex":
             tex_text = html_import_styles.decode_complete_character_references(seg.text)
             snippet = tex_text.replace("\n", " ")[:120]
+            source_tex: str | None = tex_text
             res = convert_latex_to_starmath(ctx, tex_text, display_block=seg.display_block)
         else:
             snippet = seg.text.replace("\n", " ")[:120]
+            source_tex = extract_tex_annotation(seg.text)
             res = convert_mathml_to_starmath(ctx, seg.text)
         cursor.setString("")
         if not (res.ok and res.starmath):
@@ -339,7 +341,7 @@ def place_formulas(model: Any, ctx: Any, text_obj: Any, formulas: list[MathSegme
             if idx not in alone and cursor.getPropertyValue("OutlineLevel") > 0:
                 cursor.setPropertyValue("ParaStyleName", "Text body")
             cursor.setPropertyValue("ParaAdjust", PARA_CENTER)
-        insert_writer_math_formula(model, cursor, res.starmath, display_block=False)
+        insert_writer_math_formula(model, cursor, res.starmath, display_block=False, source_tex=source_tex)
         attempts.append(_math_attempt_entry(seg, snippet, ok=True))
     return attempts
 

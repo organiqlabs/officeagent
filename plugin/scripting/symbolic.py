@@ -74,7 +74,7 @@ def insert_symbolic_result_into_writer(ctx: Any, doc: Any, result: dict[str, Any
     view_cursor = controller.getViewCursor()
     # Bound to a local: the lambda below would not keep the None check made on conv.starmath above.
     starmath = conv.starmath
-    _unused, recording = run_writer_mutation_with_optional_review(doc, ctx, lambda: insert_writer_math_formula(doc, view_cursor, starmath, display_block=display_block))
+    _unused, recording = run_writer_mutation_with_optional_review(doc, ctx, lambda: insert_writer_math_formula(doc, view_cursor, starmath, display_block=display_block, source_tex=latex))
     return recording
 
 

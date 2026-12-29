@@ -17,7 +17,7 @@ from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
 
 from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.doc.temp_files import with_temp_buffer
-from plugin.framework.errors import best_effort
+from plugin.framework.errors import best_effort, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
 from plugin.framework.uno_context import get_desktop
@@ -391,12 +391,45 @@ def _convert_mathml_via_libreoffice(ctx: Any, mathml_fragment: str) -> MathConve
         return MathConversionResult(False, None, exception_message(exc))
 
 
-def insert_writer_math_formula(model: Any, cursor: Any, starmath: str, *, display_block: bool) -> None:
+SOURCE_TEX_TITLE_PREFIX = "WA-TeX:"
+
+
+def read_math_source_tex(embed: Any) -> str | None:
+    """Original TeX preserved on *embed* at insert/replace time, or None.
+
+    The embed's ``Title`` property carries the provenance (the storage
+    TexMaths uses for its LaTeX source, and the one shape property that
+    round-trips through .odt save/reload). Only a ``WA-TeX:``-prefixed Title
+    counts as provenance; a user-set title is not ours to read as TeX.
+    """
+    title = uno_read(lambda: embed.getPropertyValue("Title"), "")
+    if isinstance(title, str) and title.startswith(SOURCE_TEX_TITLE_PREFIX):
+        return title[len(SOURCE_TEX_TITLE_PREFIX) :].strip() or None
+    return None
+
+
+def set_math_source_tex(embed: Any, tex: str | None) -> None:
+    """Store *tex* as the embed's preserved source TeX; None/empty clears it.
+
+    A non-prefixed (user-set) Title is never overwritten or cleared. Storage
+    is best-effort: provenance must not fail the insert it annotates.
+    """
+    current = uno_read(lambda: embed.getPropertyValue("Title"), "")
+    if isinstance(current, str) and current and not current.startswith(SOURCE_TEX_TITLE_PREFIX):
+        return
+    clean = (tex or "").strip()
+    value = SOURCE_TEX_TITLE_PREFIX + clean if clean else ""
+    best_effort(lambda: embed.setPropertyValue("Title", value), "math source tex store")
+
+
+def insert_writer_math_formula(model: Any, cursor: Any, starmath: str, *, display_block: bool, source_tex: str | None = None) -> None:
     """Insert a Writer formula object at *cursor* and leave the cursor after it.
 
     *display_block*: surround the object with paragraph breaks so it occupies
     its own paragraph (display-style math); the formula paragraph is centered
-    and the following paragraph keeps its previous alignment.
+    and the following paragraph keeps its previous alignment. *source_tex*
+    is the original TeX/MathML annotation preserved on the embed for later
+    export and edit rounds (see :func:`read_math_source_tex`).
     """
     # The cursor's own text: a formula in a frame, cell or header goes into that text, not the body.
     text = cursor.getText()
@@ -420,6 +453,7 @@ def insert_writer_math_formula(model: Any, cursor: Any, starmath: str, *, displa
 
         inner = embed.getEmbeddedObject()
         inner.Formula = starmath
+        set_math_source_tex(embed, source_tex)
 
         if display_block:
             text.insertControlCharacter(cursor, PARAGRAPH_BREAK, False)
@@ -430,11 +464,13 @@ def _math_inner(embed: Any) -> Any:
     return embed.getEmbeddedObject()
 
 
-def replace_writer_math_formula(embed: Any, starmath: str) -> None:
+def replace_writer_math_formula(embed: Any, starmath: str, *, source_tex: str | None = None) -> None:
     """Set StarMath on an existing Writer formula object.
 
     Must not insert a second embed or paragraph breaks: doing that while the
     OLE is selected is a native LibreOffice crash (no Python traceback).
+    *source_tex* replaces the preserved original TeX (None clears it, so a
+    content change never leaves stale provenance behind).
     """
     clean = starmath.strip()
     if not clean:
@@ -443,3 +479,4 @@ def replace_writer_math_formula(embed: Any, starmath: str) -> None:
     if inner is None or not hasattr(inner, "Formula"):
         raise ValueError("not_a_formula_object")
     inner.Formula = clean
+    set_math_source_tex(embed, source_tex)

@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.writer.math.math_mml_convert import MathConversionResult, _mstack_tags_as_mtable, _tex_aligned_envs_to_matrix, _with_mathml_namespace, adapt_starmath_for_writer_embed, convert_latex_to_starmath, convert_mathml_to_starmath, expand_chemistry_notation, extract_tex_annotation, insert_writer_math_formula
+from plugin.writer.math.math_mml_convert import MathConversionResult, _mstack_tags_as_mtable, _tex_aligned_envs_to_matrix, _with_mathml_namespace, adapt_starmath_for_writer_embed, convert_latex_to_starmath, convert_mathml_to_starmath, expand_chemistry_notation, extract_tex_annotation, insert_writer_math_formula, read_math_source_tex, set_math_source_tex
 from tests.uno_fakes import PyUnoSimulatedException
 
 
@@ -337,6 +337,49 @@ def test_display_math_restores_paragraph_alignment() -> None:
 
     assert len(text.control_chars) == 2
     assert cur.adjust_writes == [3, 1]
+
+
+class _FakeTitleEmbed:
+    def __init__(self, title: str = "") -> None:
+        self.title = title
+
+    def getPropertyValue(self, name: str) -> object:
+        assert name == "Title"
+        return self.title
+
+    def setPropertyValue(self, name: str, value: object) -> None:
+        assert name == "Title"
+        self.title = str(value)
+
+
+class TestMathSourceTexProvenance:
+    def test_store_and_read_round_trip(self):
+        emb = _FakeTitleEmbed()
+        set_math_source_tex(emb, r"\dfrac{1}{2}")
+        assert emb.title.startswith("WA-TeX:")
+        assert read_math_source_tex(emb) == r"\dfrac{1}{2}"
+
+    def test_clear_removes_provenance(self):
+        emb = _FakeTitleEmbed()
+        set_math_source_tex(emb, "x+1")
+        set_math_source_tex(emb, None)
+        assert emb.title == ""
+        assert read_math_source_tex(emb) is None
+
+    def test_user_title_is_never_touched(self):
+        emb = _FakeTitleEmbed("Figure 1: energy")
+        set_math_source_tex(emb, "x+1")
+        assert emb.title == "Figure 1: energy"
+        set_math_source_tex(emb, None)
+        assert emb.title == "Figure 1: energy"
+        assert read_math_source_tex(emb) is None
+
+    def test_read_ignores_missing_title_property(self):
+        class _NoTitle:
+            def getPropertyValue(self, name: str) -> object:
+                raise RuntimeError("UnknownPropertyException: Title")
+
+        assert read_math_source_tex(_NoTitle()) is None
 
 
 def test_inline_math_leaves_paragraph_alignment_alone() -> None:

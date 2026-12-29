@@ -395,6 +395,40 @@ def test_place_formulas_fallback_text_is_readable_for_mathml():
     mock_formula.assert_not_called()
 
 
+def test_place_formulas_passes_source_tex_to_insert():
+    import re as _re
+    from plugin.writer import field_restore, html_import
+    from plugin.writer.math.html_math_segment import MathSegment
+    from plugin.writer.math.math_mml_convert import MathConversionResult
+
+    model = MagicMock()
+    ctx = MagicMock()
+    text_obj = MagicMock()
+    formulas = [
+        MathSegment(kind="tex", text=r"\dfrac{1}{2}", display_block=False),
+        MathSegment(kind="math", text=r'<math><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x+1</annotation></math>', display_block=False),
+        MathSegment(kind="math", text="<math><mi>y</mi></math>", display_block=False),
+    ]
+    cursors = [MagicMock(), MagicMock(), MagicMock()]
+    for cur in cursors:
+        cur.isEndOfParagraph.return_value = True
+        cur.isStartOfParagraph.return_value = True
+    token_re = _re.compile(r"\[\[WA-MATH:([a-zA-Z0-9]+):(\d+)\]\]")
+    hits = [(cursors[i], token_re.match(f"[[WA-MATH:abc12345:{i}]]")) for i in range(3)]
+    ok = MathConversionResult(True, "s", None)
+
+    with (
+        patch.object(field_restore, "find_tokens", return_value=hits),
+        patch.object(html_import, "convert_latex_to_starmath", return_value=ok),
+        patch.object(html_import, "convert_mathml_to_starmath", return_value=ok),
+        patch.object(html_import, "insert_writer_math_formula") as mock_insert,
+    ):
+        html_import.place_formulas(model, ctx, text_obj, formulas, "abc12345")
+
+    passed = [c.kwargs["source_tex"] for c in mock_insert.call_args_list]
+    assert passed == [r"\dfrac{1}{2}", "x+1", None]
+
+
 def test_mixed_inserters_report_math_and_preserve_returns():
     from plugin.writer import html_import
 

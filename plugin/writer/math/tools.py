@@ -104,7 +104,7 @@ class MathReplace(ToolWriterMathBase):
         if not converted.ok or not converted.starmath:
             return self._tool_error("Could not convert LaTeX to a Writer formula: %s" % (converted.error_message or "conversion_failed"), code="MATH_CONVERSION_FAILED")
         with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Replace formula")):
-            replace_writer_math_formula(embed, converted.starmath)
+            replace_writer_math_formula(embed, converted.starmath, source_tex=latex)
         return {"status": "ok", "index": index, "name": embed_name, "starmath": converted.starmath}
 
 

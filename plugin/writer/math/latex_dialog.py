@@ -136,7 +136,7 @@ def _apply_latex_to_writer(ctx: Any, doc: Any, latex: str, display_block: bool, 
         if embed is None:
             return False, _("The selected formula is no longer in the document.")
         try:
-            replace_writer_math_formula(embed, starmath)
+            replace_writer_math_formula(embed, starmath, source_tex=latex)
         except Exception as exc:
             log.exception("replace_writer_math_formula failed")
             # str() of a PyUNO exception is often empty; the detail is in .Message.
@@ -148,7 +148,7 @@ def _apply_latex_to_writer(ctx: Any, doc: Any, latex: str, display_block: bool, 
         view_cursor = controller.getViewCursor()
         # Recorded and tagged in Record/Wait like the symbolic-math insert, so Reject removes it.
         try:
-            run_writer_mutation_with_optional_review(doc, ctx, lambda: insert_writer_math_formula(doc, view_cursor, starmath, display_block=display_block))
+            run_writer_mutation_with_optional_review(doc, ctx, lambda: insert_writer_math_formula(doc, view_cursor, starmath, display_block=display_block, source_tex=latex))
         except ToolExecutionError as exc:
             msg = undo_unavailable_user_text(exc)
             if msg is not None:
