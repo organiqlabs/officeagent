@@ -285,7 +285,7 @@ Handle common sources where the HTML contains TeX source or TeX-style delimiters
 - `$$...$$`
 - `\(...\)`
 - `\[...\]`
-- TeX annotations in upstream KaTeX/MathJax `<math>` output (auto-mined only when the presentation MathML import fails; a successful `<math>` conversion wins)
+- TeX annotations in upstream KaTeX/MathJax `<math>` output (auto-mined only when the presentation MathML import fails; a successful `<math>` conversion wins; the annotation TeX is preserved on the inserted embed and preferred on export)
 
 #### Single `$` vs. currency
 
@@ -590,7 +590,7 @@ The implementation could become an open-ended parser project.
 - [ ] Optional: `"".join` for list `content` in `apply_content`
 - [ ] Phase 3: robustness (partial — aligned TeX + fallback readability done; broader coverage ongoing)
 - [ ] Trim DEBUG logging when stable
-- [ ] TexMaths-inspired provenance, edit-selected, legacy interop ([TexMaths feature review](#texmaths-feature-review-porting-candidates))
+- [ ] TexMaths-inspired legacy interop ([TexMaths feature review](#texmaths-feature-review-porting-candidates))
 
 ## Reviewer checklist
 
@@ -615,7 +615,7 @@ Work **after** Phase 2 (core) should assume:
 
 ## Math extraction and edit loops (roadmap)
 
-**Status:** **Export core shipped.** Import (TeX/MathML → editable LO Math) was already shipped. **Serialize for prompt:** StarMath → LO MathML (filter `MathML XML (Math)`) → `mathml-to-latex` → `$…$` / `$$…$$` in `document_to_content`. **Not shipped:** dedicated math tool, replace-in-place edit loop, original-TeX provenance.
+**Status:** **Export core shipped.** Import (TeX/MathML → editable LO Math) was already shipped. **Serialize for prompt:** StarMath → LO MathML (filter `MathML XML (Math)`) → `mathml-to-latex` → `$…$` / `$$…$$` in `document_to_content`. **Not shipped:** dedicated `get_math_in_range` tool. Original-TeX provenance is shipped (see below).
 
 ## Extraction problem
 
@@ -681,12 +681,12 @@ Until then, telling the model to use `get_content` is enough.
 
 ## Canonical internal representation
 
-After import, the **authoritative** in-document form is **StarMath** on the embedded object (`inner.Formula`), not the original TeX/MathML string (those are discarded once insertion succeeds).
+After import, the **authoritative** in-document form for rendering/editing is **StarMath** on the embedded object (`inner.Formula`). When the original TeX is known at insert time — a TeX-delimiter segment, an `application/x-tex` annotation, the LaTeX dialog, `math_replace`, or a symbolic insert — it is additionally preserved on the embed (see Preserving original model TeX) and preferred on export; presentation-only MathML without an annotation has nothing to preserve and reconstructs from StarMath as before.
 
 Implications:
 
 - Any “get it back out” pipeline starts from **UNO traversal** → read `Formula` → optional **StarMath → TeX/MathML** conversion layer.
-- **Provenance** (original model TeX) is **lost** unless we add side channels (see §7).
+- **Provenance** (original model TeX) rides in the embed `Title` under a `WA-TeX:` prefix when known (see Preserving original model TeX).
 
 ---
 
@@ -790,21 +790,17 @@ Everything here is **outside** OfficeAgent’s tree unless noted. Use for **Math
 
 ---
 
-## Optional: preserving original model TeX
+## Preserving original model TeX (provenance)
 
-If product requires **verbatim** original TeX for legal or reproducibility reasons:
+When the source TeX is known at insert time, it is preserved on the inserted embed's `Title` property under a `WA-TeX:` prefix (`set_math_source_tex` / `read_math_source_tex` in `math_mml_convert.py`). `Title` is the storage TexMaths uses for its LaTeX source, and it round-trips through .odt save/reload (probed against real UNO). The prefix keeps provenance distinct from user-set titles, which are never overwritten or cleared; replacing a formula without new TeX clears stale provenance so it cannot outlive the content.
 
-- **User-defined properties** on the paragraph or a hidden **bookmark + JSON** payload (fragile across edits).
-- **OLE user fields** / custom metadata on the embedded object (if UNO exposes writable bags — needs spike).
-- **Sidecar** `writeragent.json` or per-doc auxiliary file (deployment and sync cost).
-
-Default recommendation: **do not** block Phase 1–2 on provenance; add if a concrete product asks.
+Export (`get_content` XHTML inject and range placeholders), `math_list`, and the LaTeX dialog prefill prefer the preserved TeX over reconstructing from StarMath/MathML. Storage is best-effort: a Title write failure never fails the insert it annotates.
 
 ---
 
 ## KaTeX / MathJax annotations (fast path when present)
 
-HTML import extracts `<annotation encoding="application/x-tex">` text (`extract_tex_annotation` in `math_mml_convert.py`) and converts it when the presentation MathML import fails, which avoids inventing TeX from Presentation MathML. Round-trip serialization for prompts should reuse that same extraction as the one code path in the eventual “serialize math for prompt” function.
+HTML import extracts `<annotation encoding="application/x-tex">` text (`extract_tex_annotation` in `math_mml_convert.py`) and converts it when the presentation MathML import fails, which avoids inventing TeX from Presentation MathML. The extracted annotation is also preserved on the inserted embed (see Preserving original model TeX) and preferred when the formula is serialized back out.
 
 ---
 
@@ -842,7 +838,7 @@ This section records which TexMaths ideas are worth adopting given OfficeAgent�
 | Aspect          | TexMaths                                                                                                                          | OfficeAgent (today)                                                                                                         |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Equation output | PNG or SVG **graphics** (`latex` / `xelatex` → `dvipng` / `dvisvgm`)                                                              | **Native** `TextEmbeddedObject` (Math CLSID)                                                                                |
-| Source storage  | LaTeX + params in shape `Title`/`Description` or `TexMathsArgs` (`TexMaths/TexMathsTools.xba` `ReadAttributes` / `SetAttributes`) | Original TeX/MathML **discarded** after insert; only StarMath remains                                                       |
+| Source storage  | LaTeX + params in shape `Title`/`Description` or `TexMathsArgs` (`TexMaths/TexMathsTools.xba` `ReadAttributes` / `SetAttributes`) | Original TeX preserved in embed `Title` (`WA-TeX:`) when known; StarMath remains authoritative for rendering                                                       |
 | Edit loop       | Select image → dialog → recompile                                                                                                 | `apply_content` with TeX/MathML; menu **Insert LaTeX Math** ([`latex_dialog.py`](../../plugin/writer/math/latex_dialog.py)) |
 | Full LaTeX      | Yes (any `\begin{}` environment, preamble, `\usepackage`)                                                                         | **Subset** via vendored `latex2mathml` ([`math_mml_convert.py`](../../plugin/writer/math/math_mml_convert.py))              |
 | External deps   | TeX distribution + dvipng or dvisvgm                                                                                              | None for math typesetting                                                                                                   |
@@ -871,7 +867,7 @@ flowchart TB
 
 | TexMaths feature                           | Where in TexMaths                                                          | OfficeAgent gap                                                                                                                                                     | Suggested port                                                                                                                                                                                  |
 | ------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Persist LaTeX source on insert**         | `SetAttributes` stores `sEqCode` in shape metadata                         | TeX lost after insert ([Optional: preserving original model TeX](#optional-preserving-original-model-tex))                                                          | On `insert_writer_math_formula`, write optional `UserDefinedAttributes` / doc property: original TeX + `display_block`. Enables edit rounds without StarMath→TeX guesswork.                     |
+| **Persist LaTeX source on insert**         | `SetAttributes` stores `sEqCode` in shape metadata                         | **Done** — preserved in embed `Title` ([Preserving original model TeX](#preserving-original-model-tex-provenance))                                                          | On `insert_writer_math_formula`, write optional `UserDefinedAttributes` / doc property: original TeX + `display_block`. Enables edit rounds without StarMath→TeX guesswork.                     |
 | **Edit selected equation**                 | Select image → Equations macro loads LaTeX                                 | Menu **Insert LaTeX Math...**; one selected formula prefills TeX and **Update** sets `Formula` in place (no second OLE — that crashed LO). Multi-select is refused. | Done for single selection.                                                                                                                                                                      |
 | **Selection → equation** (“Text to LaTeX”) | Help §11: select plain LaTeX in Writer → one-click convert                 | Same conversion path, no selection shortcut                                                                                                                         | Writer menu/MCP: `getSelection()` string → `convert_latex_to_starmath` → insert/replace. Small UX win for power users.                                                                          |
 | **Read legacy TexMaths / OOoLatex**        | `ReadAttributes` supports `TexMathsArgs`, `OOoLatexArgs`, `Title=TexMaths` | No interop with existing academic `.odt`                                                                                                                            | UNO helper + optional tool: detect graphic with TexMaths metadata, return LaTeX to model, offer “convert to native math” (one-shot or batch). Critical for documents that already use TexMaths. |
@@ -969,7 +965,6 @@ See also: [Math extraction and edit loops](#math-extraction-and-edit-loops-roadm
 - `[idea L few]` Upstream fix so LibreOffice Writer renders `newline` in embedded Math objects, removing the need for the adaptation workaround. (§ Current status (read this first))
 - `[eng S few]` Optional `"".join` instead of `"\n".join` for list `content` in `apply_content`, and trim the DEBUG logging in the math import path. (§ Implementation notes (LibreOffice / Writer))
 - `[feature M few]` Dedicated `get_math_in_range` tool plus replace-in-place edit of an existing formula, targeted by index, bookmark or signature. (§ Math extraction and edit loops (roadmap))
-- `[feature M few]` Persist the original TeX on the inserted formula object so edit rounds do not have to guess TeX from StarMath. (§ TexMaths feature review (porting candidates))
 - `[feature S few]` Convert the current Writer text selection containing LaTeX into a native formula, as a menu action or MCP tool. (§ TexMaths feature review (porting candidates))
 - `[feature M few]` Read legacy TexMaths and OOoLatex images from existing documents and offer to convert them to native math. (§ TexMaths feature review (porting candidates))
 - `[feature M few]` Symbol palette tabs in the Insert LaTeX dialog. (§ TexMaths feature review (porting candidates))
