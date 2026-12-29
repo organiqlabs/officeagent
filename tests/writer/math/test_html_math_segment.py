@@ -360,6 +360,53 @@ class TestMathPlaceholders:
         assert len(segs) == 1 and segs[0].kind == "html"
         assert not html_fragment_contains_mixed_math(html)
 
+    def test_katex_html_only_reconstructs_tex(self):
+        html = (
+            '<p>Before <span class="katex"><span class="katex-html" aria-hidden="true">'
+            '<span class="base"><span class="strut" style="height:0.7em"></span>'
+            '<span class="mord mathnormal">x</span>'
+            '<span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7em">'
+            '<span class="sup2"><span class="mord">2</span></span>'
+            "</span></span></span></span>"
+            '<span class="mspace" style="margin-right:0.2778em"></span><span class="mbin">+</span>'
+            '<span class="mspace" style="margin-right:0.2778em"></span><span class="mord">1</span>'
+            "</span></span></span> after</p>"
+        )
+        assert html_fragment_contains_mixed_math(html)
+        segs = segment_html_with_mixed_math(html)
+        assert [s.kind for s in segs] == ["html", "tex", "html"]
+        assert segs[1].text == "x^{2} + 1"
+        assert not segs[1].display_block
+
+    def test_katex_html_only_fraction_and_display(self):
+        html = (
+            '<span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true">'
+            '<span class="base"><span class="strut" style="height:1.2em"></span>'
+            '<span class="mord"><span class="mfrac"><span class="fraction">'
+            '<span class="frac-num">1</span><span class="frac-line"></span><span class="frac-den">2</span>'
+            "</span></span></span>"
+            "</span></span></span></span></span>"
+        )
+        segs = segment_html_with_mixed_math(html)
+        tex_segs = [s for s in segs if s.kind == "tex"]
+        assert len(tex_segs) == 1, segs
+        assert tex_segs[0].text == r"\frac{1}{2}"
+        assert tex_segs[0].display_block
+
+    def test_katex_with_mathml_uses_mathml_path(self):
+        html = (
+            '<span class="katex"><span class="katex-mathml"><math><mi>x</mi></math></span>'
+            '<span class="katex-html"><span class="base"><span class="mord">x</span></span></span></span> tail'
+        )
+        segs = segment_html_with_mixed_math(html)
+        assert [s.kind for s in segs] == ["html", "math", "html"]
+        assert segs[1].text == "<math><mi>x</mi></math>"
+
+    def test_katex_inside_code_is_prose(self):
+        html = '<code><span class="katex"><span class="katex-html"><span class="mord">x</span></span></span></code>'
+        segs = segment_html_with_mixed_math(html)
+        assert len(segs) == 1 and segs[0].kind == "html"
+
     def test_segment_source_round_trips_mixed_delimiters(self):
         frag = (
             r"Prose $\tau + 1$, display $$\alpha$$, inline \(\nu\), "

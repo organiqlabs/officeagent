@@ -21,7 +21,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Literal, cast
+from html.parser import HTMLParser
+from typing import Literal, cast, final
 
 _MATH_OPEN_RE = re.compile(r"<math\b", re.IGNORECASE)
 _MATH_CLOSE_RE = re.compile(r"</math\s*>", re.IGNORECASE)
@@ -114,7 +115,149 @@ def _dom_math_spans(fragment: str) -> list[tuple[int, int, str, str, bool]]:
                 ctag = containers[-1].group(0).lower()
                 display = 'display="true"' in ctag or 'display="block"' in ctag
         spans.append((m.start(), close.end(), "math", _mjx_to_mathml(fragment[m.start() : close.end()]), display))
+    spans.extend(_katex_spans(fragment, blocked))
     spans.sort()
+    return spans
+
+
+@final
+class _SpanNode:
+    """One element of a parsed KaTeX span tree."""
+
+    __slots__ = ("classes", "children")
+
+    def __init__(self, classes: frozenset[str]) -> None:
+        self.classes = classes
+        self.children: list[_SpanNode | str] = []
+
+
+@final
+class _SpanTreeParser(HTMLParser):
+    """Minimal span-tree builder for KaTeX HTML output (tags/classes/text only)."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.root = _SpanNode(frozenset())
+        self._stack = [self.root]
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        class_attr = next((v or "" for k, v in attrs if k == "class"), "")
+        node = _SpanNode(frozenset(class_attr.split()))
+        self._stack[-1].children.append(node)
+        if tag.lower() not in ("br", "wbr"):
+            self._stack.append(node)
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.handle_starttag(tag, attrs)
+        if tag.lower() not in ("br", "wbr"):
+            self._stack.pop()
+
+    def handle_endtag(self, tag: str) -> None:
+        if len(self._stack) > 1:
+            self._stack.pop()
+
+    def handle_data(self, data: str) -> None:
+        if data:
+            self._stack[-1].children.append(data)
+
+
+def _find_class(node: _SpanNode, class_name: str) -> _SpanNode | None:
+    """First descendant (depth-first) carrying *class_name*, or None."""
+    for child in node.children:
+        if isinstance(child, _SpanNode):
+            if class_name in child.classes:
+                return child
+            found = _find_class(child, class_name)
+            if found is not None:
+                return found
+    return None
+
+
+def _katex_tex_of(node: _SpanNode) -> str:
+    """Reconstruct TeX from one KaTeX visual-span subtree (best-effort inline subset).
+
+    Handles ordinary symbol spans, ``msupsub`` (sup/sub wrap the previous sibling
+    chunk), ``mfrac`` (frac-num/frac-den), ``sqrt`` (radicand spans minus the sign
+    glyph), and ``mspace``. Layout wrapper classes (vlist/strut/base) are transparent.
+    """
+    parts: list[str] = []
+    for child in node.children:
+        if isinstance(child, str):
+            parts.append(child)
+            continue
+        classes = child.classes
+        if "msupsub" in classes:
+            sup = _find_class(child, "sup2") or _find_class(child, "sup")
+            sub = _find_class(child, "sub2") or _find_class(child, "sub")
+            base = parts.pop() if parts else ""
+            seg = base
+            if sup is not None:
+                seg += "^{" + _katex_tex_of(sup) + "}"
+            if sub is not None:
+                seg += "_{" + _katex_tex_of(sub) + "}"
+            parts.append(seg)
+            continue
+        if "mfrac" in classes:
+            num = _find_class(child, "frac-num")
+            den = _find_class(child, "frac-den")
+            if num is not None and den is not None:
+                parts.append(r"\frac{" + _katex_tex_of(num) + "}{" + _katex_tex_of(den) + "}")
+                continue
+        if "sqrt" in classes:
+            body = "".join(_katex_tex_of(c) if isinstance(c, _SpanNode) else c for c in child.children if isinstance(c, str) or not (c.classes & {"sqrt-sign", "surd"}))
+            parts.append(r"\sqrt{" + body.strip() + "}")
+            continue
+        if "mspace" in classes:
+            parts.append(" ")
+            continue
+        if "strut" in classes:
+            continue
+        parts.append(_katex_tex_of(child))
+    return "".join(parts)
+
+
+_KATEX_SPAN_OPEN_RE = re.compile(r"<span\b[^>]*>", re.IGNORECASE)
+_KATEX_SPAN_TOKEN_RE = re.compile(r"</?span\b[^>]*>", re.IGNORECASE)
+_CLASS_ATTR_RE = re.compile(r"""\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+
+
+def _katex_spans(fragment: str, blocked: list[tuple[int, int]]) -> list[tuple[int, int, str, str, bool]]:
+    """KaTeX HTML-only containers (``.katex`` without ``<math>``) as TeX segments."""
+    spans: list[tuple[int, int, str, str, bool]] = []
+    for m in _KATEX_SPAN_OPEN_RE.finditer(fragment):
+        if any(start <= m.start() < end for start, end in blocked):
+            continue
+        class_m = _CLASS_ATTR_RE.search(m.group(0))
+        tokens = set((class_m.group(1) or class_m.group(2) or "").split()) if class_m else set()
+        if "katex" not in tokens or "katex-display" in tokens:
+            continue
+        depth = 1
+        end = None
+        for tok in _KATEX_SPAN_TOKEN_RE.finditer(fragment, m.end()):
+            if tok.group(0).startswith("</"):
+                depth -= 1
+                if depth == 0:
+                    end = tok.end()
+                    break
+            else:
+                depth += 1
+        if end is None:
+            continue
+        container = fragment[m.start() : end]
+        if "<math" in container.lower():
+            continue  # the embedded MathML is handled by the normal <math> path
+        parser = _SpanTreeParser()
+        parser.feed(container)
+        visual = _find_class(parser.root, "katex-html")
+        if visual is None:
+            continue
+        tex = _katex_tex_of(visual).strip()
+        if not tex:
+            continue
+        window = fragment[max(0, m.start() - 300) : m.start()]
+        disp_at = window.rfind("katex-display")
+        display = disp_at >= 0 and window.rfind("</span>") < disp_at
+        spans.append((m.start(), end, "tex", tex, display))
     return spans
 
 

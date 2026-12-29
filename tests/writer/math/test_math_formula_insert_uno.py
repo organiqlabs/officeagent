@@ -174,6 +174,30 @@ def test_replace_full_document_mathjax_chtml(ctx: Any, doc: Any) -> None:
 
 @native_test
 @with_native_doc("writer")
+def test_replace_full_document_katex_html_only(ctx: Any, doc: Any) -> None:
+    """KaTeX HTML-only output (no <math>) reconstructs to an editable formula."""
+    from plugin.writer.math.math_mml_export import iter_writer_math_objects
+
+    html = (
+        "<p>Energy "
+        '<span class="katex"><span class="katex-html" aria-hidden="true"><span class="base">'
+        '<span class="strut" style="height:0.7em"></span>'
+        '<span class="mord mathnormal">E</span>'
+        '<span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7em">'
+        '<span class="sup2"><span class="mord">2</span></span>'
+        "</span></span></span></span>"
+        "</span></span></span>"
+        " total</p>"
+    )
+    html_replace.replace_full_document(doc, ctx, html)
+    hits = iter_writer_math_objects(doc)
+    assert len(hits) == 1, hits
+    assert "^" in hits[0].starmath and "E" in hits[0].starmath, hits[0].starmath
+    assert "Energy" in doc.getText().getString() and "total" in doc.getText().getString()
+
+
+@native_test
+@with_native_doc("writer")
 def test_replace_full_document_mixed_mathml_and_tex(ctx: Any, doc: Any) -> None:
     html = (
         r"<p>A</p>"
