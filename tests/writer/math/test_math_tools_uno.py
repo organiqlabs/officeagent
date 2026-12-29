@@ -12,7 +12,24 @@ from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer import html_replace
-from plugin.writer.math.tools import MathConvertSelection, MathDocumentGet, MathDocumentPropertiesGet, MathDocumentPropertiesSet, MathDocumentSet, MathHintsGet, MathHintsSet, MathInsertNumbered, MathLatexToImage, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace
+from plugin.writer.math.tools import (
+    MathConvertSelection,
+    GetMathInRange,
+    MathDocumentGet,
+    MathDocumentPropertiesGet,
+    MathDocumentPropertiesSet,
+    MathDocumentSet,
+    MathHintsGet,
+    MathHintsSet,
+    MathInsertNumbered,
+    MathLatexToImage,
+    MathLegacyConvert,
+    MathLegacyList,
+    MathList,
+    MathPlot,
+    MathRecompileAll,
+    MathReplace,
+)
 
 
 @native_test
@@ -424,3 +441,45 @@ def test_math_replace_by_starmath_uno(ctx: Any, doc: Any) -> None:
 
     both = MathReplace().execute(tctx, index=0, latex="y", starmath="y")
     assert both["code"] == "INVALID_PARAM", both
+
+
+@native_test
+@with_native_doc("writer")
+def test_get_math_in_range_and_targeted_replace_uno(ctx: Any, doc: Any) -> None:
+    html_replace.replace_full_document(doc, ctx, r"<p>half \(\frac{1}{2}\)</p><p>square \(x^2\)</p>")
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    listed = MathList().execute(tctx)
+    assert listed["count"] == 2, listed
+
+    # Bookmark over the first paragraph by the production recipe (Name before absorb-insert).
+    text = doc.getText()
+    para = text.createEnumeration().nextElement()
+    rng = text.createTextCursorByRange(para.getStart())
+    rng.gotoEndOfParagraph(True)
+    bookmark = doc.createInstance("com.sun.star.text.Bookmark")
+    bookmark.Name = "Eq1"
+    text.insertTextContent(rng, bookmark, True)
+
+    in_range = GetMathInRange().execute(tctx, bookmark="Eq1")
+    assert in_range["status"] == "ok" and in_range["count"] == 1 and in_range["formulas"][0]["index"] == 0, in_range
+
+    replaced = MathReplace().execute(tctx, bookmark="Eq1", starmath="{ frac { x } { y } }")
+    assert replaced["status"] == "ok" and replaced["index"] == 0 and "frac" in replaced["starmath"], replaced
+
+    # Signature targeting by the second formula's current StarMath.
+    current = MathList().execute(tctx)
+    signature = current["formulas"][1]["starmath"]
+    by_sig = MathReplace().execute(tctx, signature=signature, starmath="a + b")
+    assert by_sig["status"] == "ok" and by_sig["index"] == 1, by_sig
+
+    # Selection targeting: select the second paragraph through the view cursor.
+    paras = list(text.createEnumeration())
+    second = paras[1]
+    view_cursor = doc.getCurrentController().getViewCursor()
+    view_cursor.gotoRange(second.getEnd(), False)
+    view_cursor.gotoRange(second.getStart(), True)
+    selected = GetMathInRange().execute(tctx, selection=True)
+    assert selected["status"] == "ok" and [f["index"] for f in selected["formulas"]] == [1], selected
+
+    missing = GetMathInRange().execute(tctx, bookmark="NoSuchBookmark")
+    assert missing["code"] == "BOOKMARK_NOT_FOUND", missing
