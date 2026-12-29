@@ -462,6 +462,38 @@ def test_latex_aligned_family_becomes_matrix_uno(ctx: Any, doc: Any) -> None:
 
 @native_test
 @with_native_doc("writer")
+def test_failed_mathml_fallback_text_is_readable_uno(ctx: Any, doc: Any) -> None:
+    """Failed MathML shows readable source text, not raw markup, in the document."""
+    html = '<p>Before <math><annotation encoding="text/plain">x+1</annotation></math> after</p>'
+    html_replace.replace_full_document(doc, ctx, html)
+    assert _embed_count(doc) == 0
+    body = doc.getText().getString()
+    assert "[Math import failed] x+1" in body, body
+    assert "<math>" not in body and "<annotation" not in body, body
+    assert "Before" in body and "after" in body
+
+
+@native_test
+@with_native_doc("writer")
+def test_inline_formula_embed_sizes_reflect_content_uno(ctx: Any, doc: Any) -> None:
+    """Inline embeds size to content: a fraction paints taller than a flat formula."""
+    from plugin.writer.math.math_mml_export import iter_writer_math_objects
+
+    html = (
+        "<p>a <math><mi>x</mi><mo>+</mo><mi>y</mi></math> b</p>"
+        "<p>a <math><mfrac><mn>1</mn><mn>2</mn></mfrac></math> b</p>"
+    )
+    html_replace.replace_full_document(doc, ctx, html)
+    assert _embed_count(doc) == 2
+    assert "[Math import failed]" not in doc.getText().getString()
+    hits = iter_writer_math_objects(doc)
+    assert len(hits) == 2, hits
+    flat_h, frac_h = (hit.embed.getSize().Height for hit in hits)
+    assert frac_h > flat_h, (flat_h, frac_h)
+
+
+@native_test
+@with_native_doc("writer")
 def test_mixed_math_import_paragraphs_styles_lists_cells_and_inline_uno(ctx: Any, doc: Any) -> None:
     from unittest.mock import patch
 
