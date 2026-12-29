@@ -29,6 +29,7 @@ import time and break LibrePy.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import weakref
 from itertools import islice
@@ -110,6 +111,12 @@ def _writer_has_math_ole(model: Any) -> bool:
 # page_get_objects reaches any objects past this cap.
 _WRITER_SNAPSHOT_MAX_OBJECTS = 20
 
+# Same per-send budget for the Math appendix: the snapshot is rebuilt on every
+# chat send, so formula count and per-formula length stay capped; math_list
+# (or get_content) reads anything past the cap.
+_WRITER_MATH_SNAPSHOT_MAX_FORMULAS = 20
+_WRITER_MATH_SNAPSHOT_MAX_CHARS = 400
+
 
 def _writer_anchor_note(shape: Any, deletions: _text_helpers.TrackedDeletions) -> str:
     """Short anchor description for a Writer draw-page object.
@@ -161,22 +168,64 @@ def _writer_objects_section(model: Any) -> str:
     return uno_read(build, "")
 
 
-def _writer_snapshot(model: Any, body: str) -> str:
-    """Append the draw-page object list and Math OLE hint after a Writer excerpt."""
-    return _with_math_ole_chat_hint(model, body + _writer_objects_section(model))
+def _writer_snapshot(model: Any, body: str, ctx: Any = None) -> str:
+    """Append the draw-page object list and Math formulas after a Writer excerpt."""
+    return _with_math_ole_chat_hint(model, body + _writer_objects_section(model), ctx=ctx)
 
 
-def _with_math_ole_chat_hint(model: Any, body: str) -> str:
-    """Append stored math hints and the Math OLE read hint after a Writer excerpt.
+def _writer_math_section(model: Any, ctx: Any = None) -> str:
+    """List Writer Math formulas in document order as TeX (StarMath when TeX is unavailable).
 
-    Plain-text excerpts skip Math OLE; point the model at get_content.
+    Plain-text excerpts contain no characters for Math OLE objects, so the
+    formulas ride in this appendix instead of at their anchor positions.
+    Preserved source TeX wins; otherwise StarMath converts through the shared
+    export batch when a component context is available. Without *ctx* (or
+    when conversion fails) the authoritative StarMath is listed, labeled as
+    such, rather than mislabeled as TeX.
+    """
+
+    def build() -> str:
+        # Lazy: importing plugin.writer loads modules that import this one (see _writer_has_math_ole).
+        from plugin.writer.math.math_mml_export import MathExportBatch, iter_writer_math_objects
+
+        hits = iter_writer_math_objects(model)
+        if not hits:
+            return ""
+        lines: list[str] = []
+        with MathExportBatch(ctx) if ctx is not None else contextlib.nullcontext() as batch:
+            for index, hit in enumerate(hits[:_WRITER_MATH_SNAPSHOT_MAX_FORMULAS], start=1):
+                tex = hit.source_tex
+                if not tex and batch is not None:
+                    converted = batch.convert_starmath_to_latex(hit.starmath)
+                    tex = converted.latex if converted.ok else None
+                if tex:
+                    short = tex if len(tex) <= _WRITER_MATH_SNAPSHOT_MAX_CHARS else tex[:_WRITER_MATH_SNAPSHOT_MAX_CHARS] + "…"
+                    rendered = f"$${short}$$" if hit.display_block else f"${short}$"
+                else:
+                    short = hit.starmath if len(hit.starmath) <= _WRITER_MATH_SNAPSHOT_MAX_CHARS else hit.starmath[:_WRITER_MATH_SNAPSHOT_MAX_CHARS] + "…"
+                    rendered = "(StarMath) " + short
+                lines.append(f"{index}. {rendered}")
+        remaining = len(hits) - _WRITER_MATH_SNAPSHOT_MAX_FORMULAS
+        if remaining > 0:
+            lines.append(f"[... and {remaining} more formulas; call math_list or get_content to read all of them]")
+        return "\n\nMath formulas in this document (LibreOffice Math objects are not characters in the excerpt above; listed in document order, TeX where available):\n" + "\n".join(lines)
+
+    return uno_read(build, "")
+
+
+def _with_math_ole_chat_hint(model: Any, body: str, ctx: Any = None) -> str:
+    """Append stored math hints and the Math formula appendix after a Writer excerpt.
+
+    Plain-text excerpts skip Math OLE characters; the appendix lists the
+    formulas themselves so the model sees them without a tool call. When the
+    appendix cannot be built, fall back to pointing the model at get_content.
     """
     suffix = ""
     hints = read_math_hints(model)
     if hints:
         suffix += f"\n\nDocument math hints (apply to formulas in this document): {hints}"
     if _writer_has_math_ole(model):
-        suffix += "\n\nMath formulas are LibreOffice Math objects (OLE), not characters in the excerpt above, so Document length may omit them. Call get_content to read them as TeX."
+        suffix += _writer_math_section(model, ctx) or "\n\nMath formulas are LibreOffice Math objects (OLE), not characters in the excerpt above, so Document length may omit them. Call get_content to read them as TeX."
     return body + suffix
 
 
@@ -207,7 +256,7 @@ def get_document_context_for_chat(model: Any, max_context: int = CHAT_DOCUMENT_C
             return ("[Math formula]\n" + formula)[:max_context] if formula else ""
 
         # Writer: plain-text start/end slices (hides tracked deletions). Math OLE is not
-        # in getString(); we only hint to call get_content.
+        # in getString(); _writer_snapshot appends the formulas as TeX after the excerpt.
         if doc_type == _doc_type.DocumentType.WRITER:
             try:
                 positions: tuple[Any, ...] = ()
@@ -243,12 +292,12 @@ def get_document_context_for_chat(model: Any, max_context: int = CHAT_DOCUMENT_C
                 # snapshot_text adds the one [END DOCUMENT] closer, so this excerpt has no trailing closer.
                 end_excerpt = _inject_markers(text[tail_start:], tail_start, None if spans_gap else sel_start, sel_end, "[DOCUMENT CONTINUE]\n", "", struck)
                 middle_note = "\n\n[... middle of document omitted ...]\n\n"
-                return _writer_snapshot(model, "Document length: %d characters.\n\n%s%s%s" % (total, start_excerpt, middle_note, end_excerpt))
+                return _writer_snapshot(model, "Document length: %d characters.\n\n%s%s%s" % (total, start_excerpt, middle_note, end_excerpt), ctx=ctx)
 
             note = "\n\n[... document truncated ...]" if total > max_context else ""
             # snapshot_text adds the one [END DOCUMENT] closer, so this excerpt has no trailing closer.
             excerpt = _inject_markers(text[:max_context], 0, sel_start, sel_end, "[DOCUMENT START]\n", note, struck)
-            return _writer_snapshot(model, "Document length: %d characters.\n\n%s" % (total, excerpt))
+            return _writer_snapshot(model, "Document length: %d characters.\n\n%s" % (total, excerpt), ctx=ctx)
 
         return ""
     except Exception as exc:

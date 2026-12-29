@@ -537,6 +537,91 @@ def test_writer_snapshot_includes_math_hints():
         assert _with_math_ole_chat_hint(model, "body") == "body"
 
 
+class _FakeMathBatch:
+    """Stand-in for MathExportBatch recording which StarMath strings it converts."""
+
+    def __init__(self, ctx):
+        self.ctx = ctx
+        self.calls = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def convert_starmath_to_latex(self, starmath):
+        from plugin.writer.math.math_mml_export import MathExportResult
+
+        self.calls.append(starmath)
+        if starmath == "bad starmath":
+            return MathExportResult(False, None, "boom")
+        return MathExportResult(True, r"\frac{1}{2}", None)
+
+
+def _math_hit(starmath="frac { 1 } { 2 }", source_tex=None, display_block=False):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(starmath=starmath, source_tex=source_tex, display_block=display_block)
+
+
+def test_writer_math_section_prefers_source_tex_and_converts_rest():
+    from plugin.doc.document_helpers import _writer_math_section
+
+    hits = [_math_hit(starmath="E = mc^2", source_tex="E = mc^2"), _math_hit(display_block=True)]
+    batch_holder = {}
+
+    def fake_batch(ctx):
+        batch_holder["batch"] = _FakeMathBatch(ctx)
+        return batch_holder["batch"]
+
+    with patch("plugin.writer.math.math_mml_export.iter_writer_math_objects", return_value=hits), patch("plugin.writer.math.math_mml_export.MathExportBatch", side_effect=fake_batch):
+        section = _writer_math_section(MagicMock(), ctx=object())
+    assert "$E = mc^2$" in section, section
+    assert r"$$\frac{1}{2}$$" in section, section
+    # Provenance wins without a conversion round-trip for that formula.
+    assert batch_holder["batch"].calls == ["frac { 1 } { 2 }"]
+
+
+def test_writer_math_section_labels_starmath_without_ctx_or_on_failure():
+    from plugin.doc.document_helpers import _writer_math_section
+
+    hits = [_math_hit()]
+    with patch("plugin.writer.math.math_mml_export.iter_writer_math_objects", return_value=hits):
+        section = _writer_math_section(MagicMock(), ctx=None)
+    assert "(StarMath) frac { 1 } { 2 }" in section, section
+
+    hits = [_math_hit(starmath="bad starmath")]
+    with patch("plugin.writer.math.math_mml_export.iter_writer_math_objects", return_value=hits), patch("plugin.writer.math.math_mml_export.MathExportBatch", side_effect=lambda ctx: _FakeMathBatch(ctx)):
+        section = _writer_math_section(MagicMock(), ctx=object())
+    assert "(StarMath) bad starmath" in section, section
+
+
+def test_writer_math_section_caps_formula_count():
+    from plugin.doc.document_helpers import _writer_math_section
+
+    hits = [_math_hit(starmath=f"s{i}", source_tex=f"f{i}") for i in range(25)]
+    with patch("plugin.writer.math.math_mml_export.iter_writer_math_objects", return_value=hits):
+        section = _writer_math_section(MagicMock(), ctx=None)
+    assert "$f19$" in section, section
+    assert "$f20$" not in section, section
+    assert "[... and 5 more formulas; call math_list or get_content to read all of them]" in section, section
+
+
+def test_with_math_ole_chat_hint_appends_section_or_falls_back_to_hint():
+    from plugin.doc.document_helpers import _with_math_ole_chat_hint
+
+    model = MagicMock()
+    with patch("plugin.doc.document_helpers.read_math_hints", return_value=None), patch("plugin.doc.document_helpers._writer_has_math_ole", return_value=True), patch("plugin.doc.document_helpers._writer_math_section", return_value="\n\nMath formulas in this document:\n1. $x+1$"):
+        out = _with_math_ole_chat_hint(model, "body")
+    assert out.endswith("1. $x+1$"), out
+    assert "Call get_content to read them as TeX." not in out, out
+
+    with patch("plugin.doc.document_helpers.read_math_hints", return_value=None), patch("plugin.doc.document_helpers._writer_has_math_ole", return_value=True), patch("plugin.doc.document_helpers._writer_math_section", return_value=""):
+        out = _with_math_ole_chat_hint(model, "body")
+    assert "Call get_content to read them as TeX." in out, out
+
+
 def test_get_document_context_for_chat_math_returns_formula_source():
     model = MagicMock()
     model.supportsService.side_effect = lambda s: s == "com.sun.star.formula.FormulaDocument"
