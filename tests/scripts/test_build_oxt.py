@@ -40,7 +40,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(_
     [
         pytest.param("extension/assets/python_logo.svg", "extension/assets/python_logo.NOTICE", "extension/assets/python_32.png", id="python_logo"),
         pytest.param("extension/assets/jupyter_logo.svg", "extension/assets/jupyter_logo.NOTICE", "extension/assets/gear_32.png", id="jupyter_logo"),
-        pytest.param("extension/assets/writeragent_logo.svg", "extension/assets/writeragent_logo.NOTICE", "extension/assets/logo_24.png", id="writeragent_logo"),
+        pytest.param("extension/assets/hugeicons/ai-beautify.svg", "extension/assets/hugeicons/hugeicons.NOTICE", "extension/assets/logo_24.png", id="ai_beautify_logo"),
     ],
 )
 def test_logo_dev_sources_excluded_from_oxt(svg_path, notice_path, png_path):
@@ -62,7 +62,7 @@ def test_hugeicons_glyph_pngs_match_filename_sizes():
 
     assert should_exclude("extension/assets/hugeicons/settings-01.svg") is True
     assert should_exclude("extension/assets/hugeicons/hugeicons.NOTICE") is True
-    stems = {"gear": (32,), "running": (16, 24, 32, 40), "stopped": (16, 24, 32, 40), "python": (16, 24, 32, 40, 48), "python_cell": (16, 24, 32, 40)}
+    stems = {"gear": (32,), "running": (16, 24, 32, 40), "stopped": (16, 24, 32, 40), "python": (16, 24, 32, 40, 48), "python_cell": (16, 24, 32, 40), "logo": (24, 32), "writeragent": (32, 48)}
     expected = {}
     for stem, sizes in stems.items():
         for px in sizes:
@@ -78,17 +78,21 @@ def test_hugeicons_glyph_pngs_match_filename_sizes():
             im = Image.open(os.path.join(PROJECT_ROOT, base, os.path.basename(rel))).convert("RGBA")
             w, h = im.size
             assert [im.getpixel(xy)[3] for xy in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))] == [0, 0, 0, 0], rel
-    for svg in ("settings-01.svg", "play.svg", "stop.svg", "python.svg"):
+    for svg in ("settings-01.svg", "play.svg", "stop.svg", "python.svg", "ai-beautify.svg"):
         assert os.path.isfile(os.path.join(PROJECT_ROOT, "extension/assets/hugeicons", svg))
         assert os.path.isfile(os.path.join(PROJECT_ROOT, "website/assets/icons", svg))
+    # Extension Manager icon: 84px glyph centered on the 94x84 (47:42) canvas, transparent.
+    ext_icon = os.path.join(PROJECT_ROOT, "extension/assets/extension_icon.png")
+    assert _png_size(ext_icon) == (94, 84)
+    im = Image.open(ext_icon).convert("RGBA")
+    assert [im.getpixel(xy)[3] for xy in ((0, 0), (93, 0), (0, 83), (93, 83))] == [0, 0, 0, 0]
 
 
 def test_editor_assets_svg_not_excluded_from_oxt():
     assert should_exclude("plugin/contrib/scripting/assets/editor/x.svg") is False
 
 
-def test_readme_logo_excluded_extension_icon_ships():
-    assert should_exclude("extension/assets/logo.jpg") is True
+def test_extension_icon_ships():
     assert should_exclude("extension/assets/extension_icon.png") is False
 
 

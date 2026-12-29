@@ -1,14 +1,17 @@
-Hugeicons glyphs (settings-01.svg, play.svg, stop.svg, python.svg)
+Hugeicons glyphs (settings-01.svg, play.svg, stop.svg, python.svg, ai-beautify.svg)
 ========================================================
-Canonical SVG masters for the generic UI glyphs rendered into
-../gear_32.png, ../running_*.png and ../stopped_*.png (LibreOffice surfaces
-load PNGs; these SVG sources are dev-only and excluded from the .oxt).
+Canonical SVG masters for the generic UI glyphs and the main extension
+logo rendered into ../gear_32.png, ../running_*.png, ../stopped_*.png,
+../python_*.png, ../python_cell_*.png, ../logo_*.png,
+../writeragent_*.png and ../extension_icon.png (LibreOffice surfaces load
+PNGs; these SVG sources are dev-only and excluded from the .oxt).
 
 Source pages (Hugeicons, Stroke Rounded style):
   https://hugeicons.com/icons/stroke-rounded/settings-01
   https://hugeicons.com/icon/play
   https://hugeicons.com/icon/stop
   https://hugeicons.com/icon/python
+  https://hugeicons.com/icon/ai-beautify
 Source files (verbatim upstream bytes):
   https://github.com/hugeicons/hugeicons (icons/*.svg)
 
@@ -44,6 +47,9 @@ use the ink lightened 35% toward white for dark surfaces:
   python_{16,24,32,40,48}.png python       #3776AB  same size
   python_cell_{16,24,32,40}.png  python glyph centered in the green frame
     (see ../menu_icons.NOTICE); _dark variants lighten only the glyph.
+  logo_{24,32}.png, writeragent_{32,48}.png  ai-beautify  #2563A8  same size
+  extension_icon.png  ai-beautify  #2563A8  84px glyph centered on 94x84
+    (no _dark variant: the mid-tone ink reads on both themes)
 Brand/product marks (provider logos, logo_*) are NOT Hugeicons;
 see ../provider_logos.NOTICE and ../menu_icons.NOTICE. python_logo.svg is no
 longer a render source (kept as the upstream brand reference).

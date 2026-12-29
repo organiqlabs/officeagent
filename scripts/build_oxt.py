@@ -206,10 +206,8 @@ def should_exclude(path, with_tests=False):
     # gettext source/template only; runtime loads .mo (see plugin/framework/i18n.py)
     if (path_norm.startswith("locales/") or path_norm.startswith("build/generated/locales/")) and (path_norm.endswith(".po") or path_norm.endswith(".pot")):
         return True
-    # SVG sources, attribution notes, and the README-only logo.jpg are dev-only;
+    # SVG sources and attribution notes are dev-only;
     # the OXT ships the PNGs that menus, decks, and the Extension Manager load.
-    if path_norm == "extension/assets/logo.jpg":
-        return True
     if path_norm.startswith("extension/assets/") and path_norm.endswith((".svg", ".NOTICE")):
         return True
 
