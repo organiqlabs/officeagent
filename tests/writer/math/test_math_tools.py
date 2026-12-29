@@ -14,7 +14,7 @@ import pytest
 from plugin.writer.math.legacy_texmaths import LegacyGraphicHit, LegacyTexMath
 from plugin.writer.math.math_mml_convert import MathConversionResult
 from plugin.writer.math.math_mml_export import MathExportResult, WriterMathHit
-from plugin.writer.math.tools import MathConvertSelection, MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathReplace, _page_text_width_hmm, _plot_points, _sequence_master, _strip_tex_delimiters
+from plugin.writer.math.tools import MathConvertSelection, MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace, _page_text_width_hmm, _plot_points, _sequence_master, _strip_tex_delimiters
 
 
 def _ctx():
@@ -201,6 +201,58 @@ def test_math_convert_selection_rejections_preserve_selection():
     with patch("plugin.writer.target_resolver.require_selection_range", side_effect=ToolExecutionError("No text cursor is available")):
         res = MathConvertSelection().execute(_ctx())
     assert res["code"] == "NO_SELECTION", res
+
+
+def _recompile_hit(starmath, source_tex, embed=None, name="Object1"):
+    return WriterMathHit(starmath=starmath, display_block=False, embed_name=name, source_tex=source_tex, embed=embed if embed is not None else SimpleNamespace())
+
+
+def test_math_recompile_all_mixed_outcomes():
+    embeds = [SimpleNamespace() for _ in range(4)]
+    hits = [
+        _recompile_hit("a", "a", embeds[0], "Object1"),
+        _recompile_hit("b", "b", embeds[1], "Object2"),
+        _recompile_hit("c", None, embeds[2], "Object3"),
+        _recompile_hit("d", "bad", embeds[3], "Object4"),
+    ]
+    conv_calls = []
+
+    def fake_convert(_ctx, tex, *, display_block=False):
+        conv_calls.append(tex)
+        if tex == "bad":
+            return MathConversionResult(False, None, "bad tex")
+        return MathConversionResult(True, {"a": "A2", "b": "b"}[tex], None)
+
+    replaced = []
+    with (
+        patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits),
+        patch("plugin.writer.math.tools.convert_latex_to_starmath", side_effect=fake_convert),
+        patch("plugin.writer.math.tools.replace_writer_math_formula", side_effect=lambda e, s, *, source_tex=None: replaced.append((e, s, source_tex))),
+        patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()),
+    ):
+        res = MathRecompileAll().execute(_ctx())
+    assert res["status"] == "ok" and res["total"] == 4, res
+    assert (res["recompiled"], res["unchanged"], res["skipped_no_provenance"], res["failed"]) == (1, 1, 1, 1), res
+    assert replaced == [(embeds[0], "A2", "a")]
+    assert conv_calls == ["a", "b", "bad"]
+    assert res["results"][0] == {"index": 0, "name": "Object1", "ok": True, "changed": True}
+    assert res["results"][1]["changed"] is False
+    assert res["results"][3] == {"index": 3, "name": "Object4", "ok": False, "error": "bad tex"}
+
+
+def test_math_recompile_all_force_rewrites_unchanged_and_skips_missing_embed():
+    hits = [_recompile_hit("b", "b", SimpleNamespace(), "Object1"), _recompile_hit("c", "c", None, "Object2")]
+    replaced = []
+    with (
+        patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits),
+        patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=MathConversionResult(True, "b", None)),
+        patch("plugin.writer.math.tools.replace_writer_math_formula", side_effect=lambda e, s, *, source_tex=None: replaced.append((e, s, source_tex))),
+        patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()),
+    ):
+        res = MathRecompileAll().execute(_ctx(), force=True)
+    assert (res["recompiled"], res["failed"]) == (1, 1), res
+    assert replaced == [(hits[0].embed, "b", "b")]
+    assert res["results"][1]["error"] == "missing embedded object"
 
 
 def test_math_replace_requires_exactly_one_selector():

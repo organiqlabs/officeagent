@@ -387,6 +387,55 @@ class MathConvertSelection(ToolWriterMathBase):
         return {"status": "ok", "display_block": bool(display_block), "starmath": converted.starmath, "replaced_chars": len(selected)}
 
 
+class MathRecompileAll(ToolWriterMathBase):
+    """Re-convert every formula with preserved source TeX through the current converter."""
+
+    name: str | None = "math_recompile_all"
+    is_mutation: bool | None = True
+    description: str = "Batch re-convert all Writer formulas that carry preserved source TeX (see math_list) through the current LaTeX converter, refreshing their StarMath after a converter upgrade. Formulas without preserved TeX are skipped, per-formula failures leave that formula untouched, and unchanged results are not rewritten unless force=true. Body formulas only (headers/footers are not walked); the whole batch is one undo step."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "force": {"type": "boolean", "description": "Rewrite even when the reconverted StarMath is identical (default false: only changed formulas are written)."},
+        },
+        "required": [],
+    }
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        force = kwargs.get("force") is True
+        hits = iter_writer_math_objects(ctx.doc)
+        results: list[dict[str, Any]] = []
+        recompiled = unchanged = skipped = failed = 0
+        with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Recompile formulas")):
+            for index, hit in enumerate(hits):
+                if not hit.source_tex:
+                    skipped += 1
+                    results.append({"index": index, "name": hit.embed_name, "skipped": True})
+                    continue
+                entry: dict[str, Any] = {"index": index, "name": hit.embed_name}
+                if hit.embed is None:
+                    failed += 1
+                    entry.update(ok=False, error="missing embedded object")
+                    results.append(entry)
+                    continue
+                converted = convert_latex_to_starmath(_uno_ctx(ctx), hit.source_tex, display_block=hit.display_block)
+                if not converted.ok or not converted.starmath:
+                    failed += 1
+                    entry.update(ok=False, error=converted.error_message or "conversion_failed")
+                    results.append(entry)
+                    continue
+                changed = converted.starmath != hit.starmath
+                if changed or force:
+                    replace_writer_math_formula(hit.embed, converted.starmath, source_tex=hit.source_tex)
+                    recompiled += 1
+                else:
+                    unchanged += 1
+                entry.update(ok=True, changed=changed)
+                results.append(entry)
+        return {"status": "ok", "total": len(hits), "recompiled": recompiled, "unchanged": unchanged, "skipped_no_provenance": skipped, "failed": failed, "results": results}
+
+
 _PLOT_FUNCS: dict[str, Any] = {"sqrt": math.sqrt, "abs": abs, "exp": math.exp, "log": math.log, "sin": math.sin, "cos": math.cos, "tan": math.tan}
 _PLOT_NAMES = {"x", "pi", "e"}
 
