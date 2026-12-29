@@ -619,3 +619,52 @@ def test_document_export_pdf_filter_options_uno(ctx):
             assert rejected["code"] == "INVALID_PARAM", rejected
         finally:
             TestingFactory.close_doc(doc)
+
+
+@native_test
+def test_document_open_math_odf_uno(ctx):
+    """A real Math (.odf) file opens through document_open and reports doc_type math.
+
+    Regression: type detection reports the FormulaProperties service for Math
+    files; with FormulaDocument in DOCUMENT_SERVICES the allowlist rejected
+    them with UNSUPPORTED_DOCUMENT before loading, and an already-open Math
+    document resolved as "unknown" and was refused too.
+    """
+    from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
+
+    with tempfile.TemporaryDirectory(prefix="wa-math-open-") as tmp_dir:
+        formula_path = os.path.join(tmp_dir, "formula.odf")
+        desktop = get_desktop(ctx)
+        scratch = load_scratch_document(desktop, "private:factory/smath")
+        assert scratch is not None
+        try:
+            scratch.Formula = "x + 1"
+            scratch.storeToURL(path_to_file_url(formula_path), (create_property_value("FilterName", "math8"), create_property_value("Overwrite", True)))
+        finally:
+            close_scratch_document(scratch)
+
+        host = TestingFactory.create_native_doc(ctx, "writer")
+        tool_ctx = TestingFactory.create_context(doc=host, ctx=ctx, env="native")
+        opened = None
+        try:
+            res = DocumentOpen().execute(tool_ctx, path=formula_path)
+            assert res["status"] == "ok", res
+            assert res["already_open"] is False, res
+            assert res["document"]["doc_type"] == "math", res
+            opened, label = resolve_document_by_url(ctx, res["document"]["uid"])
+            assert opened is not None and label == "math", (opened, label)
+            assert opened.Formula == "x + 1", opened.Formula
+
+            again = DocumentOpen().execute(tool_ctx, path=formula_path)
+            assert again["status"] == "ok" and again["already_open"] is True, again
+            assert again["document"]["uid"] == res["document"]["uid"], again
+
+            copy_path = os.path.join(tmp_dir, "copy.odf")
+            math_ctx = TestingFactory.create_context(doc=opened, ctx=ctx, env="native", doc_type="math")
+            saved = DocumentSave().execute(math_ctx, path=copy_path)
+            assert saved["status"] == "ok", saved
+            assert os.path.isfile(copy_path)
+        finally:
+            if opened is not None:
+                TestingFactory.close_doc(opened)
+            TestingFactory.close_doc(host)
