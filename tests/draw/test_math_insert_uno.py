@@ -18,9 +18,9 @@ def test_insert_math_sizes_from_visual_area(ctx, doc):
     """A stacked fraction must use the OLE visual area, not the length box.
 
     ``getEmbeddedObject()`` is absent on Draw ``OLE2Shape``, so the old
-    helper always returned None and ``math_insert`` used ``_heuristic_size_hmm``.
+    helper always returned None and ``math_insert`` used ``heuristic_size_hmm``.
     """
-    from plugin.draw.math_insert import _heuristic_size_hmm, _try_ole_shape_content_size_hmm
+    from plugin.writer.math.math_mml_convert import heuristic_size_hmm, try_ole_shape_content_size_hmm
     from plugin.app import get_tools
     from plugin.framework.tool import ToolContext
     from plugin.tests.testing_utils import mark_windows_math_ole_doc
@@ -32,10 +32,10 @@ def test_insert_math_sizes_from_visual_area(ctx, doc):
     assert data.get("status") == "ok", data
 
     shape = settled_shape(doc.getDrawPages().getByIndex(0), data["index"])
-    measured = _try_ole_shape_content_size_hmm(shape)
+    measured = try_ole_shape_content_size_hmm(shape)
     size = shape.getSize()
     starmath = str(shape.Model.Formula or "")
-    heuristic = _heuristic_size_hmm(starmath or formula)
+    heuristic = heuristic_size_hmm(starmath or formula)
     # Drop the OLE proxy before the document closes (Windows soffice abort).
     mark_windows_math_ole_doc(doc)
     shape = None

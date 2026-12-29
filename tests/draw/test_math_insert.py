@@ -7,10 +7,10 @@ from typing import Any
 
 import pytest
 
-from plugin.draw.math_insert import _DISPLAY_BLOCK_RE, _MAP_ONE_CM, _MAP_ONE_MM, InsertMathDraw, _content_size_hmm, _try_ole_shape_content_size_hmm
+from plugin.draw.math_insert import InsertMathDraw
 from plugin.framework.errors import DocumentDisposedError
 from plugin.tests.testing_utils import DisposedException
-from plugin.writer.math.math_mml_convert import MathConversionResult
+from plugin.writer.math.math_mml_convert import MAP_ONE_CM, MAP_ONE_MM, MathConversionResult, content_size_hmm, latex_display_block, try_ole_shape_content_size_hmm
 
 
 class _AwtSize:
@@ -43,7 +43,7 @@ def test_content_size_uses_embedded_object_property_not_get_embedded_object() ->
             calls["getEmbeddedObject"] += 1
             return None
 
-    assert _try_ole_shape_content_size_hmm(Shape()) == (2540, 1270)
+    assert try_ole_shape_content_size_hmm(Shape()) == (2540, 1270)
     assert calls["getEmbeddedObject"] == 0
 
 
@@ -54,7 +54,7 @@ def test_content_size_reads_visible_area_when_embed_is_missing() -> None:
         def getEmbeddedObject(self) -> None:
             raise AssertionError("getEmbeddedObject is not a Draw OLE2Shape API")
 
-    assert _try_ole_shape_content_size_hmm(Shape()) == (8000, 2400)
+    assert try_ole_shape_content_size_hmm(Shape()) == (8000, 2400)
 
 
 def test_content_size_is_none_without_draw_size_properties() -> None:
@@ -62,28 +62,25 @@ def test_content_size_is_none_without_draw_size_properties() -> None:
         def getEmbeddedObject(self) -> None:
             return None
 
-    assert _try_ole_shape_content_size_hmm(Shape()) is None
+    assert try_ole_shape_content_size_hmm(Shape()) is None
 
 
 def test_positive_awt_size() -> None:
-    assert _content_size_hmm(None) is None
-    assert _content_size_hmm(_AwtSize(0, 10)) is None
-    assert _content_size_hmm(_AwtSize(10, 0)) is None
-    assert _content_size_hmm(_AwtSize(-5, 10)) is None
-    assert _content_size_hmm(_AwtSize(100, 200)) == (100, 200)
+    assert content_size_hmm(None) is None
+    assert content_size_hmm(_AwtSize(0, 10)) is None
+    assert content_size_hmm(_AwtSize(10, 0)) is None
+    assert content_size_hmm(_AwtSize(-5, 10)) is None
+    assert content_size_hmm(_AwtSize(100, 200)) == (100, 200)
 
 
-@pytest.mark.parametrize(
-    ("width", "height", "map_unit", "expected"),
-    [(1, 2, _MAP_ONE_MM, (100, 200)), (1, 2, _MAP_ONE_CM, (1000, 2000)), (10, 20, 4, (2540, 5080)), (100, 50, 6, (254, 127)), (3, 6, 7, (1270, 2540)), (1, 2, 9999, None)],
-)
-def test_content_size_hmm_map_units(width: int, height: int, map_unit: int, expected: tuple[int, int] | None) -> None:
-    assert _content_size_hmm(_AwtSize(width, height), map_unit) == expected
+@pytest.mark.parametrize(("width", "height", "map_unit", "expected"), [(1, 2, MAP_ONE_MM, (100, 200)), (1, 2, MAP_ONE_CM, (1000, 2000)), (10, 20, 4, (2540, 5080)), (100, 50, 6, (254, 127)), (3, 6, 7, (1270, 2540)), (1, 2, 9999, None)])
+def testcontent_size_hmm_map_units(width: int, height: int, map_unit: int, expected: tuple[int, int] | None) -> None:
+    assert content_size_hmm(_AwtSize(width, height), map_unit) == expected
 
 
 @pytest.mark.parametrize(("latex", "expected"), [(r"\intercal", False), (r"x^2", False), (r"\frac{a}{b}", False), (r"\int_0^1", True), (r"\iint", True), (r"\oint", True), (r"\displaystyle x", True)])
 def test_latex_is_display_block(latex: str, expected: bool) -> None:
-    assert bool(_DISPLAY_BLOCK_RE.search(latex)) is expected
+    assert latex_display_block(latex) is expected
 
 
 class _FakePages:
@@ -140,7 +137,7 @@ def test_content_size_disposal_propagates() -> None:
             raise DisposedException("gone")
 
     with pytest.raises(DisposedException):
-        _try_ole_shape_content_size_hmm(_DisposedVisibleAreaShape())
+        try_ole_shape_content_size_hmm(_DisposedVisibleAreaShape())
 
     class _DisposedEmbed:
         def getVisualAreaSize(self, aspect: int) -> Any:
@@ -150,11 +147,11 @@ def test_content_size_disposal_propagates() -> None:
         EmbeddedObject = _DisposedEmbed()
 
     with pytest.raises(DisposedException):
-        _try_ole_shape_content_size_hmm(_DisposedEmbedShape())
+        try_ole_shape_content_size_hmm(_DisposedEmbedShape())
 
     class _DisposedGetterShape:
         def getPropertyValue(self, name: str) -> Any:
             raise DisposedException("gone")
 
     with pytest.raises(DisposedException):
-        _try_ole_shape_content_size_hmm(_DisposedGetterShape())
+        try_ole_shape_content_size_hmm(_DisposedGetterShape())

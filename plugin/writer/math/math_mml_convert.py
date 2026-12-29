@@ -12,12 +12,14 @@ from dataclasses import dataclass
 from html import unescape
 from typing import Any
 
+import uno
+
 from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK  # type: ignore
 from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
 
 from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.doc.temp_files import with_temp_buffer
-from plugin.framework.errors import best_effort, uno_read
+from plugin.framework.errors import best_effort, is_disposal, reraise_if_disposed, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
 from plugin.framework.uno_context import get_desktop
@@ -31,6 +33,123 @@ MATH_CLSID = "078B7ABA-54FC-457F-8551-6147e776a997"
 
 # com.sun.star.style.ParagraphAdjust (CENTER=3)
 PARA_CENTER = 3
+
+MATH_SHAPE_MIN_W_HMM, MATH_SHAPE_MIN_H_HMM = 500, 400
+MATH_SHAPE_MAX_W_HMM, MATH_SHAPE_MAX_H_HMM = 120_000, 80_000
+
+_DISPLAY_BLOCK_RE = re.compile(r"\\(?:displaystyle|int|iint|iiint|oint)(?![A-Za-z])")
+
+
+def latex_display_block(formula: str) -> bool:
+    """True when *formula* asks for display style (\\displaystyle or integral operators)."""
+    return _DISPLAY_BLOCK_RE.search(formula) is not None
+
+
+# com.sun.star.embed.EmbedMapUnits (offapi/.../embed/EmbedMapUnits.idl).
+# StarMath stores its vis-area in twips (SmMapUnit). Shape units are 1/100 mm.
+MAP_ONE_100TH_MM = 0
+MAP_ONE_10TH_MM = 1
+MAP_ONE_MM = 2
+MAP_ONE_CM = 3
+MAP_ONE_10TH_INCH = 4
+MAP_ONE_100TH_INCH = 5
+MAP_ONE_1000TH_INCH = 6
+MAP_ONE_PICA = 7
+MAP_POINT = 8
+MAP_TWIP = 9
+# com.sun.star.embed.Aspects.MSOLE_CONTENT
+_ASPECT_CONTENT = 1
+
+_HMM_SCALE = {MAP_ONE_100TH_MM: (1, 1), MAP_ONE_10TH_MM: (10, 1), MAP_ONE_MM: (100, 1), MAP_ONE_CM: (1000, 1), MAP_ONE_10TH_INCH: (254, 1), MAP_ONE_100TH_INCH: (254, 10), MAP_ONE_1000TH_INCH: (127, 50), MAP_ONE_PICA: (1270, 3), MAP_POINT: (2540, 72), MAP_TWIP: (2540, 1440)}
+
+
+def content_size_hmm(sz: Any, map_unit: int = MAP_ONE_100TH_MM) -> tuple[int, int] | None:
+    if sz is None:
+        return None
+    w, h = int(sz.Width), int(sz.Height)
+    if w <= 0 or h <= 0:
+        return None
+    spec = _HMM_SCALE.get(int(map_unit))
+    if spec is None:
+        return None
+    num, den = spec
+    return round(w * num / den), round(h * num / den)
+
+
+def _read_shape_property(shape: Any, name: str) -> Any:
+    # Property reads on a closed document raise disposal; re-raise instead of returning None.
+    try:
+        return getattr(shape, name)
+    except Exception as exc:
+        if is_disposal(exc):
+            raise
+        log.debug("read shape property %s via getattr failed", name, exc_info=True)
+    getter = getattr(shape, "getPropertyValue", None)
+    if callable(getter):
+        try:
+            return getter(name)
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            return None
+    return None
+
+
+def try_ole_shape_content_size_hmm(shape: Any) -> tuple[int, int] | None:
+    """Formula box in 1/100 mm, or None when UNO has no positive size.
+
+    Reads ``VisibleArea`` (already 1/100 mm, ``svx/source/unodraw/unoshap4.cxx``,
+    ``OWN_ATTR_OLE_VISAREA`` / ``Map100thMM``) or the ``EmbeddedObject`` property
+    (``svx/source/unodraw/unoprov.cxx``, ``OWN_ATTR_OLE_EMBEDDED_OBJECT``); Draw
+    ``OLE2Shape`` has no ``getEmbeddedObject()`` method (unlike Writer
+    ``TextEmbeddedObject``). Setting ``Formula`` stores ``SmDocShell::GetSize()``
+    as that vis-area (``SmModel::_setPropertyValues``).
+    """
+    wh = content_size_hmm(_read_shape_property(shape, "VisibleArea"))
+    if wh is not None:
+        return wh
+    try:
+        emb = _read_shape_property(shape, "EmbeddedObject")
+        if emb is None:
+            return None
+        if not hasattr(emb, "getVisualAreaSize"):
+            emb = emb.queryInterface(uno.getTypeByName("com.sun.star.embed.XVisualObject"))
+            if emb is None or not hasattr(emb, "getVisualAreaSize"):
+                return None
+        sz = emb.getVisualAreaSize(_ASPECT_CONTENT)
+        map_unit = emb.getMapUnit(_ASPECT_CONTENT)
+        return content_size_hmm(sz, map_unit)
+    except Exception as exc:
+        if is_disposal(exc):
+            raise
+        log.debug("math_insert: getVisualAreaSize path failed", exc_info=True)
+    return None
+
+
+def heuristic_size_hmm(formula: str) -> tuple[int, int]:
+    """Rough box from formula length when UNO sizing is unavailable."""
+    n = max(8, len(formula.strip()))
+    # ~550 hmm per 10 chars width, height grows slowly with line breaks
+    lines = max(1, formula.count("newline") + formula.count("\n") + 1)
+    return n * 55, 800 + lines * 450
+
+
+def fit_math_shape_size(shape: Any, starmath: str, formula: str) -> tuple[int, int]:
+    """Clamped (width, height) in 1/100 mm for a Math shape after its Formula was set."""
+    # A real formula can be narrower than the minimum box (a stacked fraction is about
+    # 499 x 2069 hmm), so keep the measured pair and clamp each side.
+    w, h = try_ole_shape_content_size_hmm(shape) or heuristic_size_hmm(starmath or formula)
+    return max(MATH_SHAPE_MIN_W_HMM, min(MATH_SHAPE_MAX_W_HMM, w)), max(MATH_SHAPE_MIN_H_HMM, min(MATH_SHAPE_MAX_H_HMM, h))
+
+
+def is_math_shape(shape: Any) -> bool:
+    """True when *shape* is a Math OLE2Shape (its model carries a ``Formula``)."""
+    try:
+        model = getattr(shape, "Model", None)
+    except Exception as exc:
+        reraise_if_disposed(exc)
+        return False
+    return model is not None and hasattr(model, "Formula")
 
 
 @dataclass(frozen=True)
