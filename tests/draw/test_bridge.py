@@ -1511,6 +1511,9 @@ def test_move_slide_fallback_fails_cleanly_when_comment_read_raises() -> None:
     assert [p.Name for p in pages.pages] == ["A", "B"]
     assert pages.pages[1].annotations == [broken_ann]  # type: ignore[attr-defined]
     assert pages.pages[1].annotations[0] is broken_ann  # type: ignore[attr-defined]
+    # The failed move must leave both pages' shape contents untouched, not just order.
+    assert p0.shapes[0].getString() == "a"
+    assert p1.shapes[0].getString() == "b"
 
 
 def test_move_slide_fallback_fails_cleanly_when_created_comment_text_range_raises() -> None:
