@@ -884,10 +884,10 @@ flowchart TB
 
 #### Medium — optional fallback path
 
-| TexMaths feature                               | Notes                                            | Suggested port                                                                                                                                                                                                                                                    |
-| ---------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **LaTeX → image when native conversion fails** | External `latex` + `dvisvgm`                     | **Optional** tool: insert SVG/PNG **only** on `convert_latex_to_starmath` failure. Off by default; binary paths like TexMaths SysConfig. Subprocess pattern similar to [../enabling_numpy_in_libreoffice.md](../enabling_numpy_in_libreoffice.md) if implemented. |
-| **Transparent / themed PNG/SVG**               | TexMaths transparency + symbol color for dark UI | Only relevant for image fallback; low priority.                                                                                                                                                                                                                   |
+| TexMaths feature                               | Notes                                            | Suggested port                                                                                                                                                                                                                                                       |
+| ---------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **LaTeX → image when native conversion fails** | External `latex` + `dvisvgm`                     | **Done (optional, off by default)** — `math_latex_to_image` renders SVG (dvisvgm) or transparent PNG (dvipng, trimmed) via `latex_image_fallback_enabled` + `latex_image_*_path` config (empty = PATH lookup); inserted graphics carry `WA-TeX:` provenance in Title |
+| **Transparent / themed PNG/SVG**               | TexMaths transparency + symbol color for dark UI | Only relevant for image fallback; low priority.                                                                                                                                                                                                                      |
 
 #### Low — defer or skip
 
@@ -972,5 +972,4 @@ See also: [Math extraction and edit loops](#math-extraction-and-edit-loops-roadm
 - Have `_place_formulas` report the paragraphs it centered and let the restore use that set [4003].
 - Formulas flattened on recorded block writes were not checked by #4452 [4364].
 - Math XHTML ids: two strategies for the same lookup [4700]; the `sanitize-id` citation in `encode_xhtml_id` could not be confirmed in the local LibreOffice tree [4701]; exact-name match first in the wrapper lookup [4717]; `iter_writer_math_objects` walks only body paragraphs [4718]; `math_mml_export._xhtml_id` misses OLE names with `-` or non-ASCII (`FU-CONTENT-CONTROL-3`).
-- `[idea L few]` Optional external LaTeX to SVG/PNG image fallback when native conversion fails. (§ TexMaths feature review (porting candidates))
 - `[idea L few]` Bring HTML-in-chat document context back using a windowed export of a temporary copy that keeps Math objects and hides tracked deletions. (§ Chat `[DOCUMENT CONTENT]` does not inline Math OLE (on purpose))
