@@ -153,6 +153,27 @@ def test_replace_full_document_chemistry_notation(ctx: Any, doc: Any) -> None:
 
 @native_test
 @with_native_doc("writer")
+def test_replace_full_document_mathjax_chtml(ctx: Any, doc: Any) -> None:
+    """MathJax CHTML (mjx-* DOM, no <math>/TeX markers) imports as an editable formula."""
+    from plugin.writer.math.math_mml_export import iter_writer_math_objects
+
+    html = (
+        "<p>Before "
+        '<mjx-container class="MathJax" jax="CHTML" display="false"><mjx-math>'
+        "<mjx-mrow><mjx-msub><mjx-mi>x</mjx-mi><mjx-mn>1</mjx-mn></mjx-msub>"
+        "<mjx-mo>+</mjx-mo><mjx-mfrac><mjx-mn>1</mjx-mn><mjx-mn>2</mjx-mn></mjx-mfrac></mjx-mrow>"
+        "</mjx-math></mjx-container>"
+        " after</p>"
+    )
+    html_replace.replace_full_document(doc, ctx, html)
+    hits = iter_writer_math_objects(doc)
+    assert len(hits) == 1, hits
+    assert "_ 1" in hits[0].starmath and "frac" in hits[0].starmath, hits[0].starmath
+    assert "Before" in doc.getText().getString() and "after" in doc.getText().getString()
+
+
+@native_test
+@with_native_doc("writer")
 def test_replace_full_document_mixed_mathml_and_tex(ctx: Any, doc: Any) -> None:
     html = (
         r"<p>A</p>"

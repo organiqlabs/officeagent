@@ -8,6 +8,9 @@ We extract byte-for-byte ``<math>...</math>`` so LibreOffice's MathML importer s
 the same markup the model sent. TeX islands use ``$...$``, ``$$...$$``,
 ``\\(...\\)``, and ``\\[...\\]``. Single ``$`` follows Pandoc's conservative rules
 plus currency guards, so ``R$ 12.798,82`` stays prose.
+MathJax CHTML output (``<mjx-math>`` with ``mjx-*`` elements and no ``<math>``)
+is transcoded element-for-element to MathML segments; KaTeX HTML-only output
+(``.katex-html`` spans with no ``<math>``) is reconstructed to TeX segments.
 Unclosed ``<math`` tails are surfaced as a final HTML chunk (nothing silently
 dropped). Incomplete TeX delimiters are left as HTML by advancing the scan.
 HTML tags, comments, and ``<script>``, ``<style>``, ``<code>``, and ``<pre>`` bodies are ignored while scanning, so a ``$`` in markup is prose.
@@ -69,6 +72,50 @@ def _mask_for_tex_scan(s: str) -> str:
     """
     masked = _mask_html_nontext(s)
     return _CELL_REF_RE.sub(lambda m: _MASK_CHAR * (m.end() - m.start()) if "$" in m.group(0) else m.group(0), masked)
+
+
+_MJX_OPEN_RE = re.compile(r"<mjx-math\b[^>]*>", re.IGNORECASE)
+_MJX_CLOSE_RE = re.compile(r"</mjx-math\s*>", re.IGNORECASE)
+_MJX_CONTAINER_RE = re.compile(r"<mjx-container\b[^>]*>", re.IGNORECASE)
+# Comment / script / style / code / pre bodies: DOM math markup inside them is prose.
+_NONTEXT_SPAN_RE = re.compile(r"(?is)<!--.*?-->|<(script|style|code|pre)(?=[\s/>])[^>]*>(?:.*?</\1\s*>|.*\Z)")
+
+
+def _mjx_to_mathml(fragment: str) -> str:
+    """Transcode one MathJax CHTML ``<mjx-math>`` fragment to presentation MathML.
+
+    CHTML element names mirror MathML (``mjx-mi``/``mjx-msub``/``mjx-mfrac`` …), so this is a
+    tag rename with attributes dropped; ``mjx-mspace`` becomes an empty ``<mspace/>``. Text
+    content (identifiers, numbers, operators) carries over verbatim.
+    """
+    out = re.sub(r"<mjx-mspace\b[^>]*>(?:\s*</mjx-mspace\s*>)?", "<mspace/>", fragment, flags=re.IGNORECASE)
+    return re.sub(r"<(/?)mjx-([a-zA-Z]+)(?:\s[^>]*)?(/?)>", r"<\1\2\3>", out, flags=re.IGNORECASE)
+
+
+def _dom_math_spans(fragment: str) -> list[tuple[int, int, str, str, bool]]:
+    """DOM-rendered math spans in *fragment*: ``(start, end, kind, text, display_block)``.
+
+    MathJax CHTML (``<mjx-math>``) becomes a ``math`` segment holding transcoded MathML.
+    Display comes from the ``mjx-math`` tag or its enclosing ``mjx-container`` tag.
+    """
+    blocked = [(m.start(), m.end()) for m in _NONTEXT_SPAN_RE.finditer(fragment)]
+    spans: list[tuple[int, int, str, str, bool]] = []
+    for m in _MJX_OPEN_RE.finditer(fragment):
+        if any(start <= m.start() < end for start, end in blocked):
+            continue
+        close = _MJX_CLOSE_RE.search(fragment, m.end())
+        if close is None:
+            continue
+        tag = m.group(0).lower()
+        display = 'display="true"' in tag or 'display="block"' in tag
+        if not display:
+            containers = list(_MJX_CONTAINER_RE.finditer(fragment[max(0, m.start() - 300) : m.start()]))
+            if containers:
+                ctag = containers[-1].group(0).lower()
+                display = 'display="true"' in ctag or 'display="block"' in ctag
+        spans.append((m.start(), close.end(), "math", _mjx_to_mathml(fragment[m.start() : close.end()]), display))
+    spans.sort()
+    return spans
 
 
 @dataclass(frozen=True)
@@ -157,7 +204,7 @@ def html_fragment_contains_tex_math(fragment: str) -> bool:
 
 def html_fragment_contains_mixed_math(fragment: str) -> bool:
     """True if the fragment should use the mixed HTML + math insert path."""
-    return html_fragment_contains_mathml(fragment) or html_fragment_contains_tex_math(fragment)
+    return html_fragment_contains_mathml(fragment) or html_fragment_contains_tex_math(fragment) or bool(_dom_math_spans(fragment))
 
 
 def _tag_end(s: str, start: int) -> int:
@@ -255,6 +302,8 @@ def segment_html_with_mixed_math(fragment: str) -> list[MathSegment]:
     # exactly what a fresh scan from pos would return.
     tex_region: tuple[int, int, TexDelim, bool] | None = None
     no_more_tex = False
+    dom_spans = _dom_math_spans(fragment)
+    dom_idx = 0
     while pos < len(fragment):
         m_open = _MATH_OPEN_RE.search(masked, pos)
         if tex_region is not None and tex_region[0] < pos:
@@ -262,10 +311,22 @@ def segment_html_with_mixed_math(fragment: str) -> list[MathSegment]:
         if tex_region is None and not no_more_tex:
             tex_region = _next_complete_tex_region(masked, pos, no_close)
             no_more_tex = tex_region is None
+        while dom_idx < len(dom_spans) and dom_spans[dom_idx][1] <= pos:
+            dom_idx += 1
+        dom = dom_spans[dom_idx] if dom_idx < len(dom_spans) and dom_spans[dom_idx][0] >= pos else None
 
-        if not m_open and not tex_region:
+        if not m_open and not tex_region and dom is None:
             out.append(MathSegment(kind="html", text=fragment[pos:]))
             break
+
+        # DOM-rendered math (MathJax CHTML) strictly before <math>/TeX openers wins, like TeX.
+        if dom is not None and (not m_open or dom[0] < m_open.start()) and (tex_region is None or dom[0] < tex_region[0]):
+            if dom[0] > pos:
+                out.append(MathSegment(kind="html", text=fragment[pos : dom[0]]))
+            out.append(MathSegment(kind=cast("Literal['html', 'math', 'tex']", dom[2]), text=dom[3], display_block=dom[4]))
+            pos = dom[1]
+            dom_idx += 1
+            continue
 
         if m_open and (not tex_region or m_open.start() <= tex_region[0]):
             math_start = m_open.start()
