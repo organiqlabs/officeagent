@@ -40,7 +40,7 @@ def _render(master: str, color: str, size: int) -> Path:
     svg_path = TMP / f"{master}_{size}_{color.lstrip('#')}.svg"
     svg_path.write_text(svg, encoding="utf-8")
     png_path = TMP / f"{master}_{size}_{color.lstrip('#')}.png"
-    subprocess.run(["magick", "-background", "none", "-depth", "8", str(svg_path), str(png_path)], check=True)
+    subprocess.run(["magick", "-background", "none", "-depth", "8", "-define", "png:exclude-chunk=time,date", str(svg_path), str(png_path)], check=True)
     return png_path
 
 
@@ -77,10 +77,35 @@ def _render_cell(glyph_color: str, suffix: str) -> None:
             dest = base / f"python_cell_{n}{suffix}.png"
             subprocess.run(
                 [
-                    "magick", "-size", f"{n}x{n}", "xc:none", "-fill", "white", "-stroke", CELL_GREEN, "-strokewidth", "2",
-                    "-draw", f"roundrectangle 1.5,1.5 {end},{end} 2,2", str(glyph_png), "-gravity", "center", "-composite",
-                    "-gravity", "northwest", "-fill", CELL_GREEN, "-stroke", "none",
-                    "-draw", f"rectangle {x0},{x0} {x0+square-1},{x0+square-1}", "-depth", "8", str(dest),
+                    "magick",
+                    "-size",
+                    f"{n}x{n}",
+                    "xc:none",
+                    "-fill",
+                    "white",
+                    "-stroke",
+                    CELL_GREEN,
+                    "-strokewidth",
+                    "2",
+                    "-draw",
+                    f"roundrectangle 1.5,1.5 {end},{end} 2,2",
+                    str(glyph_png),
+                    "-gravity",
+                    "center",
+                    "-composite",
+                    "-gravity",
+                    "northwest",
+                    "-fill",
+                    CELL_GREEN,
+                    "-stroke",
+                    "none",
+                    "-draw",
+                    f"rectangle {x0},{x0} {x0 + square - 1},{x0 + square - 1}",
+                    "-depth",
+                    "8",
+                    "-define",
+                    "png:exclude-chunk=time,date",
+                    str(dest),
                 ],
                 check=True,
             )
@@ -102,7 +127,7 @@ def main() -> int:
     # Extension Manager icon: 84px glyph centered on the 94x84 (47:42) canvas.
     glyph_png = _render("ai-beautify", "#2563A8", 84)
     for base in (EXT_ASSETS, WEB_ASSETS):
-        subprocess.run(["magick", str(glyph_png), "-background", "none", "-gravity", "center", "-extent", "94x84", "-depth", "8", str(base / "extension_icon.png")], check=True)
+        subprocess.run(["magick", str(glyph_png), "-background", "none", "-gravity", "center", "-extent", "94x84", "-depth", "8", "-define", "png:exclude-chunk=time,date", str(base / "extension_icon.png")], check=True)
     print("render_hugeicons: done")
     return 0
 
