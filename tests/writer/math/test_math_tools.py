@@ -212,12 +212,7 @@ def _recompile_hit(starmath, source_tex, embed=_EMBED_DEFAULT, name="Object1"):
 
 def test_math_recompile_all_mixed_outcomes():
     embeds = [SimpleNamespace() for _ in range(4)]
-    hits = [
-        _recompile_hit("a", "a", embeds[0], "Object1"),
-        _recompile_hit("b", "b", embeds[1], "Object2"),
-        _recompile_hit("c", None, embeds[2], "Object3"),
-        _recompile_hit("d", "bad", embeds[3], "Object4"),
-    ]
+    hits = [_recompile_hit("a", "a", embeds[0], "Object1"), _recompile_hit("b", "b", embeds[1], "Object2"), _recompile_hit("c", None, embeds[2], "Object3"), _recompile_hit("d", "bad", embeds[3], "Object4")]
     conv_calls = []
 
     def fake_convert(_ctx, tex, *, display_block=False):

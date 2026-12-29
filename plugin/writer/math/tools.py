@@ -393,13 +393,7 @@ class MathRecompileAll(ToolWriterMathBase):
     name: str | None = "math_recompile_all"
     is_mutation: bool | None = True
     description: str = "Batch re-convert all Writer formulas that carry preserved source TeX (see math_list) through the current LaTeX converter, refreshing their StarMath after a converter upgrade. Formulas without preserved TeX are skipped, per-formula failures leave that formula untouched, and unchanged results are not rewritten unless force=true. Body formulas only (headers/footers are not walked); the whole batch is one undo step."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "force": {"type": "boolean", "description": "Rewrite even when the reconverted StarMath is identical (default false: only changed formulas are written)."},
-        },
-        "required": [],
-    }
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"force": {"type": "boolean", "description": "Rewrite even when the reconverted StarMath is identical (default false: only changed formulas are written)."}}, "required": []}
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
