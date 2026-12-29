@@ -3083,11 +3083,11 @@ class _MathProxy:
         return _result(call_host_tool("math_cell_get", shape=shape, sheet=sheet))
 
     def cell_insert(self, formula: str, *, formula_type: str = "latex", cell: str | None = None) -> _Item:
-        """Insert an editable LibreOffice Math formula object on a Calc sheet, anchored to a cell (default A1 on the active sheet). Use formula_type 'latex' (default) or 'mathml'; size is derived from the formula when possible. The shape floats over the grid; the cell text is unchanged. Use math_cell_list to find inserted formulas.
+        """Insert an editable LibreOffice Math formula object on a Calc sheet, anchored to a cell (default A1 on the active sheet). Use formula_type 'latex' (default), 'mathml' or 'starmath' (raw StarMath used as-is); size is derived from the formula when possible. The shape floats over the grid; the cell text is unchanged. Use math_cell_list to find inserted formulas.
 
         Args:
-            formula (required): LaTeX or MathML formula text, per formula_type.
-            formula_type (optional): Whether formula is LaTeX (converted via LO) or MathML. One of: latex, mathml.
+            formula (required): LaTeX, MathML or StarMath formula text, per formula_type.
+            formula_type (optional): Whether formula is LaTeX (converted via LO), MathML, or raw StarMath (used as-is). One of: latex, mathml, starmath.
             cell (optional): Anchor cell, e.g. B5. A sheet prefix (Sheet2.A1, 'Data Sheet'.B2) targets that sheet without switching the active sheet.
         """
         return _result(call_host_tool("math_cell_insert", formula_type=formula_type, formula=formula, cell=cell))
@@ -3101,13 +3101,13 @@ class _MathProxy:
         return _result(call_host_tool("math_cell_list", sheet=sheet))
 
     def cell_update(self, shape: int | str, formula: str, *, sheet: str | None = None, formula_type: str = "latex") -> _Item:
-        """Replace the formula of ONE existing LibreOffice Math object on a Calc sheet (by index or Name from math_cell_list): set its Formula from new LaTeX (default) or MathML, then refit the shape size from the new formula's visual area. Anchor cell and position are unchanged.
+        """Replace the formula of ONE existing LibreOffice Math object on a Calc sheet (by index or Name from math_cell_list): set its Formula from new LaTeX (default), MathML or raw StarMath, then refit the shape size from the new formula's visual area. Anchor cell and position are unchanged.
 
         Args:
             shape (required): Draw-page index or Name of the Math shape (from math_cell_list).
-            formula (required): New LaTeX or MathML formula text, per formula_type.
+            formula (required): New LaTeX, MathML or StarMath formula text, per formula_type.
             sheet (optional): Sheet name; default is the active sheet.
-            formula_type (optional): Whether formula is LaTeX (converted via LO) or MathML. One of: latex, mathml.
+            formula_type (optional): Whether formula is LaTeX (converted via LO), MathML, or raw StarMath (used as-is). One of: latex, mathml, starmath.
         """
         return _result(call_host_tool("math_cell_update", shape=shape, sheet=sheet, formula_type=formula_type, formula=formula))
 
@@ -3157,11 +3157,11 @@ class _MathProxy:
         return _result(call_host_tool("math_hints_set", hints=hints))
 
     def insert(self, formula_type: str, formula: str, page: int, x: int, y: int) -> _Item:
-        """Inserts an editable LibreOffice Math formula on a Draw or Impress page. Use formula_type 'latex' or 'mathml' with the corresponding formula string; position with page, x and y. Size is derived from the formula when possible.
+        """Inserts an editable LibreOffice Math formula on a Draw or Impress page. Use formula_type 'latex', 'mathml' or 'starmath' (raw StarMath used as-is) with the corresponding formula string; position with page, x and y. Size is derived from the formula when possible.
 
         Args:
-            formula_type (required): Whether formula is LaTeX (converted via LO) or MathML. One of: latex, mathml.
-            formula (required): LaTeX or MathML formula text, per formula_type.
+            formula_type (required): Whether formula is LaTeX (converted via LO), MathML, or raw StarMath (used as-is). One of: latex, mathml, starmath.
+            formula (required): LaTeX, MathML or StarMath formula text, per formula_type.
             page (required): 0-based page/slide index (the user's page 2 is page=1).
             x (required): X position, 1/100 mm.
             y (required): Y position, 1/100 mm.
@@ -3229,15 +3229,16 @@ class _MathProxy:
         """
         return _result(call_host_tool("math_recompile_all", force=force))
 
-    def replace(self, latex: str, *, index: int | None = None, name: str | None = None) -> _Item:
-        """Replace the content of ONE existing Math formula object in place. Identify it by index (from math_list) or by embed name — exactly one. latex is the new TeX (delimiters optional; mhchem \\ce{...} expands automatically). The object, its paragraph and inline/display placement stay; only its Formula changes.
+    def replace(self, *, index: int | None = None, name: str | None = None, latex: str | None = None, starmath: str | None = None) -> _Item:
+        """Replace the content of ONE existing Math formula object in place. Identify it by index (from math_list) or by embed name — exactly one. Pass exactly one of latex (new TeX, delimiters optional; mhchem \\ce{...} expands automatically) or starmath (raw StarMath command string used as-is, e.g. a value returned by math_list). The object, its paragraph and inline/display placement stay; only its Formula changes.
 
         Args:
-            latex (required): New formula as LaTeX, e.g. 'x^2 + y^2' or '\\ce{H2O}'. No $ delimiters needed.
             index (optional): 0-based formula index from math_list.
             name (optional): Embedded-object name from math_list (alternative to index).
+            latex (optional): New formula as LaTeX, e.g. 'x^2 + y^2' or '\\ce{H2O}'. No $ delimiters needed. Exactly one of latex/starmath.
+            starmath (optional): New formula as raw StarMath command string, e.g. '{ frac { 1 } { 2 } }' (a value returned by math_list). Exactly one of latex/starmath.
         """
-        return _result(call_host_tool("math_replace", index=index, name=name, latex=latex))
+        return _result(call_host_tool("math_replace", index=index, name=name, latex=latex, starmath=starmath))
 
     def run_symbolic(self, helper: str, *, params: dict[str, Any] | None = None, task_hint: str | None = None, display_block: bool | None = None) -> _Item:
         """Run a trusted SymPy symbolic math helper. Helpers: differentiate, integrate, latex_to_math_object, solve_equation, symbolic_simplify. On Writer, the result inserts as a Math object when LaTeX conversion succeeds. On Calc, results write to the active sheet.
@@ -3268,13 +3269,13 @@ class _MathProxy:
         return _result(call_host_tool("math_shape_list", page=page))
 
     def shape_update(self, shape: int | str, formula: str, *, page: int | None = None, formula_type: str = "latex") -> _Item:
-        """Replace the formula of ONE existing LibreOffice Math object on a Draw/Impress page (by shape index or Name from math_shape_list): set its Formula from new LaTeX (default) or MathML, then refit the shape size from the new formula's visual area. Position is unchanged.
+        """Replace the formula of ONE existing LibreOffice Math object on a Draw/Impress page (by shape index or Name from math_shape_list): set its Formula from new LaTeX (default), MathML or raw StarMath, then refit the shape size from the new formula's visual area. Position is unchanged.
 
         Args:
             shape (required): Index or Name of the Math shape.
-            formula (required): New LaTeX or MathML formula text, per formula_type.
+            formula (required): New LaTeX, MathML or StarMath formula text, per formula_type.
             page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
-            formula_type (optional): Whether formula is LaTeX (converted via LO) or MathML. One of: latex, mathml.
+            formula_type (optional): Whether formula is LaTeX (converted via LO), MathML, or raw StarMath (used as-is). One of: latex, mathml, starmath.
         """
         return _result(call_host_tool("math_shape_update", shape=shape, page=page, formula_type=formula_type, formula=formula))
 

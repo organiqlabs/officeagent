@@ -554,3 +554,26 @@ def test_math_document_properties_set_refuses_readonly_and_writer_docs():
     wctx, _wdoc = _math_doc_ctx(math=False)
     assert MathDocumentPropertiesGet().execute(wctx)["code"] == "UNSUPPORTED_DOC_TYPE"
     assert MathDocumentPropertiesSet().execute(wctx, properties={"alignment": "left"})["code"] == "UNSUPPORTED_DOC_TYPE"
+
+
+def test_math_replace_by_starmath_applies_directly_without_conversion():
+    embed = SimpleNamespace()
+    hits = [WriterMathHit(starmath="x^2", display_block=True, embed_name="Object1", embed=embed)]
+    replaced = []
+    with (
+        patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits),
+        patch("plugin.writer.math.tools.convert_latex_to_starmath", side_effect=AssertionError("convert must not run")),
+        patch("plugin.writer.math.tools.replace_writer_math_formula", side_effect=lambda e, s, *, source_tex=None: replaced.append((e, s, source_tex))),
+        patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()),
+    ):
+        res = MathReplace().execute(_ctx(), index=0, starmath="{ frac { 1 } { 2 } }")
+    assert res["status"] == "ok" and res["starmath"] == "{ frac { 1 } { 2 } }", res
+    assert replaced == [(embed, "{ frac { 1 } { 2 } }", None)]
+
+
+def test_math_replace_requires_exactly_one_of_latex_or_starmath():
+    hits = [_hit()]
+    with patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits), patch("plugin.writer.math.tools.replace_writer_math_formula") as replace:
+        assert MathReplace().execute(_ctx(), index=0)["code"] == "INVALID_PARAM"
+        assert MathReplace().execute(_ctx(), index=0, latex="y", starmath="y")["code"] == "INVALID_PARAM"
+    replace.assert_not_called()

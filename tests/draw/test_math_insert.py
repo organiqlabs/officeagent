@@ -155,3 +155,14 @@ def test_content_size_disposal_propagates() -> None:
 
     with pytest.raises(DisposedException):
         try_ole_shape_content_size_hmm(_DisposedGetterShape())
+
+
+def test_insert_math_starmath_skips_conversion(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Raw StarMath reaches page resolution untouched; conversion would raise if called."""
+    from plugin.framework.errors import ToolExecutionError
+
+    monkeypatch.setattr("plugin.draw.math_insert.convert_latex_to_starmath", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("convert must not run")))
+    monkeypatch.setattr("plugin.draw.math_insert.convert_mathml_to_starmath", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("convert must not run")))
+    ctx = SimpleNamespace(doc=_FakeDoc([]), active_page_index=0, ctx=None)
+    with pytest.raises(ToolExecutionError, match="Page index 5 out of range."):
+        InsertMathDraw().execute(ctx, formula_type="starmath", formula="{ frac { 1 } { 2 } }", page=5, x=0, y=0)

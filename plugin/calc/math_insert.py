@@ -36,6 +36,8 @@ def _convert_math(formula_type: str, formula: str, uno_ctx: Any) -> MathConversi
         return convert_latex_to_starmath(uno_ctx, formula, display_block=latex_display_block(formula))
     if formula_type == "mathml":
         return convert_mathml_to_starmath(uno_ctx, formula)
+    if formula_type == "starmath":
+        return MathConversionResult(True, formula, None)
     return None
 
 
@@ -95,12 +97,12 @@ class CalcMathInsert(ToolCalcMathBase):
     """Insert one editable Math formula on a sheet, anchored to a cell."""
 
     name: str | None = "math_cell_insert"
-    description: str = "Insert an editable LibreOffice Math formula object on a Calc sheet, anchored to a cell (default A1 on the active sheet). Use formula_type 'latex' (default) or 'mathml'; size is derived from the formula when possible. The shape floats over the grid; the cell text is unchanged. Use math_cell_list to find inserted formulas."
+    description: str = "Insert an editable LibreOffice Math formula object on a Calc sheet, anchored to a cell (default A1 on the active sheet). Use formula_type 'latex' (default), 'mathml' or 'starmath' (raw StarMath used as-is); size is derived from the formula when possible. The shape floats over the grid; the cell text is unchanged. Use math_cell_list to find inserted formulas."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "formula_type": {"type": "string", "enum": ["latex", "mathml"], "default": "latex", "description": "Whether formula is LaTeX (converted via LO) or MathML."},
-            "formula": {"type": "string", "description": "LaTeX or MathML formula text, per formula_type."},
+            "formula_type": {"type": "string", "enum": ["latex", "mathml", "starmath"], "default": "latex", "description": "Whether formula is LaTeX (converted via LO), MathML, or raw StarMath (used as-is)."},
+            "formula": {"type": "string", "description": "LaTeX, MathML or StarMath formula text, per formula_type."},
             "cell": {"type": "string", "description": "Anchor cell, e.g. B5. " + CALC_SHEET_PREFIX_NOTE},
         },
         "required": ["formula"],
@@ -114,7 +116,7 @@ class CalcMathInsert(ToolCalcMathBase):
         formula_type = str(kwargs.get("formula_type") or "latex").strip().lower()
         res = _convert_math(formula_type, formula, getattr(ctx, "ctx", ctx))
         if res is None:
-            return self._tool_error("formula_type must be 'latex' or 'mathml'.", code="INVALID_PARAM", parameter="formula_type")
+            return self._tool_error("formula_type must be 'latex', 'mathml' or 'starmath'.", code="INVALID_PARAM", parameter="formula_type")
         if not res.ok:
             detail = (res.error_message or "").strip() or "unknown_error"
             return self._tool_error(f"Failed to convert math expression: {detail}", conversion_detail=detail)
@@ -198,14 +200,16 @@ class CalcMathUpdate(ToolCalcMathBase):
     """Replace one existing Math OLE shape's formula in place and refit its size."""
 
     name: str | None = "math_cell_update"
-    description: str = "Replace the formula of ONE existing LibreOffice Math object on a Calc sheet (by index or Name from math_cell_list): set its Formula from new LaTeX (default) or MathML, then refit the shape size from the new formula's visual area. Anchor cell and position are unchanged."
+    description: str = (
+        "Replace the formula of ONE existing LibreOffice Math object on a Calc sheet (by index or Name from math_cell_list): set its Formula from new LaTeX (default), MathML or raw StarMath, then refit the shape size from the new formula's visual area. Anchor cell and position are unchanged."
+    )
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "shape": _SHAPE_PARAM,
             "sheet": _SHEET_PARAM,
-            "formula_type": {"type": "string", "enum": ["latex", "mathml"], "default": "latex", "description": "Whether formula is LaTeX (converted via LO) or MathML."},
-            "formula": {"type": "string", "description": "New LaTeX or MathML formula text, per formula_type."},
+            "formula_type": {"type": "string", "enum": ["latex", "mathml", "starmath"], "default": "latex", "description": "Whether formula is LaTeX (converted via LO), MathML, or raw StarMath (used as-is)."},
+            "formula": {"type": "string", "description": "New LaTeX, MathML or StarMath formula text, per formula_type."},
         },
         "required": ["shape", "formula"],
     }
@@ -218,7 +222,7 @@ class CalcMathUpdate(ToolCalcMathBase):
         formula_type = str(kwargs.get("formula_type") or "latex").strip().lower()
         res = _convert_math(formula_type, formula, getattr(ctx, "ctx", ctx))
         if res is None:
-            return self._tool_error("formula_type must be 'latex' or 'mathml'.", code="INVALID_PARAM", parameter="formula_type")
+            return self._tool_error("formula_type must be 'latex', 'mathml' or 'starmath'.", code="INVALID_PARAM", parameter="formula_type")
         if not res.ok:
             detail = (res.error_message or "").strip() or "unknown_error"
             return self._tool_error(f"Failed to convert math expression: {detail}", conversion_detail=detail)

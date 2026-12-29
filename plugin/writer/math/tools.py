@@ -74,22 +74,24 @@ class MathReplace(ToolWriterMathBase):
 
     name: str | None = "math_replace"
     is_mutation: bool | None = True
-    description: str = "Replace the content of ONE existing Math formula object in place. Identify it by index (from math_list) or by embed name — exactly one. latex is the new TeX (delimiters optional; mhchem \\ce{...} expands automatically). The object, its paragraph and inline/display placement stay; only its Formula changes."
+    description: str = "Replace the content of ONE existing Math formula object in place. Identify it by index (from math_list) or by embed name — exactly one. Pass exactly one of latex (new TeX, delimiters optional; mhchem \\ce{...} expands automatically) or starmath (raw StarMath command string used as-is, e.g. a value returned by math_list). The object, its paragraph and inline/display placement stay; only its Formula changes."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "index": {"type": "integer", "minimum": 0, "description": "0-based formula index from math_list."},
             "name": {"type": "string", "description": "Embedded-object name from math_list (alternative to index)."},
-            "latex": {"type": "string", "description": "New formula as LaTeX, e.g. 'x^2 + y^2' or '\\ce{H2O}'. No $ delimiters needed."},
+            "latex": {"type": "string", "description": "New formula as LaTeX, e.g. 'x^2 + y^2' or '\\ce{H2O}'. No $ delimiters needed. Exactly one of latex/starmath."},
+            "starmath": {"type": "string", "description": "New formula as raw StarMath command string, e.g. '{ frac { 1 } { 2 } }' (a value returned by math_list). Exactly one of latex/starmath."},
         },
-        "required": ["latex"],
+        "required": [],
     }
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         latex = str(kwargs.get("latex") or "").strip()
-        if not latex:
-            return self._tool_error("latex is required.", code="INVALID_PARAM", parameter="latex")
+        starmath_in = str(kwargs.get("starmath") or "").strip()
+        if bool(latex) == bool(starmath_in):
+            return self._tool_error("Pass exactly one of latex or starmath.", code="INVALID_PARAM", parameter="latex")
         index = kwargs.get("index")
         name = kwargs.get("name")
         if (index is None) == (name is None):
@@ -115,12 +117,18 @@ class MathReplace(ToolWriterMathBase):
             embed_name = hits[index].embed_name
             if embed is None:
                 return self._tool_error("Formula %d has no embedded object to replace." % index, code="MATH_NOT_FOUND")
-        converted = convert_latex_to_starmath(_uno_ctx(ctx), latex, display_block=display_block)
-        if not converted.ok or not converted.starmath:
-            return self._tool_error("Could not convert LaTeX to a Writer formula: %s" % (converted.error_message or "conversion_failed"), code="MATH_CONVERSION_FAILED")
+        if starmath_in:
+            starmath = starmath_in
+            source_tex = None
+        else:
+            converted = convert_latex_to_starmath(_uno_ctx(ctx), latex, display_block=display_block)
+            if not converted.ok or not converted.starmath:
+                return self._tool_error("Could not convert LaTeX to a Writer formula: %s" % (converted.error_message or "conversion_failed"), code="MATH_CONVERSION_FAILED")
+            starmath = converted.starmath
+            source_tex = latex
         with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Replace formula")):
-            replace_writer_math_formula(embed, converted.starmath, source_tex=latex)
-        return {"status": "ok", "index": index, "name": embed_name, "starmath": converted.starmath}
+            replace_writer_math_formula(embed, starmath, source_tex=source_tex)
+        return {"status": "ok", "index": index, "name": embed_name, "starmath": starmath}
 
 
 def _check_math_document(tool: Any, ctx: ToolContext) -> dict[str, Any] | None:

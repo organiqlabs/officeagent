@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from plugin.calc.math_insert import CalcMathGet, CalcMathInsert, CalcMathList, CalcMathUpdate
+from plugin.calc.math_insert import CalcMathGet, CalcMathInsert, CalcMathList, CalcMathUpdate, _convert_math
 from plugin.framework.errors import CalcError
 from plugin.writer.math.math_mml_convert import MathConversionResult
 
@@ -160,3 +160,9 @@ def test_math_cell_insert_success_wiring(monkeypatch: pytest.MonkeyPatch) -> Non
     assert shape.CLSID  # set from MATH_CLSID
     assert shape.Model.Formula == "frac { 1 } { 2 }"
     assert anchored == [cell]
+
+
+def test_convert_math_starmath_passthrough():
+    res = _convert_math("starmath", "{ frac { 1 } { 2 } }", None)
+    assert res is not None and res.ok and res.starmath == "{ frac { 1 } { 2 } }"
+    assert _convert_math("tex", "x", None) is None

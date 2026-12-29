@@ -18,7 +18,7 @@ from plugin.draw.tree import ensure_shape_name
 from plugin.framework.errors import best_effort, is_disposal, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import uno_same
-from plugin.writer.math.math_mml_convert import MATH_CLSID, MATH_SHAPE_MIN_H_HMM, MATH_SHAPE_MIN_W_HMM, convert_latex_to_starmath, convert_mathml_to_starmath, fit_math_shape_size, is_math_shape, latex_display_block
+from plugin.writer.math.math_mml_convert import MATH_CLSID, MATH_SHAPE_MIN_H_HMM, MATH_SHAPE_MIN_W_HMM, MathConversionResult, convert_latex_to_starmath, convert_mathml_to_starmath, fit_math_shape_size, is_math_shape, latex_display_block
 from plugin.writer.math.math_mml_export import MathExportBatch
 
 if TYPE_CHECKING:
@@ -54,12 +54,12 @@ def _math_shape_entry(page: Any, shape: Any, index: Any, batch: MathExportBatch)
 
 class InsertMathDraw(ToolDrawMathBase):
     name: str | None = "math_insert"
-    description: str = "Inserts an editable LibreOffice Math formula on a Draw or Impress page. Use formula_type 'latex' or 'mathml' with the corresponding formula string; position with page, x and y. Size is derived from the formula when possible."
+    description: str = "Inserts an editable LibreOffice Math formula on a Draw or Impress page. Use formula_type 'latex', 'mathml' or 'starmath' (raw StarMath used as-is) with the corresponding formula string; position with page, x and y. Size is derived from the formula when possible."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
-            "formula_type": {"type": "string", "enum": ["latex", "mathml"], "description": "Whether formula is LaTeX (converted via LO) or MathML."},
-            "formula": {"type": "string", "description": "LaTeX or MathML formula text, per formula_type."},
+            "formula_type": {"type": "string", "enum": ["latex", "mathml", "starmath"], "description": "Whether formula is LaTeX (converted via LO), MathML, or raw StarMath (used as-is)."},
+            "formula": {"type": "string", "description": "LaTeX, MathML or StarMath formula text, per formula_type."},
             "page": DRAW_REQUIRED_PAGE_PROPERTY,
             "x": {"type": "integer", "description": "X position, 1/100 mm."},
             "y": {"type": "integer", "description": "Y position, 1/100 mm."},
@@ -80,8 +80,10 @@ class InsertMathDraw(ToolDrawMathBase):
             res = convert_latex_to_starmath(uno_ctx, formula, display_block=latex_display_block(formula))
         elif formula_type == "mathml":
             res = convert_mathml_to_starmath(uno_ctx, formula)
+        elif formula_type == "starmath":
+            res = MathConversionResult(True, formula, None)
         else:
-            return self._tool_error("formula_type must be 'latex' or 'mathml'.")
+            return self._tool_error("formula_type must be 'latex', 'mathml' or 'starmath'.")
 
         if not res.ok:
             detail = (res.error_message or "").strip() or "unknown_error"
@@ -161,14 +163,16 @@ class MathShapeUpdate(ToolDrawMathBase):
     """Replace one existing Math OLE shape's formula in place and refit its size."""
 
     name: str | None = "math_shape_update"
-    description: str = "Replace the formula of ONE existing LibreOffice Math object on a Draw/Impress page (by shape index or Name from math_shape_list): set its Formula from new LaTeX (default) or MathML, then refit the shape size from the new formula's visual area. Position is unchanged."
+    description: str = (
+        "Replace the formula of ONE existing LibreOffice Math object on a Draw/Impress page (by shape index or Name from math_shape_list): set its Formula from new LaTeX (default), MathML or raw StarMath, then refit the shape size from the new formula's visual area. Position is unchanged."
+    )
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "shape": {"type": ["integer", "string"], "description": "Index or Name of the Math shape."},
             "page": DRAW_PAGE_PROPERTY,
-            "formula_type": {"type": "string", "enum": ["latex", "mathml"], "default": "latex", "description": "Whether formula is LaTeX (converted via LO) or MathML."},
-            "formula": {"type": "string", "description": "New LaTeX or MathML formula text, per formula_type."},
+            "formula_type": {"type": "string", "enum": ["latex", "mathml", "starmath"], "default": "latex", "description": "Whether formula is LaTeX (converted via LO), MathML, or raw StarMath (used as-is)."},
+            "formula": {"type": "string", "description": "New LaTeX, MathML or StarMath formula text, per formula_type."},
         },
         "required": ["shape", "formula"],
     }
@@ -184,8 +188,10 @@ class MathShapeUpdate(ToolDrawMathBase):
             res = convert_latex_to_starmath(uno_ctx, formula, display_block=latex_display_block(formula))
         elif formula_type == "mathml":
             res = convert_mathml_to_starmath(uno_ctx, formula)
+        elif formula_type == "starmath":
+            res = MathConversionResult(True, formula, None)
         else:
-            return self._tool_error("formula_type must be 'latex' or 'mathml'.")
+            return self._tool_error("formula_type must be 'latex', 'mathml' or 'starmath'.")
         if not res.ok:
             detail = (res.error_message or "").strip() or "unknown_error"
             return self._tool_error(f"Failed to convert math expression: {detail}", conversion_detail=detail)
