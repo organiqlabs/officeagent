@@ -77,7 +77,7 @@ def test_menu_icon_filename_picks_dark_variant_when_dark(monkeypatch, tmp_path):
     (tmp_path / "running_16_dark.png").write_bytes(b"x")
     (tmp_path / "running_24_dark.png").write_bytes(b"x")
     monkeypatch.setattr("plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths", lambda name: [str(tmp_path / name)])
-    monkeypatch.setattr(m.appearance, "is_dark_theme", lambda ctx=None: True)
+    monkeypatch.setattr(m.appearance, "is_dark_chrome", lambda ctx=None: True)
     assert m.menu_icon_filename("running", px=16, ctx=object()) == "running_16_dark.png"
     # Nearest dark size wins over the exact light size.
     assert m.menu_icon_filename("running", px=32, ctx=object()) == "running_24_dark.png"
@@ -87,7 +87,7 @@ def test_menu_icon_filename_dark_falls_back_to_light(monkeypatch, tmp_path):
     m.reset_menu_icon_dpi_cache()
     (tmp_path / "running_16.png").write_bytes(b"x")
     monkeypatch.setattr("plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths", lambda name: [str(tmp_path / name)])
-    monkeypatch.setattr(m.appearance, "is_dark_theme", lambda ctx=None: True)
+    monkeypatch.setattr(m.appearance, "is_dark_chrome", lambda ctx=None: True)
     assert m.menu_icon_filename("running", px=16, ctx=object()) == "running_16.png"
 
 
@@ -358,7 +358,7 @@ def test_apply_deck_icons_prefers_dark_variant_when_dark(monkeypatch, tmp_path):
     reset_menu_icon_dpi_cache()
     monkeypatch.setattr("sys.platform", "linux")
     monkeypatch.setattr(m, "probe_vcl_dpi_scale", lambda ctx=None: 1.5)
-    monkeypatch.setattr(m.appearance, "is_dark_theme", lambda ctx=None: True)
+    monkeypatch.setattr(m.appearance, "is_dark_chrome", lambda ctx=None: True)
     (tmp_path / "python_32_dark.png").write_bytes(b"x")
     monkeypatch.setattr("plugin.framework.menu_icon_dpi.menu_icon_filesystem_paths", lambda name: [str(tmp_path / name)])
     access = _FakeDeckListAccess({"WriterAgentDeck": "vnd.sun.star.extension://org.extension.librepy/assets/stale.png", "LibrePyDeck": "vnd.sun.star.extension://org.extension.librepy/assets/stale.png"})

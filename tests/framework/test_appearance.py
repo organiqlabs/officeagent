@@ -35,6 +35,21 @@ def test_get_monaco_theme_info_light_from_field_color():
     assert info["bg"] != 0xFFFFFF
 
 
+def test_is_dark_chrome_follows_dialog_color_over_light_field():
+    """Dark chrome wins for sidebar icons even with a light document field."""
+    win = MagicMock()
+    win.StyleSettings.FieldColor = 0xFFFFFF
+    win.StyleSettings.DialogColor = 0x1E1E1E
+    assert appearance.is_dark_chrome(style_window=win) is True
+
+
+def test_is_dark_chrome_light_when_chrome_and_field_are_light():
+    win = MagicMock()
+    win.StyleSettings.FieldColor = 0xFFFFFF
+    win.StyleSettings.DialogColor = 0xF0F0F0
+    assert appearance.is_dark_chrome(style_window=win) is False
+
+
 def test_non_int_field_color_uses_fallback_bg():
     win = MagicMock()
     win.StyleSettings.FieldColor = "not-a-color"

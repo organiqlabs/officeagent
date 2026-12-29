@@ -139,6 +139,24 @@ def is_dark_theme(doc: Any = None, style_window: Any = None, ctx: Any = None) ->
     return is_dark
 
 
+def is_dark_chrome(doc: Any = None, style_window: Any = None, ctx: Any = None) -> bool:
+    """True when window chrome (sidebar/toolbars) is dark, whatever the document field color is.
+
+    Sidebar and menu icons sit on chrome, whose background follows DialogColor;
+    a light document field on a dark UI theme must still pick dark-variant
+    (light-ink) icons. Falls back to :func:`is_dark_theme` when no window resolves.
+    """
+    try:
+        win = get_style_window(doc=doc, style_window=style_window, ctx=ctx)
+        if win is not None and hasattr(win, "StyleSettings"):
+            dialog_color = getattr(win.StyleSettings, "DialogColor", None)
+            if type(dialog_color) is int and _luminance(dialog_color) < 128:
+                return True
+    except Exception as e:
+        log.debug("is_dark_chrome: DialogColor probe failed", e)
+    return is_dark_theme(doc=doc, style_window=style_window, ctx=ctx)
+
+
 def get_theme_colors(doc: Any = None, style_window: Any = None, ctx: Any = None) -> tuple[int, int, int]:
     """Retrieve theme-aware colors based on StyleSettings.
 

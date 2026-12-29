@@ -9,7 +9,7 @@ LibreOffice's DPI buckets. Generic actions use LibreOffice stock icons
 (``private:graphicrepository/...``); brand marks stay PNG. Shipped PNG glyphs
 (extension/assets) are transparent-background renders with lightened
 ``_*_dark.png`` variants that ``menu_icon_filename``/``apply_deck_icons``
-select when ``appearance.is_dark_theme`` says the UI theme is dark.
+select when ``appearance.is_dark_chrome`` says the UI chrome is dark.
 
 Probes in order: VCL DPI, font, toolbar config, then env scale.
 Only VCL DPI is a strong reading; other probes remain weak until VCL DPI is available.
@@ -377,7 +377,7 @@ def menu_icon_filename(prefix: str, px: int | None = None, ctx: Any = None) -> s
         return prefix
     if px is None:
         px = resolve_menu_icon_pixel_size(ctx)
-    dark = appearance.is_dark_theme(ctx=ctx)
+    dark = appearance.is_dark_chrome(ctx=ctx)
     cache_key = (prefix, px, dark)
     cached = _state.filename_cache.get(cache_key)
     if cached is not None:
@@ -470,7 +470,7 @@ def apply_deck_icons(ctx: Any) -> None:
             return
         prov = smgr.createInstanceWithContext("com.sun.star.configuration.ConfigurationProvider", ctx)
         access = prov.createInstanceWithArguments("com.sun.star.configuration.ConfigurationUpdateAccess", (create_property_value("nodepath", _DECK_LIST_PATH),))
-        dark = appearance.is_dark_theme(ctx=ctx)
+        dark = appearance.is_dark_chrome(ctx=ctx)
         changed = False
         for deck, assets in _DECK_ICONS.items():
             if not access.hasByName(deck):
