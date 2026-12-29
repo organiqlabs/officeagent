@@ -527,11 +527,21 @@ def test_post_pending_full_raises_when_callback_never_arrives(monkeypatch: pytes
     executor._async_callback_service = None
     for _index in range(mt._PENDING_POST_CAP):
         executor._pending_posts.append((lambda: None, (), {}, None))
-    started = time.monotonic()
+    # Immediacy is structural, not elapsed time: with initialized-but-no-service the
+    # await-slot fast path returns False before any Condition.wait, even though the
+    # wait budget above is 5s. Spy on Condition.wait to prove no wait happened.
+    wait_calls: list[float | None] = []
+    real_wait = type(executor._pending_lock).wait
+
+    def _spy_wait(self_cond, timeout=None):  # type: ignore[no-untyped-def]
+        wait_calls.append(timeout)
+        return real_wait(self_cond, timeout)
+
+    monkeypatch.setattr(type(executor._pending_lock), "wait", _spy_wait)
     with pytest.raises(TimeoutError, match="pending list is full"):
         with patch("plugin.framework.thread_guard.get_background_task_name", return_value="worker-test"), patch.object(executor, "_get_async_callback", return_value=None):
             executor.post(lambda: None)
-    assert time.monotonic() - started < 1.0
+    assert wait_calls == []
     assert len(executor._pending_posts) == mt._PENDING_POST_CAP
 
 
