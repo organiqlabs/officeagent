@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.writer.math.math_mml_convert import MathConversionResult, _mstack_tags_as_mtable, _with_mathml_namespace, adapt_starmath_for_writer_embed, convert_latex_to_starmath, convert_mathml_to_starmath, expand_chemistry_notation, extract_tex_annotation, insert_writer_math_formula
+from plugin.writer.math.math_mml_convert import MathConversionResult, _mstack_tags_as_mtable, _tex_aligned_envs_to_matrix, _with_mathml_namespace, adapt_starmath_for_writer_embed, convert_latex_to_starmath, convert_mathml_to_starmath, expand_chemistry_notation, extract_tex_annotation, insert_writer_math_formula
 from tests.uno_fakes import PyUnoSimulatedException
 
 
@@ -252,6 +252,33 @@ class TestAdaptStarmathForWriterEmbed:
     def test_idempotent(self):
         s = "a + b"
         assert adapt_starmath_for_writer_embed(s) == s
+
+
+class TestTexAlignedEnvsToMatrix:
+    def test_aligned_becomes_matrix(self):
+        tex = r"\begin{aligned} x &= a+b \\ y &= c \end{aligned}"
+        assert _tex_aligned_envs_to_matrix(tex) == r"\begin{matrix} x &= a+b \\ y &= c \end{matrix}"
+
+    def test_align_gather_and_starred_variants(self):
+        for env in ("align", "align*", "gather", "gathered", "gathered*"):
+            tex = rf"\begin{{{env}}} x \end{{{env}}}"
+            assert _tex_aligned_envs_to_matrix(tex) == r"\begin{matrix} x \end{matrix}", env
+
+    def test_row_gap_is_dropped(self):
+        tex = r"\begin{aligned} x &= a \\[4pt] y &= c \end{aligned}"
+        assert _tex_aligned_envs_to_matrix(tex) == r"\begin{matrix} x &= a \\ y &= c \end{matrix}"
+
+    def test_matrix_env_row_gap_is_dropped(self):
+        tex = r"\begin{pmatrix} a \\[2pt] b \end{pmatrix}"
+        assert _tex_aligned_envs_to_matrix(tex) == r"\begin{pmatrix} a \\ b \end{pmatrix}"
+
+    def test_no_environment_unchanged(self):
+        assert _tex_aligned_envs_to_matrix(r"x \\[2pt] y") == r"x \\[2pt] y"
+        assert _tex_aligned_envs_to_matrix(r"\frac{1}{2}") == r"\frac{1}{2}"
+
+    def test_other_environments_unchanged(self):
+        tex = r"\begin{cases} a \\ b \end{cases}"
+        assert _tex_aligned_envs_to_matrix(tex) == tex
 
 
 class TestConvertLatexToStarmath:

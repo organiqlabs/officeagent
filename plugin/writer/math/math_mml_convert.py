@@ -282,9 +282,29 @@ def expand_chemistry_notation(latex: str) -> str:
     return "".join(out)
 
 
+_ALIGNED_ENV_RE = re.compile(r"\\(begin|end)\{(?:aligned|align|gather|gathered)\*?\}")
+_ROW_GAP_RE = re.compile(r"\\\\\s*\[[^\]]*\]")
+
+
+def _tex_aligned_envs_to_matrix(latex: str) -> str:
+    """Rewrite aligned-family environments to ``matrix`` for ``latex2mathml``.
+
+    The vendor converter has no ``aligned``/``align``/``gather`` handling: it
+    renders the environment name as literal letters and misparses the rows, so
+    aligned equations fail conversion or come back garbled. ``matrix`` is the
+    same rows-and-cells structure and converts cleanly, at the cost of the
+    align-point column alignment (cells arrive centered). The optional row
+    gap (``\\\\[4pt]``) is dropped so it does not become cell content.
+    """
+    if "\\begin{" not in latex:
+        return latex
+    latex = _ROW_GAP_RE.sub(r"\\\\", latex)
+    return _ALIGNED_ENV_RE.sub(lambda m: "\\begin{matrix}" if m.group(1) == "begin" else "\\end{matrix}", latex)
+
+
 def convert_latex_to_starmath(ctx: Any, latex: str, *, display_block: bool = False) -> MathConversionResult:
     """Convert LaTeX to StarMath via ``latex2mathml`` then :func:`convert_mathml_to_starmath`."""
-    trimmed = expand_chemistry_notation(latex.strip())
+    trimmed = _tex_aligned_envs_to_matrix(expand_chemistry_notation(latex.strip()))
     if not trimmed:
         return MathConversionResult(False, None, "empty_latex")
     # latex2mathml is a vendor package copied into plugin/lib at build time; a missing
