@@ -83,3 +83,21 @@ def test_math_cell_insert_bad_cell_inserts_nothing_uno(ctx: Any, doc: Any) -> No
     res = execute_calc_tool(doc, ctx, "math_cell_insert", {"formula": "x+1", "cell": "1B5"})
     assert res["status"] == "error", res
     assert sheet.DrawPage.getCount() == 0
+
+
+@native_test
+@with_native_doc("calc")
+def test_calc_math_starmath_insert_update_uno(ctx: Any, doc: Any) -> None:
+    """Raw StarMath inserts and updates a Calc Math shape without conversion."""
+    sheet = doc.Sheets.getByIndex(0)
+    inserted = execute_calc_tool(doc, ctx, "math_cell_insert", {"formula_type": "starmath", "formula": "{ frac { 1 } { 2 } }", "cell": "C3"})
+    assert inserted["status"] == "ok", inserted
+
+    got = execute_calc_tool(doc, ctx, "math_cell_get", {"shape": inserted["name"]})
+    assert got["status"] == "ok" and "frac" in got["starmath"], got
+
+    updated = execute_calc_tool(doc, ctx, "math_cell_update", {"shape": inserted["name"], "formula_type": "starmath", "formula": "x + y"})
+    assert updated["status"] == "ok" and "x" in updated["starmath"], updated
+    assert "B$5" not in updated["cell"] and "C$3" in updated["cell"], updated
+
+    mark_windows_math_ole_doc(doc)

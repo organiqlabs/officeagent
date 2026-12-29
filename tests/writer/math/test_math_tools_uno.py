@@ -408,3 +408,19 @@ def test_math_document_properties_get_set_uno(ctx: Any) -> None:
         assert doc.getPropertyValue("Alignment") == 0
     finally:
         close_scratch_document(doc)
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_replace_by_starmath_uno(ctx: Any, doc: Any) -> None:
+    html_replace.replace_full_document(doc, ctx, r"<p>half \(\frac{1}{2}\)</p>")
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+
+    replaced = MathReplace().execute(tctx, index=0, starmath="{ frac { x } { y } }")
+    assert replaced["status"] == "ok" and "frac" in replaced["starmath"], replaced
+
+    relisted = MathList().execute(tctx)
+    assert relisted["count"] == 1 and "frac" in relisted["formulas"][0]["starmath"], relisted
+
+    both = MathReplace().execute(tctx, index=0, latex="y", starmath="y")
+    assert both["code"] == "INVALID_PARAM", both

@@ -134,3 +134,26 @@ def test_math_shape_get_and_list_uno(ctx, doc):
     assert bad_update["status"] == "error" and bad_update["code"] == "NOT_MATH_SHAPE", bad_update
 
     mark_windows_math_ole_doc(doc)
+
+
+@native_test
+@with_native_doc("draw")
+def test_insert_math_starmath_uno(ctx, doc):
+    """Raw StarMath inserts and updates without LaTeX/MathML conversion."""
+    from plugin.app import get_tools
+    from plugin.framework.tool import ToolContext
+    from plugin.tests.testing_utils import mark_windows_math_ole_doc
+
+    tctx = ToolContext(doc, ctx, "draw", get_tools().services, "test", active_page_index=0)
+    res = get_tools().execute("math_insert", tctx, formula_type="starmath", formula="{ frac { 1 } { 2 } }", page=0, x=1500, y=1500)
+    data = res if isinstance(res, dict) else json.loads(res)
+    assert data.get("status") == "ok", data
+    shape = settled_shape(doc.getDrawPages().getByIndex(0), data["index"])
+    assert "frac" in str(shape.Model.Formula or ""), shape.Model.Formula
+
+    updated = get_tools().execute("math_shape_update", tctx, shape=data["name"], page=0, formula_type="starmath", formula="x + y")
+    updated = updated if isinstance(updated, dict) else json.loads(updated)
+    assert updated["status"] == "ok" and "x" in updated["starmath"], updated
+
+    mark_windows_math_ole_doc(doc)
+    shape = None
