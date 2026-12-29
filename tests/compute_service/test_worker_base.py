@@ -19,6 +19,15 @@ import pytest
 from compute_service.worker_base import BaseProcessPool
 
 
+_SENTINEL_CALLS: list[str] = []
+
+
+def _sentinel_pwned(command: str) -> int:
+    """Non-executing stand-in for a shell callable in unpickler rejection tests."""
+    _SENTINEL_CALLS.append(command)
+    return 0
+
+
 class _Slot:
     """Stand-in worker. kill() can re-enter the pool condition."""
 
@@ -316,16 +325,18 @@ def test_restricted_unpickler_blocks_arbitrary_globals() -> None:
     unpacked = unpack_restricted_pickle_frame(packed)
     assert unpacked == safe_data
 
-    # Malicious or dangerous global: os.system
+    # Malicious global: a recording sentinel (never a real shell callable, so a
+    # regressed allowlist fails the test instead of executing a command).
+    _SENTINEL_CALLS.clear()
+
     class Exploit:
         def __reduce__(self):
-            import os
-
-            return (os.system, ("echo pwned",))
+            return (_sentinel_pwned, ("echo pwned",))
 
     dangerous = pickle.dumps(Exploit(), protocol=5)
     with pytest.raises(ValueError, match="forbidden"):
         unpack_restricted_pickle_frame(dangerous)
+    assert _SENTINEL_CALLS == []
 
     # NumPy globals should also be blocked on compute child frames
     class NumpyExploit:
@@ -407,17 +418,18 @@ def test_host_unpicklers_share_allowlist_and_keep_policies() -> None:
     assert issubclass(RestrictedUnpickler, AllowlistUnpickler)
     assert issubclass(_SafeUnpickler, AllowlistUnpickler)
 
+    _SENTINEL_CALLS.clear()
+
     class Exploit:
         def __reduce__(self) -> tuple[object, tuple[str]]:
-            import os
-
-            return (os.system, ("echo pwned",))
+            return (_sentinel_pwned, ("echo pwned",))
 
     payload = pickle.dumps(Exploit(), protocol=5)
     with pytest.raises(ValueError, match="forbidden in compute child frames"):
         unpack_restricted_pickle_frame(payload)
     with pytest.raises(ValueError, match="is not allowed"):
         unpack_pickle_frame(payload)
+    assert _SENTINEL_CALLS == []
 
 
 def test_run_worker_stdio_loop_breaks_on_decode_error(monkeypatch: pytest.MonkeyPatch) -> None:
