@@ -268,7 +268,7 @@ These are **not** Phase 2 TeX work unless noted:
 
 - [ ] Full **minimum test matrix** row coverage (e.g. malformed MathML fixture, KaTeX-shaped HTML file fixture, table-with-math) beyond what `test_writer_mathml_import` already hits.
 - [x] **Structured** tool reporting on `apply_content` return JSON: `math_objects` reports attempted conversions on ok results; any conversion or placement failure reports a `MATH_IMPORT_FAILED` warning with `math_objects`, with marker text inserted for failed conversions and no marker text when a formula's position was lost. General `warnings` stays the `data-lo-para` list.
-- [ ] **KaTeX/MathJax DOM** detection without relying on `<math>` (only needed if we must handle math with no MathML).
+- [x] **KaTeX/MathJax DOM** output without `<math>`: MathJax CHTML (`<mjx-math>`) transcoded to MathML segments; KaTeX HTML-only (`.katex-html` spans) reconstructed to TeX (symbols, sup/sub, fractions, sqrt). Contained inside `<code>`/`<script>` etc. stays prose.
 - [ ] **Reviewer-facing** example document set in-repo (optional `docs/` or fixtures zip).
 
 ## Phase 2: TeX-aware fallback
@@ -353,11 +353,11 @@ Improve quality and reduce edge-case regressions after MVP ships.
 
 ## Work breakdown by implementation area
 
-Cross-cutting status: **1** done for MathML + common TeX delimiters; KaTeX/MathJax **without** `<math>` or TeX markers still **not done**. **2** done (LO MathML + `latex2mathml` → MathML). **3** done (insertion). **4** done (structured `math_objects` reporting and `MATH_IMPORT_FAILED` warnings on `apply_content`; visible fallback string and debug log remain). **5** partial (see Phase 1 **Not done yet**).
+Cross-cutting status: **1** done for MathML + common TeX delimiters + MathJax CHTML/KaTeX HTML-only DOM output; `<annotation>` retry on MathML failure still **not done**. **2** done (LO MathML + `latex2mathml` → MathML). **3** done (insertion). **4** done (structured `math_objects` reporting and `MATH_IMPORT_FAILED` warnings on `apply_content`; visible fallback string and debug log remain). **5** partial (see Phase 1 **Not done yet**).
 
 ## 1. Parsing and detection
 
-**Status: Partial — MathML + TeX delimiter path done; KaTeX DOM-only / `<annotation>` retry not done.**
+**Status: Partial — MathML + TeX delimiter path and DOM-only MathJax/KaTeX done; `<annotation>` retry not done.**
 
 ### Goal
 
@@ -368,7 +368,7 @@ Detect supported math reliably before content hits the normal HTML filter.
 | Item                                              | Status                                                             |
 | ------------------------------------------------- | ------------------------------------------------------------------ |
 | `<math>` tags                                     | **Done** (`html_math_segment.py`)                                  |
-| KaTeX / MathJax DOM signatures (without `<math>`) | **Not done**                                                       |
+| KaTeX / MathJax DOM signatures (without `<math>`) | **Done** — MathJax CHTML transcoded to MathML; KaTeX HTML-only reconstructed to TeX (subset: symbols, scripts, fractions, sqrt) |
 | TeX delimiters (`$`, `$$`, `\(\)`, `\[...\]`)     | **Done** (`html_math_segment.py`)                                  |
 | Segmentation preserving source order              | **Done**                                                           |
 | DOM vs token vs hybrid                            | **Done** for MVP: tag-boundary scan on string (not full HTML5 DOM) |
@@ -966,7 +966,7 @@ See also: [Math extraction and edit loops](#math-extraction-and-edit-loops-roadm
 
 - `[fidelity L many]` Phase 3 robustness: inline formula spacing and baseline, better matrix and aligned-expression support, clearer fallback messages, and broader real-world HTML coverage. (§ Phase 3: Robustness and quality)
 - `[eng S few]` Fill the minimum test matrix gaps: malformed MathML fixture, KaTeX-shaped HTML file fixture, table-with-math, plus an in-repo reviewer example document set. (§ Not done yet (still Phase 1 scope or immediate backlog))
-- `[fidelity S few]` Retry with the KaTeX/MathJax `<annotation encoding="application/x-tex">` text when MathML import fails, and detect KaTeX/MathJax DOM math that has no `<math>`. (§ Phase 2: TeX-aware fallback)
+- `[fidelity S few]` Retry with the KaTeX/MathJax `<annotation encoding="application/x-tex">` text when MathML import fails. (§ Phase 2: TeX-aware fallback)
 - `[fidelity M few]` Policy for true multi-line and `mtable` math instead of globally collapsing StarMath `newline` tokens for Writer embeds. (§ Implementation notes (LibreOffice / Writer))
 - `[idea L few]` Upstream fix so LibreOffice Writer renders `newline` in embedded Math objects, removing the need for the collapse workaround. (§ Current status (read this first))
 - `[eng S few]` Optional `"".join` instead of `"\n".join` for list `content` in `apply_content`, and trim the DEBUG logging in the math import path. (§ Implementation notes (LibreOffice / Writer))
