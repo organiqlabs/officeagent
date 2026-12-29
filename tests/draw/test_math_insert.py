@@ -73,7 +73,10 @@ def test_positive_awt_size() -> None:
     assert _content_size_hmm(_AwtSize(100, 200)) == (100, 200)
 
 
-@pytest.mark.parametrize(("width", "height", "map_unit", "expected"), [(1, 2, _MAP_ONE_MM, (100, 200)), (1, 2, _MAP_ONE_CM, (1000, 2000)), (1, 2, 9999, None)])
+@pytest.mark.parametrize(
+    ("width", "height", "map_unit", "expected"),
+    [(1, 2, _MAP_ONE_MM, (100, 200)), (1, 2, _MAP_ONE_CM, (1000, 2000)), (10, 20, 4, (2540, 5080)), (100, 50, 6, (254, 127)), (3, 6, 7, (1270, 2540)), (1, 2, 9999, None)],
+)
 def test_content_size_hmm_map_units(width: int, height: int, map_unit: int, expected: tuple[int, int] | None) -> None:
     assert _content_size_hmm(_AwtSize(width, height), map_unit) == expected
 
