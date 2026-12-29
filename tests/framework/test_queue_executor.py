@@ -15,6 +15,23 @@ from plugin.framework.worker_pool import run_in_background
 from plugin.framework.queue_executor import _WorkItem, main
 
 
+@pytest.fixture(autouse=True)
+def _restore_main_thread_state():
+    """Snapshot/restore shared MainThread policy and singleton state around each test.
+
+    Several tests install test policies or overwrite ``main._ctx``/``_initialized``/
+    ``_async_callback_service`` directly; without this restore those mutations leak
+    into later tests and make results order-dependent.
+    """
+    policy = mt.MainThread._policy
+    designated = mt.MainThread.designated
+    poke = mt.MainThread.poke
+    saved = (main._ctx, main._initialized, main._async_callback_service, main._callback_instance, list(main._pending_posts))
+    yield
+    mt.MainThread.install(policy, designated=designated, poke=poke)
+    main._ctx, main._initialized, main._async_callback_service, main._callback_instance, main._pending_posts = saved
+
+
 def test_agent_session_marks_active_with_nesting() -> None:
     assert sc.is_agent_active() is False
     with sc.agent_session():
