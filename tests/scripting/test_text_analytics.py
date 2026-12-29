@@ -57,14 +57,13 @@ assert "uno" not in sys.modules
 def test_loads_a_model_and_analyzes():
     # This should succeed as long as at least one model (xx_sent_ud_sm or en_*) is installed
     # in the environment running the tests.
+    pytest.importorskip("spacy")
     try:
         result = ta.analyze_text("The quick brown fox jumps over the lazy dog. This is a second sentence for testing multilingual spaCy pipelines.")
     except RuntimeError as e:
         if "Could not load any suitable spaCy model" in str(e):
             pytest.skip("No spaCy model available for text analytics tests")
         raise
-    except ImportError:
-        pytest.skip("spacy package not installed in test environment")
 
     assert result["status"] == "ok"
     data = result["result"]
@@ -76,14 +75,13 @@ def test_loads_a_model_and_analyzes():
 
 
 def test_run_text_analytics_dispatcher():
+    pytest.importorskip("spacy")
     try:
         out = ta.run_text_analytics("full", "SpaCy delivers high quality multilingual NLP.")
     except RuntimeError as e:
         if "Could not load any suitable spaCy model" in str(e):
             pytest.skip("No spaCy model available for text analytics tests")
         raise
-    except ImportError:
-        pytest.skip("spacy package not installed in test environment")
 
     assert out["status"] == "ok"
     assert "result" in out
@@ -128,10 +126,8 @@ def test_text_analytics_helper_names():
 
 
 def test_check_diagnostics():
-    try:
-        out = ta.check_diagnostics()
-    except ImportError:
-        pytest.skip("spacy package not installed in test environment")
+    pytest.importorskip("spacy")
+    out = ta.check_diagnostics()
 
     assert out["status"] in ("ok", "error")
     assert "scikit-learn" in out["text_analytics_install"]
@@ -150,10 +146,8 @@ def test_check_diagnostics_non_string_lang_returns_dict():
 
 
 def test_run_text_analytics_diagnostics_dispatch():
-    try:
-        out = ta.run_text_analytics("diagnostics")
-    except ImportError:
-        pytest.skip("spacy package not installed in test environment")
+    pytest.importorskip("spacy")
+    out = ta.run_text_analytics("diagnostics")
 
     assert out["status"] == "ok"
     assert "result" in out
@@ -169,10 +163,8 @@ def test_text_analytics_topics_result_shape():
     assert ta.is_text_analytics_result(fake) is True
 
     # The topics helper itself (will be skipped or return MISSING if no sklearn)
-    try:
-        out = ta.run_text_analytics("topics", "A long document about budgets and revenue forecasts for the next quarter. " * 5)
-    except ImportError:
-        pytest.skip("sklearn (or spacy) not available")
+    pytest.importorskip("sklearn")
+    out = ta.run_text_analytics("topics", "A long document about budgets and revenue forecasts for the next quarter. " * 5)
     assert out["status"] == "ok"
     res = out.get("result") or {}
     # Either real topics or the clear missing package signal
@@ -182,10 +174,8 @@ def test_text_analytics_topics_result_shape():
 def test_text_analytics_topics_accepts_list_for_sections():
     # Verify the dispatcher path for list input (used for section-aware topics)
     secs = ["Section one talks about annual revenue targets and overall company growth plans.", "Section two discusses project timelines, budget allocations and quarterly financial forecasting.", "Third section returns to financial forecasting with detailed statistical trend predictions."]
-    try:
-        out = ta.run_text_analytics("topics", secs)
-    except ImportError:
-        pytest.skip("sklearn not installed for topics test")
+    pytest.importorskip("sklearn")
+    out = ta.run_text_analytics("topics", secs)
     assert out["status"] == "ok"
     res = out.get("result", {})
     if "error" not in res:
@@ -463,10 +453,7 @@ def test_topics_note_is_visible_when_terms_are_insufficient():
 
 
 def test_topic_model_failure_is_visible(monkeypatch):
-    try:
-        import sklearn.decomposition  # noqa: F401
-    except ImportError:
-        pytest.skip("scikit-learn not available")
+    pytest.importorskip("sklearn.decomposition")
 
     class Boom:
         def __init__(self, *args, **kwargs):
@@ -483,10 +470,7 @@ def test_topic_model_failure_is_visible(monkeypatch):
 
 
 def test_topics_non_numeric_n_topics_is_topic_model_failed():
-    try:
-        import sklearn.decomposition  # noqa: F401
-    except ImportError:
-        pytest.skip("scikit-learn not available")
+    pytest.importorskip("sklearn.decomposition")
 
     text = "one two three four five six seven eight nine ten"
     res1 = vta._extract_topics(text, n_topics="auto")
