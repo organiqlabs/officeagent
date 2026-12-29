@@ -1,4 +1,4 @@
-Hugeicons glyphs (settings-01.svg, play.svg, stop.svg)
+Hugeicons glyphs (settings-01.svg, play.svg, stop.svg, python.svg)
 ========================================================
 Canonical SVG masters for the generic UI glyphs rendered into
 ../gear_32.png, ../running_*.png and ../stopped_*.png (LibreOffice surfaces
@@ -8,6 +8,7 @@ Source pages (Hugeicons, Stroke Rounded style):
   https://hugeicons.com/icons/stroke-rounded/settings-01
   https://hugeicons.com/icon/play
   https://hugeicons.com/icon/stop
+  https://hugeicons.com/icon/python
 Source files (verbatim upstream bytes):
   https://github.com/hugeicons/hugeicons (icons/*.svg)
 
@@ -33,10 +34,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Rendering recipe (per PNG): recolor stroke #141B34 and stroke-width 1.5 -> 2,
-set width/height to the target size, rasterize with ImageMagick:
+Rendering recipe (per PNG): transparent background (default), recolor stroke
+#141B34 and stroke-width 1.5 -> 2, set width/height to the target size,
+rasterize 8-bit with ImageMagick. Dark-theme variants ({stem}_{size}_dark.png)
+use the ink lightened 35% toward white for dark surfaces:
   gear_32.png      settings-01  #82AEC0  32
   running_{16,24,32,40}.png   play         #4CAF50  same size
   stopped_{16,24,32,40}.png   stop         #D32F2F  same size
-Brand/product marks (python_*, provider logos, logo_*) are NOT Hugeicons;
-see ../provider_logos.NOTICE, ../python_logo.NOTICE and ../menu_icons.NOTICE.
+  python_{16,24,32,40,48}.png python       #3776AB  same size
+  python_cell_{16,24,32,40}.png  python glyph centered in the green frame
+    (see ../menu_icons.NOTICE); _dark variants lighten only the glyph.
+Brand/product marks (provider logos, logo_*) are NOT Hugeicons;
+see ../provider_logos.NOTICE and ../menu_icons.NOTICE. python_logo.svg is no
+longer a render source (kept as the upstream brand reference).

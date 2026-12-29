@@ -2,20 +2,11 @@ Menu & status icons (running_*, stopped_*, python_cell_*)
 ===========================================================
 Dev tree only — not shipped in the .oxt (see scripts/build_oxt.py should_exclude).
 
-Regenerate python_cell_24.png and python_cell_40.png:
-  # N=24: lo=13, sw=2, h=5, end=21.5
-  rsvg-convert -w 52 -h 52 --background-color=none python_logo.svg -o /tmp/pl24.png
-  magick /tmp/pl24.png -filter Lanczos -resize 13x13 /tmp/pl24_s.png
-  magick -size 24x24 xc:none -fill white -stroke '#107C41' -strokewidth 2 \
-    -draw "roundrectangle 1.5,1.5 21.5,21.5 2,2" /tmp/pl24_s.png -gravity center -composite \
-    -gravity northwest -fill '#107C41' -stroke none -draw "rectangle 18,18 23,23" PNG32:python_cell_24.png
-
-  # N=40: lo=22, sw=2, h=8, end=37.5
-  rsvg-convert -w 88 -h 88 --background-color=none python_logo.svg -o /tmp/pl40.png
-  magick /tmp/pl40.png -filter Lanczos -resize 22x22 /tmp/pl40_s.png
-  magick -size 40x40 xc:none -fill white -stroke '#107C41' -strokewidth 2 \
-    -draw "roundrectangle 1.5,1.5 37.5,37.5 2,2" /tmp/pl40_s.png -gravity center -composite \
-    -gravity northwest -fill '#107C41' -stroke none -draw "rectangle 31,31 39,39" PNG32:python_cell_40.png
+Regenerate python_cell_*.png:
+  Green rounded frame (#107C41, stroke 2, inset 1.5) + corner square
+  (20% of size at bottom-right) around the centered Hugeicons python glyph
+  (55% of size, #3776AB; lightened #7DA6C8 in *_dark variants) — see
+  hugeicons/hugeicons.NOTICE for the glyph source and full recipe.
 
 Regenerate running_*.png and stopped_*.png (and gear_32.png):
   Hugeicons glyphs (play, stop, settings-01) from hugeicons/ — see
