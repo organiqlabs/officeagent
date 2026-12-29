@@ -126,6 +126,13 @@ class ToolCalcChartBase(ToolCalcSpecialBase):
     specialized_domain_description: ClassVar[str | None] = "Create and edit charts on the active sheet or embedded chart in the document."
 
 
+class ToolCalcMathBase(ToolCalcSpecialBase):
+    """Calc Math-object domain (``calc_math_insert``/``get``/``list``/``update`` in ``math_insert.py``)."""
+
+    specialized_domain: ClassVar[str | None] = "math"
+    specialized_domain_description: ClassVar[str | None] = "Insert, read, list, and update editable LibreOffice Math formulas anchored to cells on a sheet."
+
+
 class ToolCalcShapeBase(ToolCalcSpecialBase):
     """Delegate catalog row only; the tools are the ``plugin.draw.shapes`` classes, which take this class's ``required_core_tools``."""
 
