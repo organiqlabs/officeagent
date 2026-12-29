@@ -20,6 +20,7 @@ import keyword
 import os
 import pprint
 import re
+import subprocess
 import sys
 import tempfile
 import types
@@ -1100,6 +1101,28 @@ def _atomic_write(target_path: str, content: str) -> None:
         raise
 
 
+def _ruff_format(code: str) -> str:
+    """Format generated code with the project ruff config (repo-root discovery).
+
+    The committed module is ruff-formatted like the rest of the tree; emitting
+    the formatter's output keeps ``make proxy-stubs`` (a build/deploy step) from
+    rewriting the file on every run. Falls back to the raw generated text when
+    ruff is unavailable so generation never hard-depends on it.
+    """
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-m", "ruff", "format", "-"],
+            input=code,
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=root_dir,
+        )
+    except OSError:
+        return code
+    return proc.stdout if proc.returncode == 0 and proc.stdout else code
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Generate writeragent_api.py tool proxies.")
     parser.add_argument("--output", help="Write generated module to PATH atomically")
@@ -1133,6 +1156,7 @@ def main(argv: list[str] | None = None) -> None:
     except Exception as exc:
         sys.stderr.write(f"generate_tool_proxies: {exc}\n")
         sys.exit(1)
+    code = _ruff_format(code)
 
     if args.check:
         if not os.path.exists(args.check):
