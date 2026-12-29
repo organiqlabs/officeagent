@@ -39,12 +39,17 @@ from __future__ import annotations
 
 import ast
 import logging
+import os
 import re
+import tempfile
+import zipfile
 from typing import Any
 
 from plugin.framework.errors import make_tool_error, reraise_if_disposed, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.tool import ToolBase, ToolContext
+from plugin.framework.uno_context import create_property_value
+from plugin.framework.url_utils import path_to_file_url
 
 log = logging.getLogger(__name__)
 
@@ -176,44 +181,62 @@ _SCRIPT_FILE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*\.py$")
 _SCRIPT_READ_CAP = 262144
 
 
-def _python_storage(doc: Any) -> Any | None:
-    """The document's Scripts/python storage element, or None when the document stores no scripts."""
+def _python_storage_chain(doc: Any) -> tuple[Any, Any, Any] | None:
+    """(root storage, Scripts, Scripts/python) for *doc*, or None when it stores no scripts.
+
+    Callers must keep the whole tuple alive while using the python element: releasing a
+    parent storage proxy can dispose the child element (PyUNO reference counting).
+    """
     storage = uno_read(lambda: doc.getDocumentStorage(), None)
     if storage is None:
         return None
     scripts = uno_read(lambda: storage.openStorageElement("Scripts", 0), None)
     if scripts is None:
         return None
-    return uno_read(lambda: scripts.openStorageElement("python", 0), None)
+    pyscripts = uno_read(lambda: scripts.openStorageElement("python", 0), None)
+    if pyscripts is None:
+        return None
+    return storage, scripts, pyscripts
 
 
 def _python_script_files(doc: Any) -> list[str]:
-    pyscripts = _python_storage(doc)
-    if pyscripts is None:
+    chain = _python_storage_chain(doc)
+    if chain is None:
         return []
+    pyscripts = chain[2]
     return sorted(str(n) for n in uno_read(lambda: list(pyscripts.getElementNames()), []) if str(n).endswith(".py"))
 
 
-def _read_script_text(pyscripts: Any, filename: str) -> str:
-    """Script source from its storage stream (capped); empty text when unreadable."""
+def _script_sources(doc: Any, filenames: list[str]) -> dict[str, str]:
+    """Script sources read from a temporary storeToURL copy of the document package.
 
-    def _read() -> str:
-        stream = pyscripts.openStreamElement(filename, 0)
+    Storage stream readback (``readBytes``/``readSomeBytes`` sequence out-params) is not
+    usable from this PyUNO build (``CannotConvertException: Type 20``), so the package
+    copy is the reliable read path; the live document is not modified or moved.
+    """
+    if not filenames:
+        return {}
+    fd, tmp_path = tempfile.mkstemp(prefix="wa-docscripts-", suffix=".zip")
+    os.close(fd)
+    try:
+        doc.storeToURL(path_to_file_url(tmp_path), (create_property_value("Overwrite", True),))
+        out: dict[str, str] = {}
+        with zipfile.ZipFile(tmp_path) as zf:
+            infos = {info.filename: info for info in zf.infolist()}
+            for filename in filenames:
+                info = infos.get(f"Scripts/python/{filename}")
+                if info is not None and info.file_size <= _SCRIPT_READ_CAP:
+                    out[filename] = zf.read(info).decode("utf-8", "replace")
+        return out
+    except Exception as exc:
+        reraise_if_disposed(exc)
+        log.debug("document_script_list: could not read script sources from a package copy", exc_info=True)
+        return {}
+    finally:
         try:
-            chunks: list[bytes] = []
-            total = 0
-            while total < _SCRIPT_READ_CAP:
-                chunk = stream.readBytes(min(65536, _SCRIPT_READ_CAP - total))
-                if not chunk:
-                    break
-                data = chunk if isinstance(chunk, (bytes, bytearray)) else bytes(chunk)
-                chunks.append(bytes(data))
-                total += len(data)
-            return b"".join(chunks).decode("utf-8", "replace")
-        finally:
-            uno_read(lambda: stream.close(), None)
-
-    return uno_read(_read, "")
+            os.unlink(tmp_path)
+        except OSError:
+            pass
 
 
 def _python_functions(source: str) -> list[str]:
@@ -235,12 +258,9 @@ class DocumentScriptList(ToolBase):
     is_mutation: bool | None = False
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
-        pyscripts = _python_storage(ctx.doc)
-        if pyscripts is None:
-            return {"status": "ok", "scripts": []}
-        scripts = []
-        for filename in _python_script_files(ctx.doc):
-            scripts.append({"script": filename, "functions": _python_functions(_read_script_text(pyscripts, filename))})
+        filenames = _python_script_files(ctx.doc)
+        sources = _script_sources(ctx.doc, filenames)
+        scripts = [{"script": filename, "functions": _python_functions(sources.get(filename, ""))} for filename in filenames]
         return {"status": "ok", "scripts": scripts}
 
 
