@@ -9,7 +9,7 @@ Canonical design and execution reference for **editable math** in OfficeAgent: H
 | Stage                      | Status                        | Notes                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Phase 0** (spike)        | **Done**                      | MathML → temp `.mml` → LO Math `Formula` → Writer `TextEmbeddedObject`; proven in shipped code + UNO tests.                                                                                                                                                                                                                                              |
-| **Phase 1** (MathML MVP)   | **Done** (core)               | Segmentation, mixed HTML import, inline/display, tests, StarMath `newline` collapse for Writer embeds. Gaps called out in [Phase 1](#phase-1-mathml-mvp) below.                                                                                                                                                                                          |
+| **Phase 1** (MathML MVP)   | **Done** (core)               | Segmentation, mixed HTML import, inline/display, tests, StarMath `newline` adaptation for Writer embeds (braced lines → `stack`, `<mtable>`/`<mstack>` → `matrix`). Gaps called out in [Phase 1](#phase-1-mathml-mvp) below.                                                                                                                                                                                          |
 | **Phase 2** (TeX fallback) | **Done** (core)               | Delimiters `$…$`, `$$…$$`, `\(...\)`, `\[...\]`; `latex2mathml` → same LO MathML path; mixed scan + precedence in `html_math_segment.py`; `convert_latex_to_starmath` in `math_mml_convert.py`; prompts in `prompts.py` / `apply_content` schema. KaTeX/MathJax `<annotation encoding="application/x-tex">` retry in `convert_mathml_to_starmath` when LibreOffice MathML import fails. |
 | **Phase 3** (robustness)   | **Not started**               | See [Phase 3](#phase-3-robustness-and-quality).                                                                                                                                                                                                                                                                                                          |
 | **MathML → LaTeX export**  | **Done** (core)               | StarMath → LO filter `MathML XML (Math)` → vendored **`mathml-to-latex`**; enumerator + splice into `document_to_content` / chat. Not a bit-identical TeX round-trip. In-place editing via `math_replace` (below).                                                                                                                                       |
@@ -18,7 +18,7 @@ Canonical design and execution reference for **editable math** in OfficeAgent: H
 
 **Shipped modules (OfficeAgent):** `plugin/writer/math/html_math_segment.py` (MathML + TeX segmentation), `plugin/writer/math/math_mml_convert.py` (MathML + LaTeX→MathML→StarMath, OLE insert), `plugin/writer/math/math_mml_export.py` (StarMath→MathML→LaTeX), `plugin/writer/math/latex_dialog.py` (LaTeX dialog); orchestration in `html_import.py` (`html_fragment_contains_mixed_math`, `content_has_markup` TeX patterns), `plugin/writer/math/math_mml_export.py` (`inject_exported_math_tex`); trusted SymPy helpers (`math_run_symbolic` tool, Run Python Script **[Math]**) insert via `plugin/scripting/symbolic.py` (`insert_symbolic_result_into_writer`) → `convert_latex_to_starmath` → `insert_writer_math_formula`; vendored **`latex2mathml`** and **`mathml-to-latex`** via `requirements-vendor.txt` (see `pyproject.toml` dev group for typecheck); tests under `tests/` (including collocated `*_uno.py`); agent context in `AGENTS.md`; model hints in `plugin/framework/prompts.py` (`WRITER_APPLY_DOCUMENT_HTML_RULES`) and `plugin/writer/apply_document_content.py` (`ApplyDocumentContent`).
 
-**Next priorities (pick from):** Phase 3 quality; Phase 1 backlog (test matrix, reviewer examples); optional `"".join` for `apply_content` list `content`; policy for true multi-line / `mtable` vs global `newline` stripping; trim DEBUG logging; upstream LO Writer OLE + `newline` rendering; TexMaths-inspired UX/interop ([TexMaths feature review](#texmaths-feature-review-porting-candidates)); dedicated `get_math_in_range` / replace-in-place edit loop.
+**Next priorities (pick from):** Phase 3 quality; Phase 1 backlog (test matrix, reviewer examples); optional `"".join` for `apply_content` list `content`; trim DEBUG logging; upstream LO Writer OLE + `newline` rendering; TexMaths-inspired UX/interop ([TexMaths feature review](#texmaths-feature-review-porting-candidates)); dedicated `get_math_in_range` / replace-in-place edit loop.
 
 ## Problem statement
 
@@ -177,7 +177,7 @@ Originally a standalone prototype; **delivered** as production helpers + tests:
 
 - [x] One MathML string → Writer formula object via UNO
 - [x] LibreOffice MathML import reused (hidden Math doc from temp `.mml`)
-- [x] `Formula` read back and post-processed for Writer embed (`newline` collapse)
+- [x] `Formula` read back and adapted for Writer embed (`newline` → `stack`/`matrix` policy in `adapt_starmath_for_writer_embed`)
 - [x] Inline vs block insertion path (`insert_writer_math_formula` in `math_mml_convert.py` + `display="block"` / `mode="display"`)
 - [x] Failure modes: visible `[Math import failed]…` fallback + debug logging + `MATH_IMPORT_FAILED` warning
 
@@ -225,7 +225,7 @@ Support the most structured and realistic first wave of HTML math inputs.
 
 1. [x] Math detection (`html_fragment_contains_mathml`; Phase 2 adds `html_fragment_contains_tex_math` / `html_fragment_contains_mixed_math`)
 2. [x] Segmentation (`segment_html_with_mixed_math`; `segment_html_with_mathml` is an alias)
-3. [x] Formula insertion & MathML → StarMath (`math_mml_convert.py`, LO Math doc + `collapse_starmath_newline_tokens_for_writer_embed`)
+3. [x] Formula insertion & MathML → StarMath (`math_mml_convert.py`, LO Math doc + `adapt_starmath_for_writer_embed`)
 4. [x] Orchestration (`html_import.py`, all `insertDocumentFromURL` entry paths + cursor-to-end after each segment)
 5. [x] Unsupported conversion: `[Math import failed]…` text + debug log + `MATH_IMPORT_FAILED` warning
 6. [x] Tests: unit + UNO (not every row of the “minimum test matrix” below—see **Not done yet**)
@@ -256,7 +256,7 @@ Support the most structured and realistic first wave of HTML math inputs.
 
 ### Implementation notes (LibreOffice / Writer)
 
-- **StarMath `newline` (word)** — Not ASCII `\n`. LibreOffice MathML import builds a root layout that serializes with the `newline` **operator** (`starmath` `SmNodeToTextVisitor`, root table-of-lines from `mathmlimport.cxx`). Writer’s **embedded** formula paint often showed **`?`** per `newline`; we **collapse** those tokens for Writer embeds in `math_mml_convert.py` (comment points at LO sources). **Tradeoff:** true multi-line / `mtable` via `newline` is not preserved until we add a policy (see **Current status**).
+- **StarMath `newline` (word)** — Not ASCII `\n`. LibreOffice MathML import builds a root layout that serializes with the `newline` **operator** (`starmath` `SmNodeToTextVisitor`, root table-of-lines from `mathmlimport.cxx`). Writer’s **embedded** formula paint shows **`?`** per `newline`, so `math_mml_convert.py` adapts the tokens for embeds (`adapt_starmath_for_writer_embed`): rows that are braced groups (one per direct `<mrow>` child) become `stack { … # … }`, bare-token fragments of one flat expression rejoin on one line, and `<mtable>`/`<mstack>` arrive as `matrix{ … }` (`<mstack>` tags are renamed to `<mtable>` before import). Column alignment inside a stack row-group is not reconstructed.
 - **Root `xmlns`** — `convert_mathml_to_starmath` (`math_mml_convert.py`) sets `xmlns="http://www.w3.org/1998/Math/MathML"` on the `<math>` root before loading into LibreOffice Math so un-namespaced or HTML-namespaced `<math>` fragments convert.
 - **List `content` arrays** — `"\n".join` still used in `apply_content`; newlines stay **between** HTML fragments only; optional change to `"".join` is backlog, not done.
 - **Cursor** — After each `insertDocumentFromURL`, cursor must move to document end or later segments overwrite earlier HTML.
@@ -605,7 +605,7 @@ The implementation could become an open-ended parser project.
 
 Work **after** Phase 2 (core) should assume:
 
-- **Done:** MathML-in-HTML → editable Writer formulas via preprocess + LO conversion + `newline` collapse.
+- **Done:** MathML-in-HTML → editable Writer formulas via preprocess + LO conversion + `newline` adaptation (`stack` lines, `matrix` tables).
 - **Done (core):** TeX delimiters in the same HTML strings → `latex2mathml` → MathML → same LO path + insertion.
 - **Done:** `<annotation encoding="application/x-tex">` retry on failed MathML import (`extract_tex_annotation` in `math_mml_convert.py`).
 - **Primary backlog:** Phase 3 quality; Phase 1 “Not done yet” polish.
@@ -674,7 +674,7 @@ Until then, telling the model to use `get_content` is enough.
 ### Non-goals (initial phases)
 
 - Bit-identical round-trip **TeX → LO → TeX** for arbitrary LaTeX (impossible in general; same as `latex2mathml` subset story).
-- Replacing LibreOffice’s Math engine or fixing upstream MathML import quirks (track separately; see existing `newline` collapse notes in `math_mml_convert.py`).
+- Replacing LibreOffice’s Math engine or fixing upstream MathML import quirks (track separately; see existing `newline` adaptation notes in `math_mml_convert.py`).
 - **Calc** cell formula strings (spreadsheet `=…`) — out of scope here; this doc is **Writer embedded math** only.
 
 ---
@@ -966,8 +966,7 @@ See also: [Math extraction and edit loops](#math-extraction-and-edit-loops-roadm
 
 - `[fidelity L many]` Phase 3 robustness: inline formula spacing and baseline, better matrix and aligned-expression support, clearer fallback messages, and broader real-world HTML coverage. (§ Phase 3: Robustness and quality)
 - `[eng S few]` Fill the minimum test matrix gaps: malformed MathML fixture, KaTeX-shaped HTML file fixture, table-with-math, plus an in-repo reviewer example document set. (§ Not done yet (still Phase 1 scope or immediate backlog))
-- `[fidelity M few]` Policy for true multi-line and `mtable` math instead of globally collapsing StarMath `newline` tokens for Writer embeds. (§ Implementation notes (LibreOffice / Writer))
-- `[idea L few]` Upstream fix so LibreOffice Writer renders `newline` in embedded Math objects, removing the need for the collapse workaround. (§ Current status (read this first))
+- `[idea L few]` Upstream fix so LibreOffice Writer renders `newline` in embedded Math objects, removing the need for the adaptation workaround. (§ Current status (read this first))
 - `[eng S few]` Optional `"".join` instead of `"\n".join` for list `content` in `apply_content`, and trim the DEBUG logging in the math import path. (§ Implementation notes (LibreOffice / Writer))
 - `[feature M few]` Dedicated `get_math_in_range` tool plus replace-in-place edit of an existing formula, targeted by index, bookmark or signature. (§ Math extraction and edit loops (roadmap))
 - `[feature M few]` Persist the original TeX on the inserted formula object so edit rounds do not have to guess TeX from StarMath. (§ TexMaths feature review (porting candidates))
