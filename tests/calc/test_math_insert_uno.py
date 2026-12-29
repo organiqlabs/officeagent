@@ -89,7 +89,6 @@ def test_math_cell_insert_bad_cell_inserts_nothing_uno(ctx: Any, doc: Any) -> No
 @with_native_doc("calc")
 def test_calc_math_starmath_insert_update_uno(ctx: Any, doc: Any) -> None:
     """Raw StarMath inserts and updates a Calc Math shape without conversion."""
-    sheet = doc.Sheets.getByIndex(0)
     inserted = execute_calc_tool(doc, ctx, "math_cell_insert", {"formula_type": "starmath", "formula": "{ frac { 1 } { 2 } }", "cell": "C3"})
     assert inserted["status"] == "ok", inserted
 
