@@ -12,7 +12,7 @@ from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer import html_replace
-from plugin.writer.math.tools import MathConvertSelection, MathHintsGet, MathHintsSet, MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace
+from plugin.writer.math.tools import MathConvertSelection, MathHintsGet, MathHintsSet, MathInsertNumbered, MathLatexToImage, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace
 
 
 @native_test
@@ -254,6 +254,71 @@ def test_math_hints_persist_and_appear_in_chat_context_uno(ctx: Any, doc: Any) -
             TestingFactory.close_doc(doc2)
     finally:
         os.unlink(path)
+
+
+def _image_config(enabled=True, latex="", dvisvgm="", dvipng=""):
+    values = {"latex_image_fallback_enabled": enabled, "latex_image_latex_path": latex, "latex_image_dvisvgm_path": dvisvgm, "latex_image_dvipng_path": dvipng}
+    return lambda key: values.get(key)
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_latex_to_image_disabled_by_default_uno(ctx: Any, doc: Any) -> None:
+    from unittest.mock import patch
+
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    with patch("plugin.writer.math.tools.get_config", side_effect=_image_config(enabled=False)):
+        res = MathLatexToImage().execute(tctx, latex="x+1")
+    assert res["status"] == "error" and res["code"] == "MATH_IMAGE_DISABLED", res
+    assert doc.getGraphicObjects().getElementNames() == ()
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_latex_to_image_png_real_toolchain_uno(ctx: Any, doc: Any) -> None:
+    import shutil
+    from unittest.mock import patch
+
+    if not (shutil.which("latex") and shutil.which("dvipng")):
+        return  # No TeX toolchain on this machine; fake-binary SVG test below covers plumbing.
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    with patch("plugin.writer.math.tools.get_config", side_effect=_image_config()):
+        res = MathLatexToImage().execute(tctx, latex=r"\frac{1}{2}", format="png", dpi=150)
+    assert res["status"] == "ok" and res["format"] == "png", res
+    names = list(doc.getGraphicObjects().getElementNames())
+    assert len(names) == 1, names
+    graphic = doc.getGraphicObjects().getByName(names[0])
+    assert graphic.getPropertyValue("Title").startswith("WA-TeX:")
+    from plugin.writer.math.legacy_texmaths import iter_legacy_tex_graphics
+
+    assert iter_legacy_tex_graphics(doc) == []
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_latex_to_image_svg_fake_toolchain_uno(ctx: Any, doc: Any) -> None:
+    import os
+    import tempfile
+    from unittest.mock import patch
+
+    tmp = tempfile.mkdtemp(prefix="wa-fake-tex-", dir="/tmp/opencode")
+    latex_fake = os.path.join(tmp, "latex")
+    dvisvgm_fake = os.path.join(tmp, "dvisvgm")
+    with open(latex_fake, "w", encoding="utf-8") as fh:
+        fh.write("#!/bin/sh\nprintf x > doc.dvi\n")
+    with open(dvisvgm_fake, "w", encoding="utf-8") as fh:
+        fh.write("#!/bin/sh\nwhile [ $# -gt 0 ]; do case \"$1\" in -o) shift; printf '<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\"><rect x=\"5\" y=\"5\" width=\"90\" height=\"40\" fill=\"blue\"/></svg>' > \"$1\";; esac; shift; done\n")
+    os.chmod(latex_fake, 0o755)
+    os.chmod(dvisvgm_fake, 0o755)
+
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    with patch("plugin.writer.math.tools.get_config", side_effect=_image_config(latex=latex_fake, dvisvgm=dvisvgm_fake)):
+        res = MathLatexToImage().execute(tctx, latex="x+1", format="svg")
+    assert res["status"] == "ok" and res["format"] == "svg", res
+    names = list(doc.getGraphicObjects().getElementNames())
+    assert len(names) == 1, names
+    graphic = doc.getGraphicObjects().getByName(names[0])
+    assert graphic.getPropertyValue("Title").startswith("WA-TeX:x+1")
 
 
 @native_test
