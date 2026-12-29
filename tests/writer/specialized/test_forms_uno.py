@@ -17,11 +17,13 @@
 
 import uno  # noqa: F401
 
+from com.sun.star.beans import PropertyValue
+
 from tests.writer.doc_builders import accept_all_changes, reject_all_changes
 from plugin.app import get_tools
 from plugin.framework.tool import ToolContext
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import pinned_writer_tool_context, with_native_doc
+from plugin.tests.testing_utils import TestingFactory, pinned_writer_tool_context, with_native_doc
 from plugin.writer.specialized.forms import FormGenerate
 
 
@@ -338,8 +340,6 @@ def test_form_edit_database_binding_and_reload_uno(ctx, doc):
     import os
     import tempfile
 
-    from com.sun.star.beans import PropertyValue
-
     _clear_doc(doc)
     registry = get_tools()
     mock_ctx = MockCtx(doc)
@@ -375,7 +375,7 @@ def test_form_edit_database_binding_and_reload_uno(ctx, doc):
         assert lform.getPropertyValue("CommandType") == 1
         assert lmodel.getPropertyValue("DataField") == "Identifier"
     finally:
-        loaded.close(True)
+        TestingFactory.close_doc(loaded)
 
     partial = registry.get("form_edit_control").execute(mock_ctx, name="edit_bound", data_field="Title")
     assert partial["status"] == "ok", partial

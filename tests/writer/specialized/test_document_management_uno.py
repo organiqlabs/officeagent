@@ -19,7 +19,7 @@ def _close_by_uid(ctx, uid):
     for comp in list(desktop.getComponents()):
         try:
             if get_runtime_uid(comp) == uid:
-                comp.close(True)
+                TestingFactory.close_doc(comp)
                 return True
         except Exception:
             continue
@@ -79,7 +79,7 @@ def test_version_create_list_open_uno(ctx, doc):
     finally:
         if opened_uid:
             _close_by_uid(ctx, opened_uid)
-        own.close(True)
+        TestingFactory.close_doc(own)
 
 
 def _save_hidden(desktop, tmp, name, text):
@@ -90,7 +90,7 @@ def _save_hidden(desktop, tmp, name, text):
         doc.storeAsURL(uno.systemPathToFileUrl(path), (_pv("FilterName", "writer8"),))
         return path
     finally:
-        doc.close(True)
+        TestingFactory.close_doc(doc)
 
 
 def _tracked_source(desktop, tmp):
@@ -118,7 +118,7 @@ def _tracked_source(desktop, tmp):
         assert doc.getRedlines().getCount() == 2
         return path
     finally:
-        doc.close(True)
+        TestingFactory.close_doc(doc)
 
 
 def _three_paras(doc, paras):
@@ -166,7 +166,7 @@ def test_compare_file_and_version_uno(ctx, doc):
         missing = DocumentCompare().execute(tctx, file_path=os.path.join(tmp, "nope.odt"))
         assert missing["status"] == "error" and missing["code"] == "FILE_NOT_FOUND"
     finally:
-        own.close(True)
+        TestingFactory.close_doc(own)
 
 
 @native_test
@@ -190,7 +190,7 @@ def test_merge_tracked_source_uno(ctx, doc):
         assert merged["redlines_after"] >= 1
         assert "tracked-add" in own.getText().getString()
     finally:
-        own.close(True)
+        TestingFactory.close_doc(own)
 
 
 @native_test
@@ -243,7 +243,7 @@ def test_create_master_uno(ctx, doc):
         second = sections.getByName("SubDoc2")
         assert second.getPropertyValue("FileLink").FileURL.endswith("subtwo.odt")
     finally:
-        reloaded.close(True)
+        TestingFactory.close_doc(reloaded)
 
 
 @native_test

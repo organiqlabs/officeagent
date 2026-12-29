@@ -15,6 +15,9 @@ from __future__ import annotations
 
 from com.sun.star.awt import KeyEvent
 from com.sun.star.awt.Key import ESCAPE as KEY_ESCAPE
+from com.sun.star.awt import Key as AwtKey
+from com.sun.star.awt import KeyModifier
+from com.sun.star.datatransfer import DataFlavor, XTransferable
 
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import dispose_uno_dialog, set_uno_dialog_visible
@@ -300,9 +303,6 @@ def test_clipboard_image_roundtrip_and_key_constants(ctx):
     """Ctrl+V constants match UNO, and a clipboard PNG reads back as bytes+mime."""
     import uno
     import unohelper
-    from com.sun.star.awt import Key as AwtKey
-    from com.sun.star.awt import KeyModifier
-    from com.sun.star.datatransfer import DataFlavor, XTransferable
 
     from plugin.chatbot.dialogs import copy_to_clipboard, read_clipboard_file_paths, read_clipboard_image
     from plugin.chatbot.panel import KEY_MODIFIER_CTRL, KEY_V

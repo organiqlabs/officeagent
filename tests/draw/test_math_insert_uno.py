@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 
+from com.sun.star.awt import Point, Size
+
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import with_native_doc
 from tests.draw.draw_tool_helpers import settled_shape
@@ -86,8 +88,6 @@ def test_insert_math_names_shape(ctx, doc):
 @native_test
 @with_native_doc("draw", reuse=False)
 def test_math_shape_get_and_list_uno(ctx, doc):
-    from com.sun.star.awt import Point, Size
-
     from plugin.app import get_tools
     from plugin.framework.tool import ToolContext
     from plugin.tests.testing_utils import mark_windows_math_ole_doc

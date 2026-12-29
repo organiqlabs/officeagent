@@ -11,7 +11,7 @@ from typing import Any
 from plugin.doc.text_helpers import iter_elements
 from plugin.framework.uno_context import enum_has_more, uno_same
 from plugin.testing_runner import native_test
-from plugin.tests.testing_utils import with_native_doc
+from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer import html_insert, html_replace
 from plugin.writer.math.math_mml_convert import MATH_CLSID, convert_mathml_to_starmath, insert_writer_math_formula
 from tests.writer.doc_builders import accept_all_changes, body_paragraphs, body_texts, reject_all_changes
@@ -347,13 +347,7 @@ def test_mathml_without_default_xmlns_converts_uno(ctx: Any, doc: Any) -> None:
 def test_failed_mathml_retries_tex_annotation_uno(ctx: Any, doc: Any) -> None:
     """Presentation MathML LibreOffice rejects falls back to its x-tex annotation."""
     annotation = '<annotation encoding="application/x-tex">x+1</annotation>'
-    for mml in (
-        f"<math>{annotation}</math>",
-        f'<math display="block">{annotation}</math>',
-        f"<math><foo>x</foo>{annotation}</math>",
-        f"<math><mi>x</mo>{annotation}</math>",
-        f"<math><semantics>{annotation}</semantics></math>",
-    ):
+    for mml in (f"<math>{annotation}</math>", f'<math display="block">{annotation}</math>', f"<math><foo>x</foo>{annotation}</math>", f"<math><mi>x</mo>{annotation}</math>", f"<math><semantics>{annotation}</semantics></math>"):
         res = convert_mathml_to_starmath(ctx, mml)
         assert res.ok, (mml, res.error_message)
         assert res.starmath.replace(" ", "").strip("{}") == "x+1", (mml, res.starmath)
@@ -372,11 +366,7 @@ def test_failed_mathml_retries_tex_annotation_uno(ctx: Any, doc: Any) -> None:
 @with_native_doc("writer")
 def test_replace_full_document_failed_mathml_uses_tex_annotation_uno(ctx: Any, doc: Any) -> None:
     """A failed MathML segment inserts the annotation TeX as a formula, not fallback text."""
-    html = (
-        "<p>Before "
-        '<math><foo>x</foo><annotation encoding="application/x-tex">\\frac{1}{2}</annotation></math>'
-        " after</p>"
-    )
+    html = '<p>Before <math><foo>x</foo><annotation encoding="application/x-tex">\\frac{1}{2}</annotation></math> after</p>'
     html_replace.replace_full_document(doc, ctx, html)
     assert _embed_count(doc) == 1
     assert "frac" in _first_math_formula(doc), _first_math_formula(doc)
@@ -409,11 +399,7 @@ def test_multiline_mathml_renders_multiline_embed_uno(ctx: Any, doc: Any) -> Non
     """A converted multi-row formula embeds multi-line (taller than a flat control)."""
     from plugin.writer.math.math_mml_export import iter_writer_math_objects
 
-    html = (
-        "<p>Before "
-        "<math><mrow><mi>x</mi><mo>=</mo><mi>a</mi></mrow><mrow><mi>y</mi><mo>=</mo><mi>c</mi></mrow></math>"
-        " after</p>"
-    )
+    html = "<p>Before <math><mrow><mi>x</mi><mo>=</mo><mi>a</mi></mrow><mrow><mi>y</mi><mo>=</mo><mi>c</mi></mrow></math> after</p>"
     html_replace.replace_full_document(doc, ctx, html)
     assert _embed_count(doc) == 1
     assert _first_math_formula(doc) == "stack { { x = a } # { y = c } }", _first_math_formula(doc)
@@ -437,11 +423,7 @@ def test_latex_aligned_family_becomes_matrix_uno(ctx: Any, doc: Any) -> None:
     from plugin.writer.math.math_mml_convert import convert_latex_to_starmath
 
     expected_aligned = "matrix{ x # { = a + b } ## y # { = c } }"
-    for tex in (
-        r"\begin{aligned} x &= a+b \\ y &= c \end{aligned}",
-        r"\begin{align} x &= a+b \\ y &= c \end{align}",
-        r"\begin{aligned} x &= a+b \\[4pt] y &= c \end{aligned}",
-    ):
+    for tex in (r"\begin{aligned} x &= a+b \\ y &= c \end{aligned}", r"\begin{align} x &= a+b \\ y &= c \end{align}", r"\begin{aligned} x &= a+b \\[4pt] y &= c \end{aligned}"):
         res = convert_latex_to_starmath(ctx, tex)
         assert res.ok, (tex, res.error_message)
         assert res.starmath == expected_aligned, (tex, res.starmath)
@@ -479,10 +461,7 @@ def test_inline_formula_embed_sizes_reflect_content_uno(ctx: Any, doc: Any) -> N
     """Inline embeds size to content: a fraction paints taller than a flat formula."""
     from plugin.writer.math.math_mml_export import iter_writer_math_objects
 
-    html = (
-        "<p>a <math><mi>x</mi><mo>+</mo><mi>y</mi></math> b</p>"
-        "<p>a <math><mfrac><mn>1</mn><mn>2</mn></mfrac></math> b</p>"
-    )
+    html = "<p>a <math><mi>x</mi><mo>+</mo><mi>y</mi></math> b</p><p>a <math><mfrac><mn>1</mn><mn>2</mn></mfrac></math> b</p>"
     html_replace.replace_full_document(doc, ctx, html)
     assert _embed_count(doc) == 2
     assert "[Math import failed]" not in doc.getText().getString()
@@ -529,7 +508,7 @@ def test_source_tex_provenance_survives_save_and_export_uno(ctx: Any, doc: Any) 
             assert len(reloaded) == 1, reloaded
             assert reloaded[0].source_tex == r"\dfrac{1}{2}", reloaded[0]
         finally:
-            doc2.close(True)
+            TestingFactory.close_doc(doc2)
     finally:
         os.unlink(path)
 
