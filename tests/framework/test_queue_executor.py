@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import Any
 from tests.harness.strip_bundle import is_release_build, requires_asserts, skip_if_release_build
 import threading
-import time
 import plugin.framework.queue_executor as lc
 import plugin.framework.send_cancellation as sc
 import queue
@@ -501,21 +500,26 @@ def test_post_pending_full_waits_until_a_slot_opens(monkeypatch: pytest.MonkeyPa
         finally:
             done.set()
 
+    # Prove the poster is blocked inside Condition.wait (not merely slow to
+    # schedule) before releasing a slot: spy sets the event on the first wait.
+    poster_waiting = threading.Event()
+    real_wait = type(executor._pending_lock).wait
+
+    def _spy_wait(self_cond, timeout=None):  # type: ignore[no-untyped-def]
+        poster_waiting.set()
+        return real_wait(self_cond, timeout)
+
+    monkeypatch.setattr(type(executor._pending_lock), "wait", _spy_wait)
     worker = threading.Thread(target=run_on_worker, name="bg-worker")
     worker.start()
-    deadline = time.monotonic() + 1.0
-    while time.monotonic() < deadline and not done.is_set():
-        with executor._pending_lock:
-            if len(executor._pending_posts) >= mt._PENDING_POST_CAP:
-                # Still full and the poster has not returned: it is waiting.
-                break
-        time.sleep(0.01)
+    assert poster_waiting.wait(timeout=10)
     assert not done.is_set()
     with executor._pending_lock:
         executor._pending_posts.pop()
         executor._pending_lock.notify()
     assert done.wait(2.0)
     worker.join(timeout=1.0)
+    assert not worker.is_alive()
     assert errors == []
     assert len(executor._pending_posts) == mt._PENDING_POST_CAP
 
