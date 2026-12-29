@@ -362,6 +362,39 @@ def test_place_formulas_reports_every_attempt():
     cursors[1].getText.return_value.insertString.assert_called_once_with(cursors[1], "[Math import failed] y=2", False)
 
 
+def test_place_formulas_fallback_text_is_readable_for_mathml():
+    import re as _re
+    from plugin.writer import field_restore, html_import
+    from plugin.writer.math.html_math_segment import MathSegment
+    from plugin.writer.math.math_mml_convert import MathConversionResult
+
+    model = MagicMock()
+    ctx = MagicMock()
+    text_obj = MagicMock()
+    formulas = [
+        MathSegment(kind="math", text='<math><foo><mi>x</mi></foo><annotation encoding="text/plain">x+1</annotation></math>', display_block=False),
+        MathSegment(kind="math", text=r'<math><foo>q</foo><annotation encoding="application/x-tex">\frac{1}{2}</annotation></math>', display_block=False),
+    ]
+    cursors = [MagicMock(), MagicMock()]
+    token_re = _re.compile(r"\[\[WA-MATH:([a-zA-Z0-9]+):(\d+)\]\]")
+    hits = [(cursors[0], token_re.match("[[WA-MATH:abc12345:0]]")), (cursors[1], token_re.match("[[WA-MATH:abc12345:1]]"))]
+
+    with (
+        patch.object(field_restore, "find_tokens", return_value=hits),
+        patch.object(html_import, "convert_mathml_to_starmath", return_value=MathConversionResult(False, None, "bad_mathml")),
+        patch.object(html_import, "insert_writer_math_formula") as mock_formula,
+    ):
+        attempts = html_import.place_formulas(model, ctx, text_obj, formulas, "abc12345")
+
+    # Visible fallback shows readable source; structured attempts keep the raw snippet.
+    cursors[0].getText.return_value.insertString.assert_called_once_with(cursors[0], "[Math import failed] x x+1", False)
+    cursors[1].getText.return_value.insertString.assert_called_once_with(cursors[1], r"[Math import failed] \frac{1}{2}", False)
+    assert attempts[0]["snippet"].startswith("<math>")
+    assert attempts[1]["snippet"].startswith("<math>")
+    assert all(not a["ok"] for a in attempts)
+    mock_formula.assert_not_called()
+
+
 def test_mixed_inserters_report_math_and_preserve_returns():
     from plugin.writer import html_import
 

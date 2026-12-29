@@ -73,7 +73,7 @@ from .html_export import strip_html_boilerplate
 from .nbsp_normalize import normalize_imported_nbsp
 from .range_copy import is_list_rule, table_is_struck
 from .math.html_math_segment import MATH_TOKEN_RE, MathSegment, html_fragment_contains_tex_math, math_placeholders, math_token_prefix
-from .math.math_mml_convert import PARA_CENTER, convert_latex_to_starmath, convert_mathml_to_starmath, insert_writer_math_formula
+from .math.math_mml_convert import PARA_CENTER, convert_latex_to_starmath, convert_mathml_to_starmath, extract_tex_annotation, insert_writer_math_formula
 
 log = logging.getLogger("writeragent.writer")
 
@@ -272,6 +272,23 @@ def _math_attempt_entry(seg: MathSegment, snippet: str, *, ok: bool, error: str 
     return entry
 
 
+def _readable_math_fallback(seg: MathSegment) -> str:
+    """Source text shown in the visible ``[Math import failed]`` insertion.
+
+    Raw MathML markup in a reader's document is unreadable, so a MathML
+    segment falls back to its ``application/x-tex`` annotation when it has
+    one (the annotation retry has already failed on it), else to its text
+    content with tags stripped. TeX segments show their decoded TeX.
+    """
+    if seg.kind != "math":
+        return html_import_styles.decode_complete_character_references(seg.text)
+    tex = extract_tex_annotation(seg.text)
+    if tex is not None:
+        return tex
+    stripped = re.sub(r"\s+", " ", html_import_styles.decode_complete_character_references(re.sub(r"<[^>]+>", " ", seg.text))).strip()
+    return stripped or seg.text
+
+
 def place_formulas(model: Any, ctx: Any, text_obj: Any, formulas: list[MathSegment], nonce: str) -> list[dict[str, Any]]:
     """Replace ``[[WA-MATH:<nonce>:<i>]]`` placeholders in *text_obj* with Math formulas.
 
@@ -302,7 +319,8 @@ def place_formulas(model: Any, ctx: Any, text_obj: Any, formulas: list[MathSegme
             res = convert_mathml_to_starmath(ctx, seg.text)
         cursor.setString("")
         if not (res.ok and res.starmath):
-            fallback = "[Math import failed] " + snippet
+            shown = _readable_math_fallback(seg).replace("\n", " ")[:120]
+            fallback = "[Math import failed] " + shown
             cursor.getText().insertString(cursor, fallback, False)
             log.debug("math import failed: %s snippet=%r", res.error_message, snippet)
             attempts.append(_math_attempt_entry(seg, snippet, ok=False, error=res.error_message))
