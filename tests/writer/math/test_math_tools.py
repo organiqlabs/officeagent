@@ -11,9 +11,10 @@ from unittest.mock import patch
 
 import pytest
 
+from plugin.writer.math.legacy_texmaths import LegacyGraphicHit, LegacyTexMath
 from plugin.writer.math.math_mml_convert import MathConversionResult
 from plugin.writer.math.math_mml_export import MathExportResult, WriterMathHit
-from plugin.writer.math.tools import MathList, MathPlot, MathReplace, _plot_points
+from plugin.writer.math.tools import MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathReplace, _plot_points
 
 
 def _ctx():
@@ -59,6 +60,52 @@ def test_math_replace_by_index_applies_converted_starmath():
     assert replaced == [(embed, "y^2", "y^2")]
     assert conv.call_args.kwargs["display_block"] is True
     assert res["index"] == 0 and res["name"] == "Object1" and res["starmath"] == "y^2"
+
+
+def _legacy_hit(latex="x+1", name="Image1", graphic=None):
+    return LegacyGraphicHit(name=name, graphic=graphic if graphic is not None else SimpleNamespace(), tex=LegacyTexMath(latex=latex, display_block=True, source="texmaths", eq_name="eq-1", graphic_format="svg"))
+
+
+def test_math_legacy_list_reports_recovered_latex():
+    hits = [_legacy_hit(), _legacy_hit(latex="y=2", name="Image2")]
+    with patch("plugin.writer.math.tools.iter_legacy_tex_graphics", return_value=hits):
+        res = MathLegacyList().execute(_ctx())
+    assert res["status"] == "ok" and res["count"] == 2
+    assert res["equations"][0] == {"index": 0, "name": "Image1", "source": "texmaths", "latex": "x+1", "display_block": True, "eq_name": "eq-1", "graphic_format": "svg"}
+
+
+def test_math_legacy_convert_by_index_and_name():
+    hits = [_legacy_hit(), _legacy_hit(latex="y=2", name="Image2")]
+    for kwargs in ({"index": 1}, {"name": "Image2"}):
+        converted = []
+        with (
+            patch("plugin.writer.math.tools.iter_legacy_tex_graphics", return_value=hits),
+            patch("plugin.writer.math.tools.convert_legacy_graphic", side_effect=lambda doc, ctx_, hit: converted.append(hit) or MathConversionResult(True, "y = 2", None)),
+        ):
+            res = MathLegacyConvert().execute(_ctx(), **kwargs)
+        assert res["status"] == "ok" and res["index"] == 1 and res["name"] == "Image2" and res["starmath"] == "y = 2", res
+        assert converted == [hits[1]]
+
+
+def test_math_legacy_convert_requires_exactly_one_selector():
+    with patch("plugin.writer.math.tools.iter_legacy_tex_graphics", return_value=[_legacy_hit()]) as walk:
+        none = MathLegacyConvert().execute(_ctx())
+        both = MathLegacyConvert().execute(_ctx(), index=0, all=True)
+    assert none["code"] == "INVALID_PARAM" and both["code"] == "INVALID_PARAM"
+    walk.assert_not_called()
+
+
+def test_math_legacy_convert_all_continues_after_failure():
+    hits = [_legacy_hit(), _legacy_hit(latex="bad^{", name="Image2")]
+    outcomes = iter([MathConversionResult(True, "x + 1", None), MathConversionResult(False, None, "bad tex")])
+    with (
+        patch("plugin.writer.math.tools.iter_legacy_tex_graphics", return_value=hits),
+        patch("plugin.writer.math.tools.convert_legacy_graphic", side_effect=lambda doc, ctx_, hit: next(outcomes)),
+    ):
+        res = MathLegacyConvert().execute(_ctx(), all=True)
+    assert res["status"] == "ok" and res["converted"] == 1 and res["failed"] == 1, res
+    assert res["results"][0] == {"index": 0, "name": "Image1", "ok": True, "starmath": "x + 1"}
+    assert res["results"][1]["ok"] is False and res["results"][1]["error"] == "bad tex"
 
 
 def test_math_replace_requires_exactly_one_selector():

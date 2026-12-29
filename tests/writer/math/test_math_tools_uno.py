@@ -6,10 +6,12 @@
 
 from typing import Any
 
+from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
+
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer import html_replace
-from plugin.writer.math.tools import MathList, MathPlot, MathReplace
+from plugin.writer.math.tools import MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathReplace
 
 
 @native_test
@@ -37,6 +39,35 @@ def test_math_list_and_replace_round_trip_uno(ctx: Any, doc: Any) -> None:
     assert by_name["status"] == "ok", by_name
     restored = MathList().execute(tctx)
     assert restored["count"] == 2 and "_ 2" not in restored["formulas"][0]["starmath"], restored
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_legacy_list_and_convert_uno(ctx: Any, doc: Any) -> None:
+    from plugin.writer.math.legacy_texmaths import iter_legacy_tex_graphics
+    from plugin.writer.math.math_mml_export import iter_writer_math_objects
+
+    text = doc.getText()
+    cur = text.createTextCursor()
+    cur.gotoEnd(False)
+    text.insertString(cur, "before ", False)
+    graphic = doc.createInstance("com.sun.star.text.TextGraphicObject")
+    graphic.AnchorType = AS_CHARACTER
+    graphic.Title = "TexMaths"
+    graphic.Description = r"12§inline§\dfrac{1}{2}§svg§600§FALSE§"
+    text.insertTextContent(cur, graphic, False)
+    text.insertString(cur, " after", False)
+
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    listed = MathLegacyList().execute(tctx)
+    assert listed["status"] == "ok" and listed["count"] == 1, listed
+    assert listed["equations"][0]["latex"] == r"\dfrac{1}{2}", listed
+
+    converted = MathLegacyConvert().execute(tctx, all=True)
+    assert converted["status"] == "ok" and converted["converted"] == 1 and converted["failed"] == 0, converted
+    assert iter_legacy_tex_graphics(doc) == []
+    hits = iter_writer_math_objects(doc)
+    assert len(hits) == 1 and hits[0].source_tex == r"\dfrac{1}{2}", hits
 
 
 @native_test

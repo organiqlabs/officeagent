@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
 from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
 
 from plugin.testing_runner import native_test
@@ -98,8 +99,6 @@ def test_convert_replaces_graphic_with_native_formula(ctx: Any, doc: Any) -> Non
 @native_test
 @with_native_doc("writer")
 def test_convert_display_graphic_keeps_centered_paragraph(ctx: Any, doc: Any) -> None:
-    from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
-
     from plugin.writer.math.legacy_texmaths import convert_legacy_graphic
     from plugin.writer.math.math_mml_export import iter_writer_math_objects
 

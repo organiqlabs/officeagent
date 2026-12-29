@@ -20,6 +20,7 @@ from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
 from plugin.framework.i18n import _
 from plugin.writer.specialized_base import ToolWriterMathBase, enum_param
 
+from .legacy_texmaths import convert_legacy_graphic, iter_legacy_tex_graphics
 from .math_mml_convert import convert_latex_to_starmath, replace_writer_math_formula
 from .math_mml_export import MathExportBatch, MathExportResult, iter_writer_math_objects, lookup_math_embed
 
@@ -107,6 +108,86 @@ class MathReplace(ToolWriterMathBase):
         with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Replace formula")):
             replace_writer_math_formula(embed, converted.starmath, source_tex=latex)
         return {"status": "ok", "index": index, "name": embed_name, "starmath": converted.starmath}
+
+
+class MathLegacyList(ToolWriterMathBase):
+    """List legacy TexMaths/OOoLatex equation graphics with their recovered LaTeX."""
+
+    name: str | None = "math_legacy_list"
+    is_mutation: bool | None = False
+    description: str = "List every legacy TexMaths/OOoLatex equation graphic in the document, in document order: index (for math_legacy_convert), graphic name, source extension, the recovered LaTeX, and display_block. Read-only; conversion to native editable formulas is math_legacy_convert."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        equations: list[dict[str, Any]] = []
+        for index, hit in enumerate(iter_legacy_tex_graphics(ctx.doc)):
+            equations.append(
+                {
+                    "index": index,
+                    "name": hit.name,
+                    "source": hit.tex.source,
+                    "latex": hit.tex.latex,
+                    "display_block": hit.tex.display_block,
+                    "eq_name": hit.tex.eq_name,
+                    "graphic_format": hit.tex.graphic_format,
+                }
+            )
+        return {"status": "ok", "count": len(equations), "equations": equations}
+
+
+class MathLegacyConvert(ToolWriterMathBase):
+    """Convert legacy TexMaths/OOoLatex graphics to native editable Math formulas."""
+
+    name: str | None = "math_legacy_convert"
+    is_mutation: bool | None = True
+    description: str = "Convert legacy TexMaths/OOoLatex equation graphics to native editable LibreOffice Math formulas in place: the recovered LaTeX becomes a real formula object at the graphic's anchor (its paragraph placement is kept) and the graphic is removed. Pick one equation by index or graphic name (from math_legacy_list), or set all=true to convert every legacy graphic; per-equation failures leave that graphic untouched and are reported in results."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "index": {"type": "integer", "minimum": 0, "description": "0-based legacy equation index from math_legacy_list."},
+            "name": {"type": "string", "description": "Graphic object name from math_legacy_list (alternative to index)."},
+            "all": {"type": "boolean", "description": "Convert every legacy equation graphic in the document (alternative to index/name)."},
+        },
+        "required": [],
+    }
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        index = kwargs.get("index")
+        name = kwargs.get("name")
+        convert_all = kwargs.get("all") is True
+        if (index is not None) + (name is not None) + convert_all != 1:
+            return self._tool_error("Pass exactly one of index, name (from math_legacy_list), or all=true.", code="INVALID_PARAM")
+        hits = iter_legacy_tex_graphics(ctx.doc)
+        if convert_all:
+            results: list[dict[str, Any]] = []
+            converted = 0
+            for hit_index, hit in enumerate(hits):
+                res = convert_legacy_graphic(ctx.doc, _uno_ctx(ctx), hit)
+                entry: dict[str, Any] = {"index": hit_index, "name": hit.name, "ok": bool(res.ok and res.starmath)}
+                if entry["ok"]:
+                    converted += 1
+                    entry["starmath"] = res.starmath
+                else:
+                    entry["error"] = res.error_message or "conversion_failed"
+                results.append(entry)
+            return {"status": "ok", "converted": converted, "failed": len(results) - converted, "results": results}
+        if name is not None:
+            hit_index = next((i for i, hit in enumerate(hits) if hit.name == str(name)), None)
+            if hit_index is None:
+                return self._tool_error("No legacy equation graphic named '%s'. Use math_legacy_list to see names and indexes." % name, code="MATH_NOT_FOUND")
+        else:
+            if isinstance(index, bool) or not isinstance(index, int):
+                return self._tool_error("index must be an integer.", code="INVALID_PARAM", parameter="index")
+            if not 0 <= index < len(hits):
+                return self._tool_error("index %d out of range: the document holds %d legacy equation(s). Use math_legacy_list." % (index, len(hits)), code="INVALID_PARAM", parameter="index")
+            hit_index = index
+        hit = hits[hit_index]
+        res = convert_legacy_graphic(ctx.doc, _uno_ctx(ctx), hit)
+        if not res.ok or not res.starmath:
+            return self._tool_error("Could not convert legacy equation to a Writer formula: %s" % (res.error_message or "conversion_failed"), code="MATH_CONVERSION_FAILED")
+        return {"status": "ok", "index": hit_index, "name": hit.name, "starmath": res.starmath}
 
 
 _PLOT_FUNCS: dict[str, Any] = {"sqrt": math.sqrt, "abs": abs, "exp": math.exp, "log": math.log, "sin": math.sin, "cos": math.cos, "tan": math.tan}
