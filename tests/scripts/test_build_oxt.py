@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import struct
 import zipfile
 
 from scripts.build_oxt import (
@@ -46,6 +47,28 @@ def test_logo_dev_sources_excluded_from_oxt(svg_path, notice_path, png_path):
     assert should_exclude(svg_path) is True
     assert should_exclude(notice_path) is True
     assert should_exclude(png_path) is False
+
+
+def _png_size(path):
+    with open(path, "rb") as fh:
+        header = fh.read(24)
+    assert header[:8] == b"\x89PNG\r\n\x1a\n"
+    return struct.unpack(">II", header[16:24])
+
+
+def test_hugeicons_glyph_pngs_match_filename_sizes():
+    """Generic menu glyphs render from Hugeicons masters at their named sizes."""
+    assert should_exclude("extension/assets/hugeicons/settings-01.svg") is True
+    assert should_exclude("extension/assets/hugeicons/hugeicons.NOTICE") is True
+    expected = {"gear_32": 32, **{f"running_{n}": n for n in (16, 24, 32, 40)}, **{f"stopped_{n}": n for n in (16, 24, 32, 40)}}
+    for stem, px in expected.items():
+        rel = f"extension/assets/{stem}.png"
+        assert should_exclude(rel) is False
+        assert _png_size(os.path.join(PROJECT_ROOT, rel)) == (px, px), rel
+        assert _png_size(os.path.join(PROJECT_ROOT, "website/assets/icons", os.path.basename(rel))) == (px, px), rel
+    for svg in ("settings-01.svg", "play.svg", "stop.svg"):
+        assert os.path.isfile(os.path.join(PROJECT_ROOT, "extension/assets/hugeicons", svg))
+        assert os.path.isfile(os.path.join(PROJECT_ROOT, "website/assets/icons", svg))
 
 
 def test_editor_assets_svg_not_excluded_from_oxt():

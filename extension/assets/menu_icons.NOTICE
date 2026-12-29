@@ -17,12 +17,7 @@ Regenerate python_cell_24.png and python_cell_40.png:
     -draw "roundrectangle 1.5,1.5 37.5,37.5 2,2" /tmp/pl40_s.png -gravity center -composite \
     -gravity northwest -fill '#107C41' -stroke none -draw "rectangle 31,31 39,39" PNG32:python_cell_40.png
 
-Regenerate stopped_24/32/40.png:
-  magick -size 24x24 xc:none -fill '#D32F2F' -draw "rectangle 4,4 18,18" PNG32:stopped_24.png
-  magick -size 32x32 xc:none -fill '#D32F2F' -draw "rectangle 6,6 25,25" PNG32:stopped_32.png
-  magick -size 40x40 xc:none -fill '#D32F2F' -draw "rectangle 7,7 31,31" PNG32:stopped_40.png
-
-Regenerate running_24/32/40.png:
-  magick -size 24x24 xc:none -fill '#4CAF50' -draw "polygon 5,2 5,22 20,12" PNG32:running_24.png
-  magick -size 32x32 xc:none -fill '#4CAF50' -draw "polygon 7,3 7,29 27,16" PNG32:running_32.png
-  magick -size 40x40 xc:none -fill '#4CAF50' -draw "polygon 8,4 8,36 33,20" PNG32:running_40.png
+Regenerate running_*.png and stopped_*.png (and gear_32.png):
+  Hugeicons glyphs (play, stop, settings-01) from hugeicons/ — see
+  hugeicons/hugeicons.NOTICE for sources, MIT license, colors and sizes. The PNGs are
+  renders of those SVGs (stroke recolored, stroke-width 2), not hand-drawn.
