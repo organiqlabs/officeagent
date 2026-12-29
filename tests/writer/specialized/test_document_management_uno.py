@@ -82,6 +82,52 @@ def test_version_create_list_open_uno(ctx, doc):
         TestingFactory.close_doc(own)
 
 
+@native_test
+def test_version_create_list_open_impress_uno(ctx):
+    """Storage versions work on Impress identically (probed LO 26.8.4.1); the XVersioningSupplier interface is absent on the model."""
+    desktop = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+    tmp = tempfile.mkdtemp(prefix="wa_impress_versions_")
+    path = os.path.join(tmp, "deck.odp")
+    url = uno.systemPathToFileUrl(path)
+    own = desktop.loadComponentFromURL("private:factory/simpress", "_blank", 0, (_pv("Hidden", True),))
+    opened_uid = None
+    try:
+        own.storeAsURL(url, (_pv("FilterName", "impress8"),))
+        tctx = TestingFactory.create_context(doc=own, ctx=ctx, env="native", doc_type="impress")
+
+        empty = DocumentVersionList().execute(tctx)
+        assert empty["status"] == "ok" and empty["count"] == 0, empty
+
+        created = DocumentVersionCreate().execute(tctx, comment="first snapshot")
+        assert created["status"] == "ok", created
+        assert created["version"]["comment"] == "first snapshot"
+
+        own.getDrawPages().insertNewByIndex(1)
+        created2 = DocumentVersionCreate().execute(tctx, comment="second snapshot")
+        assert created2["status"] == "ok" and created2["count"] == 2, created2
+
+        listed = DocumentVersionList().execute(tctx)
+        assert [v["comment"] for v in listed["versions"]] == ["first snapshot", "second snapshot"], listed
+
+        opened = DocumentVersionOpen().execute(tctx, version_index=1)
+        assert opened["status"] == "ok", opened
+        assert opened["version"]["comment"] == "first snapshot"
+        opened_uid = opened["document"]["uid"]
+        assert opened_uid
+        version_doc = None
+        for comp in list(desktop.getComponents()):
+            if get_runtime_uid(comp) == opened_uid:
+                version_doc = comp
+                break
+        assert version_doc is not None
+        assert version_doc.getDrawPages().getCount() == 1
+        assert version_doc.isReadonly() is True
+    finally:
+        if opened_uid:
+            _close_by_uid(ctx, opened_uid)
+        TestingFactory.close_doc(own)
+
+
 def _save_hidden(desktop, tmp, name, text):
     doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, (_pv("Hidden", True),))
     try:
