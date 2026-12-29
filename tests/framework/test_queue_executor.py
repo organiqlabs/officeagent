@@ -1579,15 +1579,23 @@ def test_flush_pending_posts_order_concurrent_enqueue():
     qe._pending_posts.append((lambda: "pending2", (), {}, None))
 
     enqueued_items = []
+    flush_in_put = threading.Event()
+    direct_attempting = threading.Event()
 
     def slow_put(item, block=True, timeout=None):
-        time.sleep(0.05)
+        # First put runs under _order_lock inside _flush_pending_posts: hold it there
+        # until the direct enqueuer has attempted its enqueue, so the attempt is
+        # guaranteed to overlap the flush instead of relying on fixed sleeps.
+        if not flush_in_put.is_set():
+            flush_in_put.set()
+            assert direct_attempting.wait(timeout=10)
         enqueued_items.append(item)
 
     qe._work_queue.put = slow_put
 
     def direct_enqueue():
-        time.sleep(0.01)  # let flush start
+        assert flush_in_put.wait(timeout=10)
+        direct_attempting.set()
         qe._enqueue_work(lambda: "direct", (), {}, blocking=False)
 
     t = threading.Thread(target=direct_enqueue)
