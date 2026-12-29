@@ -645,7 +645,7 @@ class StyleCreate(ToolWriterStyleBase):
     """Create a new paragraph or character style."""
 
     name: str | None = "style_create"
-    description: str = "Create a new paragraph, character, or page style with optional inheritance and property settings. For paragraph styles, you can also define conditional rules mapping contexts (like Table or Header) to other styles. PageStyles creates an empty page style (no property_updates; configure with page_set_style_properties)."
+    description: str = "Create a new paragraph, character, or page style with optional inheritance and property settings. For paragraph styles, you can also define conditional rules mapping contexts (like Table or Header) to other styles. PageStyles creates an empty page style (no property_updates; configure it afterwards with the page-style-properties tool)."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {

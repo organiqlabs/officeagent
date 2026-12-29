@@ -93,7 +93,7 @@ class OleShapeInsert(ToolDrawShapeBase):
     description: str = (
         "Insert an embedded OLE object (OLE2Shape) on a Draw/Impress page (x/y/width/height in 1/100 mm), "
         "created empty from the given CLSID: 'chart' or 'math' presets, or any GUID. The embedded model starts "
-        "empty — configure charts with the chart tools and formulas with math_insert; move/resize with "
+        "empty — configure charts with the chart tools and formulas with the math insert tool; move/resize with "
         "shape_upsert(edit) and delete with shape_delete. Unknown CLSIDs fail at assignment."
     )
     parameters: dict[str, Any] | None = {

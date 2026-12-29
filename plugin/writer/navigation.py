@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Callable
 
-from plugin.doc.text_helpers import held_redlines, iter_elements
+from plugin.doc.text_helpers import held_redlines, iter_elements, redline_endpoints
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
 from plugin.framework.errors import ToolExecutionError, make_tool_error, reraise_if_disposed, uno_read
 
@@ -106,7 +106,7 @@ class NavListRevisions(ToolWriterStructuralBase):
             text_obj = doc.getText()
             revisions: list[dict[str, Any]] = []
             for redline in held_redlines(doc.getRedlines()):
-                start = uno_read(lambda: redline.getPropertyValue("RedlineStart"), None)
+                start, _end = redline_endpoints(redline)
                 entry: dict[str, Any] = {
                     "index": len(revisions),
                     "type": str(uno_read(lambda: redline.getPropertyValue("RedlineType"), "") or ""),
@@ -134,7 +134,7 @@ class NavListReferences(ToolWriterStructuralBase):
 
     name: str | None = "nav_list_references"
     is_mutation: bool | None = False
-    description: str = "List the document's cross-references: every GetReference and SetReference text field with its source name, displayed text, reference_source/field_part codes, and the paragraph it sits in. For a bookmark-sourced GetReference, target_paragraph_index is the paragraph holding the target bookmark (target_missing when the bookmark is gone). Read-only; refresh fields with field_update_all and insert references with field_insert."
+    description: str = "List the document's cross-references: every GetReference and SetReference text field with its source name, displayed text, reference_source/field_part codes, and the paragraph it sits in. For a bookmark-sourced GetReference, target_paragraph_index is the paragraph holding the target bookmark (target_missing when the bookmark is gone). Read-only; refresh fields with the field-update tool and insert references with the field-insert tool."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
 

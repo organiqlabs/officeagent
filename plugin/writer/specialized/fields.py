@@ -401,7 +401,7 @@ class FieldsInsert(ToolWriterFieldBase):
         "'User' (Name + Content, or IsExpression/Value; creates or reuses the fieldmaster.User), "
         "'DatabaseNextSet', 'DatabaseNumberOfSet', 'DatabaseSetNumber', 'DatabaseName' "
         "(DataBaseName/DataTableName/DataCommandType plus Condition or SetNumber). "
-        "Database merge fields use mail_merge_insert_field."
+        "Database merge fields use the mail-merge field insert tool."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",

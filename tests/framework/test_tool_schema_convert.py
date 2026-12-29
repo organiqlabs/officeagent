@@ -622,6 +622,8 @@ def test_coerce_color_properties_keep_integer():
                         top_hits += 1
                     else:
                         nested_hits += 1
+                    if prop_spec.get("type") == "string":
+                        continue  # string-typed colors (hex/name) coerce int -> str by design
                     out = coerce_call_args({name: prop_spec}, {name: 255})
                     assert out[name] == 255 and type(out[name]) is int, f"{name} coerced 255 to {out[name]!r}"
                 elif lowered.endswith("colors"):

@@ -194,7 +194,7 @@ class CustomPresentationRemoveSlide(ToolDrawCustomPresentationBase):
     """Remove one position from a custom show."""
 
     name: str | None = "custom_presentation_remove_slide"
-    description: str = "Remove the slide at `position` (0-based within the show) from a custom presentation. Removing the deck slide itself is slide_delete."
+    description: str = "Remove the slide at `position` (0-based within the show) from a custom presentation. Removing the deck slide itself uses the slide-delete tool."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"name": {"type": "string", "description": "Custom show name."}, "position": {"type": "integer", "description": "0-based position within the show to remove."}}, "required": ["name", "position"]}
     is_mutation: bool | None = True
 

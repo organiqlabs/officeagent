@@ -667,7 +667,7 @@ class SlideshowConfigure(ToolBase):
     name: str | None = "slideshow_configure"
     description: str = (
         "Set slide show settings on the document's presentation object: custom_show (name of a custom presentation "
-        "from custom_presentation_list), or boolean flags is_endless, allow_animations, is_full_screen, "
+        "from the custom-presentation list), or boolean flags is_endless, allow_animations, is_full_screen, "
         "is_mouse_visible, is_always_on_top, is_automatic, is_show_all, is_show_logo, is_transition_on_click, "
         "use_pen, start_with_navigator. Returns the settings after applying."
     )
@@ -1115,7 +1115,7 @@ class HandoutMasterMoveShape(_SlideMutationTool):
     """Move and/or resize one shape on the handout master page by index."""
 
     name: str | None = "handout_master_move_shape"
-    description: str = "Move and/or resize the handout master shape at `index` (see handout_master_get). Omitted x/y/width/height keep current values; width/height must be positive."
+    description: str = "Move and/or resize the handout master shape at `index` (read its current geometry first). Omitted x/y/width/height keep current values; width/height must be positive."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -1162,7 +1162,7 @@ class HandoutMasterRemoveShape(_SlideMutationTool):
     """Remove one shape from the handout master page by index."""
 
     name: str | None = "handout_master_remove_shape"
-    description: str = "Remove the handout master shape at `index` (see handout_master_get). LibreOffice may refuse removing built-in placeholders."
+    description: str = "Remove the handout master shape at `index`. LibreOffice may refuse removing built-in placeholders."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"index": {"type": "integer", "description": "0-based shape index on the handout master page."}}, "required": ["index"]}
     tier: str = "core"
 

@@ -116,7 +116,7 @@ class DocumentVersionCreate(ToolWriterDocumentManagementBase):
     name: str | None = "document_version_create"
     description: str = (
         "Save the current Writer document in place and store a local version snapshot (File > Versions > Save) "
-        "with the given comment. The document must already have a file location (save it first with document_save); "
+        "with the given comment. The document must already have a file location (save it first); "
         "versions only exist in LibreOffice's own storage formats. Returns the new version row."
     )
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"comment": {"type": "string", "default": "", "description": "Version comment stored with the snapshot."}}, "required": []}

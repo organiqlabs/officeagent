@@ -1342,7 +1342,7 @@ class _DocumentProxy:
         Args:
             path (required): Target absolute file path or file:// URL.
             sheet (optional): Calc .csv only: name of the sheet to export (active sheet if omitted).
-            page (optional): Impress image exports only: 0-based slide to export (editor's current slide if omitted).
+            page (optional): 0-based page/slide index (the user's page 2 is page=1). Impress image exports only; the editor's current slide if omitted.
             page_range (optional): PDF exports only: pages to include, 1-based like '1;3-5' (omitted exports all pages).
             export_hidden_slides (optional): PDF exports only: include hidden Impress slides (default: exclude them).
             export_notes (optional): PDF exports only: include notes/comments in the PDF as the filter supports them.
@@ -1458,7 +1458,7 @@ class _DocumentProxy:
         return _result(call_host_tool("document_undo", steps=steps))
 
     def version_create(self, *, comment: str = '') -> _Item:
-        """Save the current Writer document in place and store a local version snapshot (File > Versions > Save) with the given comment. The document must already have a file location (save it first with document_save); versions only exist in LibreOffice's own storage formats. Returns the new version row.
+        """Save the current Writer document in place and store a local version snapshot (File > Versions > Save) with the given comment. The document must already have a file location (save it first); versions only exist in LibreOffice's own storage formats. Returns the new version row.
 
         Args:
             comment (optional): Version comment stored with the snapshot.
@@ -1515,7 +1515,7 @@ class _DrawProxy:
         return _result(call_host_tool("custom_presentation_list"))
 
     def custom_presentation_remove_slide(self, name: str, position: int) -> _Item:
-        """Remove the slide at `position` (0-based within the show) from a custom presentation. Removing the deck slide itself is slide_delete.
+        """Remove the slide at `position` (0-based within the show) from a custom presentation. Removing the deck slide itself uses the slide-delete tool.
 
         Args:
             name (required): Custom show name.
@@ -1602,7 +1602,7 @@ class _DrawProxy:
         return _result(call_host_tool("handout_master_get"))
 
     def handout_master_move_shape(self, index: int, *, x: int | None = None, y: int | None = None, width: int | None = None, height: int | None = None) -> _Item:
-        """Move and/or resize the handout master shape at `index` (see handout_master_get). Omitted x/y/width/height keep current values; width/height must be positive.
+        """Move and/or resize the handout master shape at `index` (read its current geometry first). Omitted x/y/width/height keep current values; width/height must be positive.
 
         Args:
             index (required): 0-based shape index on the handout master page.
@@ -1614,7 +1614,7 @@ class _DrawProxy:
         return _result(call_host_tool("handout_master_move_shape", index=index, x=x, y=y, width=width, height=height))
 
     def handout_master_remove_shape(self, index: int) -> _Item:
-        """Remove the handout master shape at `index` (see handout_master_get). LibreOffice may refuse removing built-in placeholders.
+        """Remove the handout master shape at `index`. LibreOffice may refuse removing built-in placeholders.
 
         Args:
             index (required): 0-based shape index on the handout master page.
@@ -1814,7 +1814,7 @@ class _DrawProxy:
         return _result(call_host_tool("ole_shape_get", shape=shape, page=page))
 
     def ole_shape_insert(self, clsid: str, x: int, y: int, width: int, height: int, *, page: int | None = None, name: str | None = None) -> _Item:
-        """Insert an embedded OLE object (OLE2Shape) on a Draw/Impress page (x/y/width/height in 1/100 mm), created empty from the given CLSID: 'chart' or 'math' presets, or any GUID. The embedded model starts empty — configure charts with the chart tools and formulas with math_insert; move/resize with shape_upsert(edit) and delete with shape_delete. Unknown CLSIDs fail at assignment.
+        """Insert an embedded OLE object (OLE2Shape) on a Draw/Impress page (x/y/width/height in 1/100 mm), created empty from the given CLSID: 'chart' or 'math' presets, or any GUID. The embedded model starts empty — configure charts with the chart tools and formulas with the math insert tool; move/resize with shape_upsert(edit) and delete with shape_delete. Unknown CLSIDs fail at assignment.
 
         Args:
             clsid (required): 'chart', 'math', or a GUID (8-4-4-4-12 hex) naming the embedded-object server.
@@ -1846,7 +1846,7 @@ class _DrawProxy:
         return _result(call_host_tool("shape3d_create", kind=kind, page=page, name=name, size=size, position=position, depth=depth, polygon=polygon, end_angle=end_angle, horizontal_segments=horizontal_segments, vertical_segments=vertical_segments, into_scene=into_scene))
 
     def slideshow_configure(self, *, custom_show: str | None = None, is_endless: bool | None = None, allow_animations: bool | None = None, is_full_screen: bool | None = None, is_mouse_visible: bool | None = None, is_always_on_top: bool | None = None, is_automatic: bool | None = None, is_show_all: bool | None = None, is_show_logo: bool | None = None, is_transition_on_click: bool | None = None, use_pen: bool | None = None, start_with_navigator: bool | None = None) -> _Item:
-        """Set slide show settings on the document's presentation object: custom_show (name of a custom presentation from custom_presentation_list), or boolean flags is_endless, allow_animations, is_full_screen, is_mouse_visible, is_always_on_top, is_automatic, is_show_all, is_show_logo, is_transition_on_click, use_pen, start_with_navigator. Returns the settings after applying.
+        """Set slide show settings on the document's presentation object: custom_show (name of a custom presentation from the custom-presentation list), or boolean flags is_endless, allow_animations, is_full_screen, is_mouse_visible, is_always_on_top, is_automatic, is_show_all, is_show_logo, is_transition_on_click, use_pen, start_with_navigator. Returns the settings after applying.
 
         Args:
             custom_show (optional): Name of the custom presentation to play ('' clears it).
@@ -1868,7 +1868,7 @@ class _DrawProxy:
         """Start this document's slide show (from the first slide, or `first_page`). Requires a visible Impress window: headless documents abort LibreOffice on start, so the tool refuses when no top window is active. Configure playback with slideshow_configure first. Fails when a show is already running.
 
         Args:
-            first_page (optional): 0-based index of the slide to start from; omitted starts at the first slide.
+            first_page (optional): 0-based page/slide index (the user's page 2 is first_page=1). Omitted starts at the first slide.
         """
         return _result(call_host_tool("slideshow_start", first_page=first_page))
 
@@ -1917,7 +1917,7 @@ class _FieldProxy:
         return _result(call_host_tool("field_delete", ids=ids, snapshot=snapshot))
 
     def insert(self, field: str, *, properties: dict[str, Any] | None = None, target: str | None = None, old_content: str | None = None, case_sensitive: bool | None = None) -> _Item:
-        """Insert a text field at the specified target position. Use target='beginning', 'end', or 'selection' to insert at those positions. Use target='search' with old_content to find and replace text. Supports native LibreOffice field types: 'PageNumber', 'PageCount', 'DateTime', 'Author', 'FileName', 'WordCount', 'CharacterCount', 'ParagraphCount', 'TableCount', 'GraphicObjectCount', 'EmbeddedObjectCount', 'Annotation', 'ConditionalText' (Condition, TrueContent, FalseContent), 'SetExpression' (VariableName + Content; creates or reuses the variable master), 'GetExpression' (Content names an existing SetExpression variable), 'User' (Name + Content, or IsExpression/Value; creates or reuses the fieldmaster.User), 'DatabaseNextSet', 'DatabaseNumberOfSet', 'DatabaseSetNumber', 'DatabaseName' (DataBaseName/DataTableName/DataCommandType plus Condition or SetNumber). Database merge fields use mail_merge_insert_field.
+        """Insert a text field at the specified target position. Use target='beginning', 'end', or 'selection' to insert at those positions. Use target='search' with old_content to find and replace text. Supports native LibreOffice field types: 'PageNumber', 'PageCount', 'DateTime', 'Author', 'FileName', 'WordCount', 'CharacterCount', 'ParagraphCount', 'TableCount', 'GraphicObjectCount', 'EmbeddedObjectCount', 'Annotation', 'ConditionalText' (Condition, TrueContent, FalseContent), 'SetExpression' (VariableName + Content; creates or reuses the variable master), 'GetExpression' (Content names an existing SetExpression variable), 'User' (Name + Content, or IsExpression/Value; creates or reuses the fieldmaster.User), 'DatabaseNextSet', 'DatabaseNumberOfSet', 'DatabaseSetNumber', 'DatabaseName' (DataBaseName/DataTableName/DataCommandType plus Condition or SetNumber). Database merge fields use the mail-merge field insert tool.
 
         Args:
             field (required): The exact name of the text field service to create, excluding the 'com.sun.star.text.textfield.' prefix. Examples: 'PageNumber', 'ConditionalText', 'SetExpression', 'GetExpression', 'User', 'DatabaseSetNumber'.
@@ -2763,7 +2763,7 @@ class _NavProxy:
         return _result(call_host_tool("nav_list_heading_children", locator=locator, para_index=para_index, bookmark=bookmark, strategy=strategy, depth=depth))
 
     def list_references(self) -> _Item:
-        """List the document's cross-references: every GetReference and SetReference text field with its source name, displayed text, reference_source/field_part codes, and the paragraph it sits in. For a bookmark-sourced GetReference, target_paragraph_index is the paragraph holding the target bookmark (target_missing when the bookmark is gone). Read-only; refresh fields with field_update_all and insert references with field_insert."""
+        """List the document's cross-references: every GetReference and SetReference text field with its source name, displayed text, reference_source/field_part codes, and the paragraph it sits in. For a bookmark-sourced GetReference, target_paragraph_index is the paragraph holding the target bookmark (target_missing when the bookmark is gone). Read-only; refresh fields with the field-update tool and insert references with the field-insert tool."""
         return _result(call_host_tool("nav_list_references"))
 
     def list_revisions(self) -> _Item:
@@ -4016,7 +4016,7 @@ class _StyleProxy:
         return _result(call_host_tool("style_clone", style=style, new_style=new_style, family=family))
 
     def create(self, style: str, *, family: str = 'ParagraphStyles', parent_style: str | None = None, property_updates: dict[str, Any] | None = None, conditional_rules: builtins.list[dict[str, Any]] | None = None) -> _Item:
-        """Create a new paragraph, character, or page style with optional inheritance and property settings. For paragraph styles, you can also define conditional rules mapping contexts (like Table or Header) to other styles. PageStyles creates an empty page style (no property_updates; configure with page_set_style_properties).
+        """Create a new paragraph, character, or page style with optional inheritance and property settings. For paragraph styles, you can also define conditional rules mapping contexts (like Table or Header) to other styles. PageStyles creates an empty page style (no property_updates; configure it afterwards with the page-style-properties tool).
 
         Args:
             style (required): Name of the new style.
