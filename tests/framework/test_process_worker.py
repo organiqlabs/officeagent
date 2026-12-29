@@ -34,6 +34,30 @@ class _Pipe:
             self.events.append(self.name)
 
 
+class _FakeClock:
+    """Mutable monotonic clock: tests advance it at explicit points instead of scripting call counts."""
+
+    def __init__(self, start: float = 1000.0) -> None:
+        self.now = start
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+
+
+def _pack_advancing(clock: _FakeClock, seconds: float):
+    """pack_pickle_frame stand-in that advances *clock* by *seconds* (the pack step spends wall time)."""
+    from plugin.framework.ipc import pack_pickle_frame as _real_pack
+
+    def _pack(payload: Any, *, max_payload_bytes: int) -> bytes:
+        clock.advance(seconds)
+        return _real_pack(payload, max_payload_bytes=max_payload_bytes)
+
+    return _pack
+
+
 _PIPE_UNSET = object()
 
 
@@ -589,7 +613,6 @@ def test_expired_deadline_does_not_write_or_kill(monkeypatch: pytest.MonkeyPatch
     """
     from unittest.mock import MagicMock
 
-    from plugin.framework.child_runtime import Deadline
 
     monkeypatch.setattr(BaseProcessWorker, "respawn", lambda self, timeout_sec=0.0, deadline=None: None)
     worker = BaseProcessWorker(1, "unused.py")
@@ -602,10 +625,12 @@ def test_expired_deadline_does_not_write_or_kill(monkeypatch: pytest.MonkeyPatch
     worker.kill = lambda: killed.append(True)  # type: ignore[method-assign]
     writes: list[object] = []
     monkeypatch.setattr("plugin.framework.warm_child.write_packed_frame_with_timeout", lambda *args, **kwargs: writes.append(args))
-    # The entry check still sees time left, so the live child is kept.
-    # The check before the write is the one that must stop.
-    answers = iter((30.0, None))
-    monkeypatch.setattr(Deadline, "usable", lambda self: next(answers))
+    # The entry check still sees the full 30s budget, so the live child is kept.
+    # Packing then advances the clock past the deadline, so the check before
+    # spawn/write is the one that must stop (no write, no kill).
+    clock = _FakeClock()
+    monkeypatch.setattr("plugin.framework.child_runtime.time.monotonic", clock.monotonic)
+    monkeypatch.setattr("plugin.framework.process_worker.pack_pickle_frame", _pack_advancing(clock, 31.0))
 
     res = worker.execute({"code": "result = 1"}, timeout_sec=30.0)
     assert res.get("code") == "EXECUTION_TIMEOUT"
@@ -1113,15 +1138,9 @@ def test_short_one_second_remainder_does_not_spawn(monkeypatch: pytest.MonkeyPat
     worker.respawn(deadline=clock)
     assert popen_calls == []
 
-    calls = {"n": 0}
-
-    def _moved() -> float:
-        calls["n"] += 1
-        if calls["n"] == 1:
-            return 1000.0
-        return 1000.98
-
-    monkeypatch.setattr("plugin.framework.child_runtime.time.monotonic", _moved)
+    clock = _FakeClock()
+    monkeypatch.setattr("plugin.framework.child_runtime.time.monotonic", clock.monotonic)
+    monkeypatch.setattr("plugin.framework.process_worker.pack_pickle_frame", _pack_advancing(clock, 0.98))
     res = worker.execute({"code": "result = 1"}, timeout_sec=1.0)
     assert res.get("code") == "EXECUTION_TIMEOUT"
     assert popen_calls == []
@@ -1131,15 +1150,9 @@ def test_short_one_second_remainder_does_not_spawn(monkeypatch: pytest.MonkeyPat
 def test_one_second_budget_above_spawn_floor_still_spawns(monkeypatch: pytest.MonkeyPatch) -> None:
     """A 1s budget with 0.5s left still reaches Popen. That case stays usable."""
 
-    calls = {"n": 0}
-
-    def _moved() -> float:
-        calls["n"] += 1
-        if calls["n"] == 1:
-            return 1000.0
-        return 1000.5
-
-    monkeypatch.setattr("plugin.framework.child_runtime.time.monotonic", _moved)
+    clock = _FakeClock()
+    monkeypatch.setattr("plugin.framework.child_runtime.time.monotonic", clock.monotonic)
+    monkeypatch.setattr("plugin.framework.process_worker.pack_pickle_frame", _pack_advancing(clock, 0.5))
     popen_calls: list[object] = []
 
     def _popen(*_args: object, **_kwargs: object) -> object:
