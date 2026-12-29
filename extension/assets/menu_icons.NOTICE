@@ -1,14 +1,10 @@
-Menu & status icons (running_*, stopped_*, python_cell_*)
-===========================================================
-Dev tree only — not shipped in the .oxt (see scripts/build_oxt.py should_exclude).
+Menu & status icons (running_*, stopped_*, python_cell_*, gear_*)
+====================================================================
+SVG masters and PNG renders are dev-only sources (see scripts/build_oxt.py
+should_exclude); the shipped .oxt carries the rendered PNGs.
 
-Regenerate python_cell_*.png:
-  Green rounded frame (#107C41, stroke 2, inset 1.5) + corner square
-  (20% of size at bottom-right) around the centered Hugeicons python glyph
-  (55% of size, #3776AB; lightened #7DA6C8 in *_dark variants) — see
-  hugeicons/hugeicons.NOTICE for the glyph source and full recipe.
-
-Regenerate running_*.png and stopped_*.png (and gear_32.png):
-  Hugeicons glyphs (play, stop, settings-01) from hugeicons/ — see
-  hugeicons/hugeicons.NOTICE for sources, MIT license, colors and sizes. The PNGs are
-  renders of those SVGs (stroke recolored, stroke-width 2), not hand-drawn.
+Regenerate all of them (thin stroke, transparent background, light + _dark
+variants) with: scripts/render_hugeicons.py
+Glyph sources, MIT license, colors and sizes: hugeicons/hugeicons.NOTICE.
+The python_cell frame (green rounded square + corner square) is drawn by
+that script around the centered Hugeicons python glyph.

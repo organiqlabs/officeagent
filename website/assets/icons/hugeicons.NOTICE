@@ -37,21 +37,19 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Rendering recipe (per PNG): transparent background (default), recolor stroke
-#141B34 and stroke-width 1.5 -> 2, set width/height to the target size,
-rasterize 8-bit with ImageMagick. Dark-theme variants ({stem}_{size}_dark.png)
-render python/logo glyphs in white (#FFFFFF) and gear/play/stop inks
-lightened 35% toward white for dark surfaces:
+Rendering: scripts/render_hugeicons.py (from repo root) renders every PNG
+below into ../ (extension) and website/assets/icons/ from these masters:
+transparent background, upstream thin stroke-width 1.5, 8-bit, ImageMagick.
+Dark-theme variants ({stem}_{size}_dark.png) render python/logo glyphs in
+white (#FFFFFF) and gear/play/stop inks lightened 35% toward white:
   gear_32.png      settings-01  #82AEC0  32
   running_{16,24,32,40}.png   play         #4CAF50  same size
   stopped_{16,24,32,40}.png   stop         #D32F2F  same size
   python_{16,24,32,40,48}.png python       #3776AB  same size
   python_cell_{16,24,32,40}.png  python glyph centered in the green frame
-    (see ../menu_icons.NOTICE); _dark variants render the glyph white.
   logo_{24,32}.png, writeragent_{32,48}.png  ai-beautify  #2563A8  same size
   extension_icon.png  ai-beautify  #2563A8  84px glyph centered on 94x84
     (no _dark variant: the mid-tone ink reads on both themes)
-  logo/writeragent _dark variants use white ink (#FFFFFF) like python_dark.
 Brand/product marks (provider logos, logo_*) are NOT Hugeicons;
 see ../provider_logos.NOTICE and ../menu_icons.NOTICE. python_logo.svg is no
 longer a render source (kept as the upstream brand reference).
