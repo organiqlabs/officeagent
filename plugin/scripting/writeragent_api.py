@@ -257,6 +257,10 @@ DOMAIN_TOOLS = {
     "layers": ["layer_create", "layer_delete", "layer_list", "layer_update"],
     "mail_merge": ["mail_merge_insert_field", "mail_merge_list_fields", "mail_merge_list_sources", "mail_merge_register_source", "mail_merge_run"],
     "math": [
+        "math_cell_get",
+        "math_cell_insert",
+        "math_cell_list",
+        "math_cell_update",
         "math_convert_selection",
         "math_hints_get",
         "math_hints_set",
@@ -499,6 +503,10 @@ TOOL_METHODS = {
     "mail_merge_register_source": ("mail_merge", "register_source"),
     "mail_merge_run": ("mail_merge", "run"),
     "manual_read": ("manual", "read"),
+    "math_cell_get": ("math", "cell_get"),
+    "math_cell_insert": ("math", "cell_insert"),
+    "math_cell_list": ("math", "cell_list"),
+    "math_cell_update": ("math", "cell_update"),
     "math_convert_selection": ("math", "convert_selection"),
     "math_hints_get": ("math", "hints_get"),
     "math_hints_set": ("math", "hints_set"),
@@ -3056,6 +3064,44 @@ manual = _ManualProxy()
 
 class _MathProxy:
     """Proxy for math tools."""
+
+    def cell_get(self, shape: int | str, *, sheet: str | None = None) -> _Item:
+        """Read one LibreOffice Math formula object on a Calc sheet (by draw-page index or Name): its StarMath command string, LaTeX form (latex_error when conversion failed), anchor cell, position and size in 1/100 mm. Use math_cell_update to change the formula.
+
+        Args:
+            shape (required): Draw-page index or Name of the Math shape (from math_cell_list).
+            sheet (optional): Sheet name; default is the active sheet.
+        """
+        return _result(call_host_tool("math_cell_get", shape=shape, sheet=sheet))
+
+    def cell_insert(self, formula: str, *, formula_type: str = "latex", cell: str | None = None) -> _Item:
+        """Insert an editable LibreOffice Math formula object on a Calc sheet, anchored to a cell (default A1 on the active sheet). Use formula_type 'latex' (default) or 'mathml'; size is derived from the formula when possible. The shape floats over the grid; the cell text is unchanged. Use math_cell_list to find inserted formulas.
+
+        Args:
+            formula (required): LaTeX or MathML formula text, per formula_type.
+            formula_type (optional): Whether formula is LaTeX (converted via LO) or MathML. One of: latex, mathml.
+            cell (optional): Anchor cell, e.g. B5. A sheet prefix (Sheet2.A1, 'Data Sheet'.B2) targets that sheet without switching the active sheet.
+        """
+        return _result(call_host_tool("math_cell_insert", formula_type=formula_type, formula=formula, cell=cell))
+
+    def cell_list(self, *, sheet: str | None = None) -> _Item:
+        """List every LibreOffice Math formula object on a Calc sheet: draw-page index, name, anchor cell, StarMath, LaTeX form, position and size (1/100 mm) for each. Defaults to the active sheet.
+
+        Args:
+            sheet (optional): Sheet name; default is the active sheet.
+        """
+        return _result(call_host_tool("math_cell_list", sheet=sheet))
+
+    def cell_update(self, shape: int | str, formula: str, *, sheet: str | None = None, formula_type: str = "latex") -> _Item:
+        """Replace the formula of ONE existing LibreOffice Math object on a Calc sheet (by index or Name from math_cell_list): set its Formula from new LaTeX (default) or MathML, then refit the shape size from the new formula's visual area. Anchor cell and position are unchanged.
+
+        Args:
+            shape (required): Draw-page index or Name of the Math shape (from math_cell_list).
+            formula (required): New LaTeX or MathML formula text, per formula_type.
+            sheet (optional): Sheet name; default is the active sheet.
+            formula_type (optional): Whether formula is LaTeX (converted via LO) or MathML. One of: latex, mathml.
+        """
+        return _result(call_host_tool("math_cell_update", shape=shape, sheet=sheet, formula_type=formula_type, formula=formula))
 
     def convert_selection(self, *, display_block: bool | None = None) -> _Item:
         """Convert the currently selected plain LaTeX text into a native editable formula in place, replacing the selection (TexMaths 'Text to LaTeX'). Surrounding $...$ / $$...$$ / \\(...\\) / \\[...\\] delimiters are optional and decide inline vs display unless display_block is passed. The selection must be plain text (a selection containing an embedded object is refused).

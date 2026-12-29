@@ -127,7 +127,7 @@ class ToolCalcChartBase(ToolCalcSpecialBase):
 
 
 class ToolCalcMathBase(ToolCalcSpecialBase):
-    """Calc Math-object domain (``calc_math_insert``/``get``/``list``/``update`` in ``math_insert.py``)."""
+    """Calc Math-object domain (``math_cell_insert``/``get``/``list``/``update`` in ``math_insert.py``)."""
 
     specialized_domain: ClassVar[str | None] = "math"
     specialized_domain_description: ClassVar[str | None] = "Insert, read, list, and update editable LibreOffice Math formulas anchored to cells on a sheet."

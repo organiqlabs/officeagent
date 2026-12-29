@@ -17,12 +17,12 @@ from tests.draw.draw_tool_helpers import settled_shape
 
 @native_test
 @with_native_doc("calc")
-def test_calc_math_insert_get_list_update_uno(ctx: Any, doc: Any) -> None:
+def test_math_cell_insert_get_list_update_uno(ctx: Any, doc: Any) -> None:
     sheet = doc.Sheets.getByIndex(0)
     sheet_name = sheet.getName()
     page = sheet.DrawPage
 
-    inserted = execute_calc_tool(doc, ctx, "calc_math_insert", {"formula": r"\frac{1}{2}", "cell": "B5"})
+    inserted = execute_calc_tool(doc, ctx, "math_cell_insert", {"formula": r"\frac{1}{2}", "cell": "B5"})
     assert inserted["status"] == "ok", inserted
     assert inserted["sheet"] == sheet_name and inserted["cell"] == "B5", inserted
     name = inserted["name"]
@@ -33,17 +33,17 @@ def test_calc_math_insert_get_list_update_uno(ctx: Any, doc: Any) -> None:
     anchor = shape.getPropertyValue("Anchor")
     assert anchor is not None and "B$5" in str(anchor.AbsoluteName), anchor.AbsoluteName
 
-    got = execute_calc_tool(doc, ctx, "calc_math_get", {"shape": name})
+    got = execute_calc_tool(doc, ctx, "math_cell_get", {"shape": name})
     assert got["status"] == "ok" and got["name"] == name and got["index"] == inserted["index"], got
     assert got["sheet"] == sheet_name and "B$5" in got["cell"], got
     assert "frac" in got["starmath"], got
     assert got["latex"] and "frac" in got["latex"], got
     assert got["width"] > 0 and got["height"] > 0, got
 
-    by_index = execute_calc_tool(doc, ctx, "calc_math_get", {"shape": got["index"]})
+    by_index = execute_calc_tool(doc, ctx, "math_cell_get", {"shape": got["index"]})
     assert by_index["name"] == name, by_index
 
-    listed = execute_calc_tool(doc, ctx, "calc_math_list", {})
+    listed = execute_calc_tool(doc, ctx, "math_cell_list", {})
     assert listed["status"] == "ok" and listed["count"] == 1 and listed["formulas"][0]["name"] == name, listed
 
     rect = doc.createInstance("com.sun.star.drawing.RectangleShape")
@@ -52,23 +52,23 @@ def test_calc_math_insert_get_list_update_uno(ctx: Any, doc: Any) -> None:
     rect.setPropertyValue("Name", "PlainRect")
     page.add(rect)
 
-    refused = execute_calc_tool(doc, ctx, "calc_math_get", {"shape": "PlainRect"})
+    refused = execute_calc_tool(doc, ctx, "math_cell_get", {"shape": "PlainRect"})
     assert refused["status"] == "error" and refused["code"] == "NOT_MATH_SHAPE", refused
 
-    bad_update = execute_calc_tool(doc, ctx, "calc_math_update", {"shape": "PlainRect", "formula": "x+1"})
+    bad_update = execute_calc_tool(doc, ctx, "math_cell_update", {"shape": "PlainRect", "formula": "x+1"})
     assert bad_update["status"] == "error" and bad_update["code"] == "NOT_MATH_SHAPE", bad_update
 
     old_height = got["height"]
-    updated = execute_calc_tool(doc, ctx, "calc_math_update", {"shape": name, "formula": r"\frac{a}{\frac{b}{\frac{c}{d}}}"})
+    updated = execute_calc_tool(doc, ctx, "math_cell_update", {"shape": name, "formula": r"\frac{a}{\frac{b}{\frac{c}{d}}}"})
     assert updated["status"] == "ok", updated
     assert "frac" in updated["starmath"], updated
     assert updated["height"] > old_height, (old_height, updated)
     assert "B$5" in updated["cell"], updated
 
-    second = execute_calc_tool(doc, ctx, "calc_math_insert", {"formula": "x + 1", "cell": "A1", "sheet": sheet_name})
+    second = execute_calc_tool(doc, ctx, "math_cell_insert", {"formula": "x + 1", "cell": "A1", "sheet": sheet_name})
     assert second["status"] == "ok" and second["name"] != name, second
 
-    listed = execute_calc_tool(doc, ctx, "calc_math_list", {"sheet": sheet_name})
+    listed = execute_calc_tool(doc, ctx, "math_cell_list", {"sheet": sheet_name})
     assert listed["count"] == 2, listed
 
     mark_windows_math_ole_doc(doc)
@@ -78,8 +78,8 @@ def test_calc_math_insert_get_list_update_uno(ctx: Any, doc: Any) -> None:
 
 @native_test
 @with_native_doc("calc")
-def test_calc_math_insert_bad_cell_inserts_nothing_uno(ctx: Any, doc: Any) -> None:
+def test_math_cell_insert_bad_cell_inserts_nothing_uno(ctx: Any, doc: Any) -> None:
     sheet = doc.Sheets.getByIndex(0)
-    res = execute_calc_tool(doc, ctx, "calc_math_insert", {"formula": "x+1", "cell": "1B5"})
+    res = execute_calc_tool(doc, ctx, "math_cell_insert", {"formula": "x+1", "cell": "1B5"})
     assert res["status"] == "error", res
     assert sheet.DrawPage.getCount() == 0

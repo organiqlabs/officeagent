@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from plugin.framework.tool import ToolContext
 
 _SHEET_PARAM = {"type": "string", "description": "Sheet name; default is the active sheet."}
-_SHAPE_PARAM = {"type": ["integer", "string"], "description": "Draw-page index or Name of the Math shape (from calc_math_list)."}
+_SHAPE_PARAM = {"type": ["integer", "string"], "description": "Draw-page index or Name of the Math shape (from math_cell_list)."}
 
 
 def _convert_math(formula_type: str, formula: str, uno_ctx: Any) -> MathConversionResult | None:
@@ -94,8 +94,8 @@ def _calc_math_entry(sheet: Any, shape: Any, index: Any, batch: MathExportBatch)
 class CalcMathInsert(ToolCalcMathBase):
     """Insert one editable Math formula on a sheet, anchored to a cell."""
 
-    name: str | None = "calc_math_insert"
-    description: str = "Insert an editable LibreOffice Math formula object on a Calc sheet, anchored to a cell (default A1 on the active sheet). Use formula_type 'latex' (default) or 'mathml'; size is derived from the formula when possible. The shape floats over the grid; the cell text is unchanged. Use calc_math_list to find inserted formulas."
+    name: str | None = "math_cell_insert"
+    description: str = "Insert an editable LibreOffice Math formula object on a Calc sheet, anchored to a cell (default A1 on the active sheet). Use formula_type 'latex' (default) or 'mathml'; size is derived from the formula when possible. The shape floats over the grid; the cell text is unchanged. Use math_cell_list to find inserted formulas."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
@@ -158,8 +158,8 @@ class CalcMathInsert(ToolCalcMathBase):
 class CalcMathGet(ToolCalcMathBase):
     """Read one existing Math OLE shape's formula, anchor cell, position and size."""
 
-    name: str | None = "calc_math_get"
-    description: str = "Read one LibreOffice Math formula object on a Calc sheet (by draw-page index or Name): its StarMath command string, LaTeX form (latex_error when conversion failed), anchor cell, position and size in 1/100 mm. Use calc_math_update to change the formula."
+    name: str | None = "math_cell_get"
+    description: str = "Read one LibreOffice Math formula object on a Calc sheet (by draw-page index or Name): its StarMath command string, LaTeX form (latex_error when conversion failed), anchor cell, position and size in 1/100 mm. Use math_cell_update to change the formula."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"shape": _SHAPE_PARAM, "sheet": _SHEET_PARAM}, "required": ["shape"]}
     is_mutation: bool | None = False
 
@@ -177,7 +177,7 @@ class CalcMathGet(ToolCalcMathBase):
 class CalcMathList(ToolCalcMathBase):
     """List all Math OLE shapes on a sheet with their formulas."""
 
-    name: str | None = "calc_math_list"
+    name: str | None = "math_cell_list"
     description: str = "List every LibreOffice Math formula object on a Calc sheet: draw-page index, name, anchor cell, StarMath, LaTeX form, position and size (1/100 mm) for each. Defaults to the active sheet."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"sheet": _SHEET_PARAM}, "required": []}
     is_mutation: bool | None = False
@@ -197,8 +197,8 @@ class CalcMathList(ToolCalcMathBase):
 class CalcMathUpdate(ToolCalcMathBase):
     """Replace one existing Math OLE shape's formula in place and refit its size."""
 
-    name: str | None = "calc_math_update"
-    description: str = "Replace the formula of ONE existing LibreOffice Math object on a Calc sheet (by index or Name from calc_math_list): set its Formula from new LaTeX (default) or MathML, then refit the shape size from the new formula's visual area. Anchor cell and position are unchanged."
+    name: str | None = "math_cell_update"
+    description: str = "Replace the formula of ONE existing LibreOffice Math object on a Calc sheet (by index or Name from math_cell_list): set its Formula from new LaTeX (default) or MathML, then refit the shape size from the new formula's visual area. Anchor cell and position are unchanged."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {

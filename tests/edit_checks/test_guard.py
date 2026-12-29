@@ -135,6 +135,8 @@ LEFT_OUT: dict[LeftOutKey, str] = {
     ("writer", "table_merge_cells"): "to do",
     ("writer", "table_split_cell"): "to do",
     # --- Calc tools without actions yet ("to do") ---------------------------
+    ("calc", "math_cell_insert"): "to do",
+    ("calc", "math_cell_update"): "to do",
     ("calc", "cell_comment_delete"): "to do",
     ("calc", "chart_delete"): "to do",
     ("calc", "chart_upsert"): "to do",
