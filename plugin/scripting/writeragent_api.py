@@ -256,7 +256,7 @@ DOMAIN_TOOLS = {
     "indexes": ["index_add_mark", "index_create", "index_delete_toc_entry", "index_get", "index_insert_toc_entry", "index_list", "index_list_cites", "index_list_toc_entries", "index_refresh_toc_entry", "index_update", "index_update_all"],
     "layers": ["layer_create", "layer_delete", "layer_list", "layer_update"],
     "mail_merge": ["mail_merge_insert_field", "mail_merge_list_fields", "mail_merge_list_sources", "mail_merge_register_source", "mail_merge_run"],
-    "math": ["math_convert_selection", "math_insert", "math_insert_numbered", "math_legacy_convert", "math_legacy_list", "math_list", "math_plot", "math_replace", "math_shape_get", "math_shape_list", "math_shape_update"],
+    "math": ["math_convert_selection", "math_insert", "math_insert_numbered", "math_legacy_convert", "math_legacy_list", "math_list", "math_plot", "math_recompile_all", "math_replace", "math_shape_get", "math_shape_list", "math_shape_update"],
     "page": [
         "page_get_columns",
         "page_get_header_footer_text",
@@ -490,6 +490,7 @@ TOOL_METHODS = {
     "math_legacy_list": ("math", "legacy_list"),
     "math_list": ("math", "list"),
     "math_plot": ("math", "plot"),
+    "math_recompile_all": ("math", "recompile_all"),
     "math_replace": ("math", "replace"),
     "math_run_symbolic": ("math", "run_symbolic"),
     "math_shape_get": ("math", "shape_get"),
@@ -3098,6 +3099,14 @@ class _MathProxy:
             name (optional): Chart name (default: generated).
         """
         return _result(call_host_tool("math_plot", expression=expression, x_min=x_min, x_max=x_max, points=points, chart_type=chart_type, title=title, name=name))
+
+    def recompile_all(self, *, force: bool | None = None) -> _Item:
+        """Batch re-convert all Writer formulas that carry preserved source TeX (see math_list) through the current LaTeX converter, refreshing their StarMath after a converter upgrade. Formulas without preserved TeX are skipped, per-formula failures leave that formula untouched, and unchanged results are not rewritten unless force=true. Body formulas only (headers/footers are not walked); the whole batch is one undo step.
+
+        Args:
+            force (optional): Rewrite even when the reconverted StarMath is identical (default false: only changed formulas are written).
+        """
+        return _result(call_host_tool("math_recompile_all", force=force))
 
     def replace(self, latex: str, *, index: int | None = None, name: str | None = None) -> _Item:
         """Replace the content of ONE existing Math formula object in place. Identify it by index (from math_list) or by embed name — exactly one. latex is the new TeX (delimiters optional; mhchem \\ce{...} expands automatically). The object, its paragraph and inline/display placement stay; only its Formula changes.
