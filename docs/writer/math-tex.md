@@ -636,9 +636,9 @@ For a **second turn** (“edit this equation”), the model needs a **stable, pr
 - **Input** path (TeX / MathML → object) is implemented.
 - **Output** path (object → TeX): **core shipped** via `document_to_content` (`inject_math_tex_into_html` replaces XHTML Writer File `<math>` with `$…$` / `$$…$$`; it does not append a second copy). Round-trip is **lossy**. TeX is converted from the `<math>` already in the XHTML (no hidden Math document per formula); a failed conversion is `<span data-math-export-error="…">StarMath</span>`, never fake `$…$` TeX. The StarMath fallback and the range/selection/header exports share one hidden Math document per export run, and a disposed document raises `DocumentDisposedError` instead of yielding content with formulas dropped. Replace-in-place targeting by index is still backlog.
 
-### Chat `[DOCUMENT CONTENT]` does not inline Math OLE (on purpose)
+### Chat `[DOCUMENT CONTENT]` lists Math formulas after the excerpt (no HTML in chat)
 
-We considered feeding the same HTML as `get_content` (`document_to_content`) into every chat send so the model would see `$…$` without a tool call. **Not done.** Chat still uses cheap plain-text start/end slices in [`get_document_context_for_chat`](../../plugin/doc/document_helpers.py) (`getString` / tracked-deletion-aware portions). Math OLE is **not** characters, so a formula-only paragraph has `Document length` **0** and an empty excerpt. If the document has a Math embed, the excerpt adds a short note: call **`get_content`** to read formulas as TeX.
+We considered feeding the same HTML as `get_content` (`document_to_content`) into every chat send so the model would see `$…$` without a tool call. **Not done** (see the table below). Chat still uses cheap plain-text start/end slices in [`get_document_context_for_chat`](../../plugin/doc/document_helpers.py) (`getString` / tracked-deletion-aware portions). Math OLE is **not** characters, so a formula-only paragraph has `Document length` **0** and an empty excerpt, and the length count still omits every formula. Instead, `_writer_snapshot` appends a **“Math formulas in this document”** appendix (`_writer_math_section`): formulas in document order, capped at 20 formulas and 400 characters each because the snapshot is rebuilt on every send. Preserved source TeX wins; otherwise StarMath converts to TeX through the shared export batch when a component context is available, and without one (or when conversion fails) the formula is listed labeled `(StarMath)` rather than mislabeled as TeX. Formulas past the cap point the model at `math_list` / `get_content`. The appendix gives **content without position**: formulas are not inlined at their anchors and `get_content` remains the positional read. If the appendix cannot be built, a fallback note tells the model to call `get_content`.
 
 **Why we tried HTML-in-chat:** one representation with `apply_content` / `get_content`; math and styles would “just appear.”
 
@@ -651,13 +651,13 @@ We considered feeding the same HTML as `get_content` (`document_to_content`) int
 | **Cost**              | XHTML + flat-ODF `storeToURL` on **every send** (same as a full tool read). Slices are two range `getString`s.                                                                                                                     |
 | **Length vs OLE**     | `CharacterCount` / `getString()` ignore Math objects. HTML length ≠ that count; we do not invent a fake “1 character per formula.”                                                                                                 |
 
-**If we bring HTML-in-chat back**, fix those before swapping the Writer branch:
+**If we bring HTML-in-chat back** to inline formulas at their anchor positions, fix those before swapping the Writer branch:
 
 1. **Windowed HTML:** copy only the start/end (or selection) character ranges into a **hidden temp Writer doc**, then `document_to_content` on **that** — not a full-doc export truncated from byte 0. Preserve OLE in the copy so Math survives.
 2. **Deletions:** either the temp-doc copy must omit tracked deletions the same way as slices, or post-filter XHTML. Do not ship until a UNO test like `test_get_document_context_for_chat_hides_tracked_deletions` still passes with `ctx` on the HTML path.
 3. Keep the 8k cap on the **serialized** HTML, not only on UNO `CharacterCount`.
 
-Until then, telling the model to use `get_content` is enough.
+Until then, the appendix above puts formula content in every send without the HTML costs below.
 
 ---
 
