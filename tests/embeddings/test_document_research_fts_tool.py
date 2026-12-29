@@ -97,7 +97,7 @@ def test_search_nearby_files_does_not_block_main_thread_for_rpc():
         return {"hits": []}
 
     with _patched_fts_env(is_current=False, main_call_side_effect=fake_call, hybrid_kwargs={"side_effect": fake_hybrid_search}) as env:
-        env.collect_open_urls.side_effect = lambda *_a, **_k: (listing_inside_main_call.append(call_depth[0] > 0) or {})
+        env.collect_open_urls.side_effect = lambda *_a, **_k: listing_inside_main_call.append(call_depth[0] > 0) or {}
         env.wakeup.side_effect = lambda *_a, **_k: wakeup_inside_main_call.append(call_depth[0] > 0)
         result = tool.execute(_ctx(), query="web search")
 

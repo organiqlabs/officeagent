@@ -219,6 +219,7 @@ Follow the exact pattern from embeddings:
 - Host calls `run_code_in_user_venv` with a tiny fixed stub:
   ```python
   from plugin.scripting.analysis import run_analysis
+
   result = run_analysis(spec, data, context_hints)
   ```
 - The imported module runs unsandboxed (full `numpy`, `pandas`, `scipy`, `sklearn`, etc.).
@@ -344,15 +345,14 @@ Useful FOSS to pull grouping/KPI/pipeline patterns into future helpers.
 **Default Calc init-script snippet** (paste manually; not auto-injected):
 
 ```python
-from plugin.scripting.analysis import (
-    QuickStats, describe_data, kpi_summary, format_currency, run_analysis,
-)
+from plugin.scripting.analysis import QuickStats, describe_data, kpi_summary, format_currency, run_analysis
 ```
 
 **Host entry:** `run_trusted_analysis(ctx, spec, data, context=...)` or venv stub:
 
 ```python
 from plugin.scripting.analysis import run_analysis
+
 result = run_analysis(spec, data, context)
 ```
 
@@ -397,15 +397,15 @@ _WriterAgent keeps coercion + result shaping; numeric work delegates to the libr
 
 ```python
 {
-  "status": "ok",           # or "error"
-  "helper": "describe_data",
-  "metrics": {...},
-  "columns": [...],         # optional column summaries
-  "tables": [{"name", "columns", "rows", "truncated", "total_rows"}],
-  "flags": [...],
-  "writer_cleanup_hints": {"markdown_table", "bullets"},
-  "metadata": {...},        # coerce metadata (n_rows, numeric_cols, …)
-  "context": {...},         # echoed sheet_name / range_a1 / task_hint when provided
+    "status": "ok",  # or "error"
+    "helper": "describe_data",
+    "metrics": {...},
+    "columns": [...],  # optional column summaries
+    "tables": [{"name", "columns", "rows", "truncated", "total_rows"}],
+    "flags": [...],
+    "writer_cleanup_hints": {"markdown_table", "bullets"},
+    "metadata": {...},  # coerce metadata (n_rows, numeric_cols, …)
+    "context": {...},  # echoed sheet_name / range_a1 / task_hint when provided
 }
 ```
 

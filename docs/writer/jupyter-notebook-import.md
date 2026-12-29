@@ -266,10 +266,7 @@ from com.sun.star.lang import XServiceInfo
 log = logging.getLogger("writeragent.notebook")
 
 IMPL_NAME = "org.extension.writeragent.JupyterNotebookImportFilter"
-_SUPPORTED_SERVICE_NAMES = (
-    "com.sun.star.document.ImportFilter",
-    "com.sun.star.document.ExtendedTypeDetection",
-)
+_SUPPORTED_SERVICE_NAMES = ("com.sun.star.document.ImportFilter", "com.sun.star.document.ExtendedTypeDetection")
 
 
 def _url_from_descriptor(descriptor):
@@ -277,6 +274,7 @@ def _url_from_descriptor(descriptor):
         if prop.Name == "URL":
             return str(prop.Value or "")
     return ""
+
 
 class JupyterNotebookImportFilter(unohelper.Base, XFilter, XImporter, XServiceInfo, XExtendedFilterDetection):
     def __init__(self, ctx):
@@ -319,10 +317,13 @@ class JupyterNotebookImportFilter(unohelper.Base, XFilter, XImporter, XServiceIn
     # XServiceInfo
     def getImplementationName(self):
         return IMPL_NAME
+
     def supportsService(self, ServiceName):
         return ServiceName in self.getSupportedServiceNames()
+
     def getSupportedServiceNames(self):
         return _SUPPORTED_SERVICE_NAMES
+
 
 g_ImplementationHelper = unohelper.ImplementationHelper()
 g_ImplementationHelper.addImplementation(JupyterNotebookImportFilter, IMPL_NAME, _SUPPORTED_SERVICE_NAMES)

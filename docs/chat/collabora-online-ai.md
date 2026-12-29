@@ -243,9 +243,7 @@ PyUNO sketch for unified `name|type` addresses (extend OfficeAgent bookmark/tree
 ```python
 def get_document_link_targets(ctx) -> dict[str, list[str]]:
     doc = ctx.doc
-    targets: dict[str, list[str]] = {
-        "bookmarks": [], "tables": [], "frames": [], "sections": [], "headings": [],
-    }
+    targets: dict[str, list[str]] = {"bookmarks": [], "tables": [], "frames": [], "sections": [], "headings": []}
     if hasattr(doc, "getBookmarks"):
         for name in doc.getBookmarks().getElementNames():
             targets["bookmarks"].append(f"{name}|bookmark")
@@ -278,6 +276,7 @@ Use production **`WriterCompoundUndo`** in [`plugin/doc/compound_undo.py`](../..
 ```python
 from plugin.doc.compound_undo import WriterCompoundUndo
 
+
 def run_ai_batch(ctx, title: str, fn):
     undo = WriterCompoundUndo(ctx.doc, title)
     try:
@@ -309,13 +308,12 @@ Collabora's approved commit path uses formula bar semantics:
 ```python
 from plugin.doc.compound_undo import WriterCompoundUndo
 
+
 def apply_approved_formulas(ctx, pairs: list[tuple[str, str]]) -> None:
     """pairs: [(cell_address, formula), ...] e.g. ('Sheet1.C5', '=SUM(A1:B2')"""
     doc = ctx.doc
     frame = doc.getCurrentController().getFrame()
-    dispatcher = ctx.getServiceManager().createInstanceWithContext(
-        "com.sun.star.frame.DispatchHelper", ctx
-    )
+    dispatcher = ctx.getServiceManager().createInstanceWithContext("com.sun.star.frame.DispatchHelper", ctx)
     undo = WriterCompoundUndo(doc, "OfficeAgent: Set formulas")
     try:
         for cell, formula in pairs:
@@ -334,13 +332,9 @@ def apply_approved_formulas(ctx, pairs: list[tuple[str, str]]) -> None:
 # Collabora: browser commandvalues command=.uno:FormulaDepChain (LibreOfficeKit-only)
 # OfficeAgent: plugin/calc/formula_dep_chain.py::fetch_formula_dep_chain (XFormulaQuery)
 
+
 def build_formula_diagnosis_prompt(dep_chain: dict, cell_address: str, formula: str) -> str:
-    return (
-        f"Analyze this Calc formula error.\n"
-        f"Cell: {cell_address}\nFormula: {formula}\n"
-        f"Dependency chain: {dep_chain}\n"
-        "Suggest a fix using evaluate_formula before set_cell_formula."
-    )
+    return f"Analyze this Calc formula error.\nCell: {cell_address}\nFormula: {formula}\nDependency chain: {dep_chain}\nSuggest a fix using evaluate_formula before set_cell_formula."
 ```
 
 Wire to contextual "Fix with AI" from Calc error UI (Collabora: `helpfixformulaerror`).
@@ -363,11 +357,13 @@ UI-layer hook in chat markdown pipeline (not UNO):
 ```python
 import re
 
-_CELL_LINK = re.compile(r'\[([^\]]+)\]\(cell://([A-Z]{1,3}\d{1,7})\)', re.I)
+_CELL_LINK = re.compile(r"\[([^\]]+)\]\(cell://([A-Z]{1,3}\d{1,7})\)", re.I)
+
 
 def render_calc_cell_refs(markdown: str) -> str:
     """Replace [B2](cell://B2) with UI-specific clickable tokens for sidebar HTML."""
     return _CELL_LINK.sub(r'<span data-cell-ref="\2">\1</span>', markdown)
+
 
 def navigate_to_cell(ctx, address: str) -> None:
     frame = ctx.doc.getCurrentController().getFrame()

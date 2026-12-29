@@ -43,7 +43,7 @@ Both instances implement the following key interfaces:
 
 ```python
 # Create the instance
-note = doc.createInstance("com.sun.star.text.Footnote") # or Endnote
+note = doc.createInstance("com.sun.star.text.Footnote")  # or Endnote
 
 # Optional: set a custom label instead of auto-numbering
 note.setLabel("*")
@@ -61,7 +61,7 @@ note.setString("This is the text at the bottom of the page.")
 footnotes = doc.getFootnotes()
 for i in range(footnotes.getCount()):
     note = footnotes.getByIndex(i)
-    label = note.getLabel() # "" if auto-numbered
+    label = note.getLabel()  # "" if auto-numbered
     text = note.getString()
     print(f"Footnote {i}: [{label}] {text}")
 ```

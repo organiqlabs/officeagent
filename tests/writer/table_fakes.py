@@ -105,7 +105,7 @@ class FakeTable:
         return SimpleNamespace(
             getString=lambda: self._cells.get(name, ""),
             setString=lambda v: self._cells.__setitem__(name, v),
-            getPropertyValue=lambda prop: (self._row_spans.get(name, 1) if prop == "RowSpan" else (name in self._protected if prop == "IsProtected" else (self._anchor_text if prop == "ParentText" else None))),
+            getPropertyValue=lambda prop: self._row_spans.get(name, 1) if prop == "RowSpan" else (name in self._protected if prop == "IsProtected" else (self._anchor_text if prop == "ParentText" else None)),
         )
 
     def getCellByPosition(self, col, row):

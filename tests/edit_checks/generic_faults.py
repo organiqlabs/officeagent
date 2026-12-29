@@ -326,7 +326,7 @@ def _perturb_value(value: Any) -> Iterator[Any]:
         if not value:
             yield {"__fault__": 1}
             return
-        ordered_keys = sorted(value.keys(), key=lambda k: (0 if k == "text" else 1))
+        ordered_keys = sorted(value.keys(), key=lambda k: 0 if k == "text" else 1)
         for key in ordered_keys:
             for val_variant in _perturb_value(value[key]):
                 out = dict(value)

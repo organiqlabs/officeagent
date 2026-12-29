@@ -19,6 +19,7 @@ Skip replacing this with a __getattr__ proxy over DOMAIN_TOOLS: explicit
 per-tool classes are the public script API (IDE jump and types). Change this
 generator if the file is too large; do not slim the generated module by hand.
 """
+
 from __future__ import annotations
 import base64
 import io
@@ -33,6 +34,7 @@ if TYPE_CHECKING:
 WORKFLOW_TASK_PREFIXES = _WORKFLOW_TASK_PREFIXES
 
 from plugin.scripting.host_tool_call import call_host_tool
+
 # wa.color: pure-Python colour helpers that run in the script without a host call.
 from plugin.framework import color  # noqa: F401 — re-exported as wa.color
 
@@ -61,6 +63,7 @@ def _tool_failure(res: Any) -> BaseException:
         code = res.get("code")
         if code == "USER_STOPPED":
             from plugin.framework.ipc import UserStopped  # weight: only needed when cancelled
+
             return UserStopped(msg)
         err = RuntimeError(msg)
         if code is not None:
@@ -192,637 +195,509 @@ def _png_array(item: _Item) -> Any:
     """Decode an image_get result into a writable RGBA uint8 numpy array."""
     import numpy as np  # weight: optional venv packages, loaded only by get_array
     from PIL import Image  # weight: optional venv packages, loaded only by get_array
+
     with Image.open(io.BytesIO(base64.b64decode(item["_mcp_image"]["data"]))) as img:
         return np.array(img.convert("RGBA"))
 
 
-DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
-                    'autotext_delete',
-                    'autotext_get',
-                    'autotext_group_create',
-                    'autotext_group_delete',
-                    'autotext_groups',
-                    'autotext_insert',
-                    'autotext_list'],
-    'bookmarks': [   'bookmark_cleanup',
-                     'bookmark_create',
-                     'bookmark_delete',
-                     'bookmark_get',
-                     'bookmark_list',
-                     'bookmark_rename',
-                     'bookmark_resolve'],
-    'calc': [   'delete_structure',
-                'get_sheet_summary',
-                'insert_html',
-                'insert_structure',
-                'list_functions',
-                'merge_cells',
-                'read_range',
-                'set_style',
-                'write_range'],
-    'cell_comments': ['cell_comment_add', 'cell_comment_delete', 'cell_comment_list'],
-    'charts': ['chart_delete', 'chart_get_info', 'chart_list', 'chart_upsert'],
-    'comments': [   'comment_check_stop',
-                    'comment_delete',
-                    'comment_edit',
-                    'comment_get_workflow',
-                    'comment_list',
-                    'comment_resolve',
-                    'comment_scan_tasks',
-                    'comment_set_workflow'],
-    'conditional_formatting': [   'conditional_formatting_add',
-                                  'conditional_formatting_list',
-                                  'conditional_formatting_remove'],
-    'core': [   'document_export',
-                'document_list_open',
-                'document_macro_list',
-                'document_macro_run',
-                'document_open',
-                'document_redo',
-                'document_save',
-                'document_undo',
-                'image_get',
-                'manual_read',
-                'memory_upsert',
-                'tool_find',
-                'web_research'],
-    'custom_presentations': [   'custom_presentation_add_slide',
-                                'custom_presentation_create',
-                                'custom_presentation_delete',
-                                'custom_presentation_list',
-                                'custom_presentation_remove_slide'],
-    'data_tables': ['data_table_create'],
-    'document': [   'document_get_font_embedding',
-                    'document_get_properties',
-                    'document_set_font_embedding',
-                    'document_set_properties'],
-    'document_management': [   'document_compare',
-                               'document_create_master',
-                               'document_insert_file',
-                               'document_merge',
-                               'document_version_create',
-                               'document_version_list',
-                               'document_version_open'],
-    'draw': [   'design_apply',
-                'design_list',
-                'get_deck_info',
-                'handout_master_add_shape',
-                'handout_master_get',
-                'handout_master_move_shape',
-                'handout_master_remove_shape',
-                'handout_master_set_setup',
-                'placeholder_get_text',
-                'placeholder_list',
-                'placeholder_set_text',
-                'shape_get_tree',
-                'slide_add',
-                'slide_delete',
-                'slide_duplicate',
-                'slide_get_background',
-                'slide_get_page_setup',
-                'slide_list',
-                'slide_move',
-                'slide_read_text',
-                'slide_rename',
-                'slide_search',
-                'slide_set_active',
-                'slide_set_background',
-                'slide_set_page_setup',
-                'slide_set_visible',
-                'slideshow_configure',
-                'slideshow_start',
-                'slideshow_status',
-                'slideshow_stop'],
-    'embedded': ['embedded_insert'],
-    'errors': ['detect_errors', 'evaluate_formula'],
-    'fields': ['field_delete', 'field_insert', 'field_list', 'field_update_all'],
-    'footnotes': [   'footnote_delete',
-                     'footnote_edit',
-                     'footnote_get_settings',
-                     'footnote_insert',
-                     'footnote_list',
-                     'footnote_update_settings'],
-    'forms': [   'form_create',
-                 'form_create_control',
-                 'form_delete_control',
-                 'form_edit_control',
-                 'form_generate',
-                 'form_list_controls'],
-    'graphic_styles': [   'graphic_style_apply',
-                          'graphic_style_create',
-                          'graphic_style_delete',
-                          'graphic_style_get',
-                          'graphic_style_list',
-                          'graphic_style_update'],
-    'headers_footers': ['slide_get_header_footer', 'slide_set_header_footer'],
-    'images': [   'image_crop_and_highlight',
-                  'image_delete',
-                  'image_download',
-                  'image_generate',
-                  'image_get_info',
-                  'image_insert',
-                  'image_list',
-                  'image_list_nearby_files',
-                  'image_replace',
-                  'image_set_properties'],
-    'indexes': [   'index_add_mark',
-                   'index_create',
-                   'index_delete_toc_entry',
-                   'index_get',
-                   'index_insert_toc_entry',
-                   'index_list',
-                   'index_list_cites',
-                   'index_list_toc_entries',
-                   'index_refresh_toc_entry',
-                   'index_update',
-                   'index_update_all'],
-    'layers': ['layer_create', 'layer_delete', 'layer_list', 'layer_update'],
-    'mail_merge': [   'mail_merge_insert_field',
-                      'mail_merge_list_fields',
-                      'mail_merge_list_sources',
-                      'mail_merge_register_source',
-                      'mail_merge_run'],
-    'math': [   'math_insert',
-                'math_list',
-                'math_plot',
-                'math_replace',
-                'math_shape_get',
-                'math_shape_list',
-                'math_shape_update'],
-    'page': [   'page_get_columns',
-                'page_get_header_footer_text',
-                'page_get_style_properties',
-                'page_get_watermark',
-                'page_insert_break',
-                'page_replace_header_footer_text',
-                'page_set_columns',
-                'page_set_header_footer_text',
-                'page_set_picture_watermark',
-                'page_set_style_properties',
-                'page_set_watermark'],
-    'page_comments': ['page_comment_add', 'page_comment_delete', 'page_comment_list'],
-    'pivot_tables': ['pivot_table_create', 'pivot_table_delete', 'pivot_table_list', 'pivot_table_refresh'],
-    'python': ['math_run_symbolic'],
-    'python/sql': ['sql_query_folder'],
-    'ranges': [   'named_range_add',
-                  'named_range_create_from_titles',
-                  'named_range_delete',
-                  'named_range_edit',
-                  'named_range_get_info',
-                  'named_range_list',
-                  'sort_range'],
-    'search': ['replace_cells', 'search_cells'],
-    'sections': [   'section_create',
-                    'section_delete',
-                    'section_get_info',
-                    'section_list',
-                    'section_read',
-                    'section_rename',
-                    'section_set_background',
-                    'section_set_columns',
-                    'section_set_link',
-                    'section_set_margins',
-                    'section_set_numbering',
-                    'section_set_password',
-                    'section_set_protection',
-                    'section_set_visibility'],
-    'shapes': [   'measure_shape_get',
-                  'measure_shape_insert',
-                  'measure_shape_update',
-                  'media_shape_delete',
-                  'media_shape_get',
-                  'media_shape_insert',
-                  'media_shape_playback',
-                  'media_shape_update',
-                  'ole_shape_get',
-                  'ole_shape_insert',
-                  'page_get_info',
-                  'shape3d_create',
-                  'shape_align',
-                  'shape_connect',
-                  'shape_count',
-                  'shape_create_diagram',
-                  'shape_delete',
-                  'shape_delete_many',
-                  'shape_distribute',
-                  'shape_fill_fields',
-                  'shape_get_summary',
-                  'shape_gluepoint_add',
-                  'shape_gluepoint_remove',
-                  'shape_gluepoint_update',
-                  'shape_gluepoints_list',
-                  'shape_group',
-                  'shape_ungroup',
-                  'shape_upsert',
-                  'shape_upsert_many',
-                  'slide_animation_add',
-                  'slide_animation_clear',
-                  'slide_animation_get',
-                  'slide_animation_move',
-                  'slide_animation_set_timing'],
-    'sheets': [   'sheet_apply_filter',
-                  'sheet_clear_filter',
-                  'sheet_copy',
-                  'sheet_create',
-                  'sheet_delete',
-                  'sheet_get_filter',
-                  'sheet_hide',
-                  'sheet_list',
-                  'sheet_move',
-                  'sheet_protect',
-                  'sheet_rename',
-                  'sheet_switch'],
-    'slide_layouts': ['slide_get_layout', 'slide_set_layout'],
-    'slide_masters': ['slide_get_master', 'slide_list_masters', 'slide_set_master'],
-    'slide_transitions': ['slide_get_transition', 'slide_set_transition'],
-    'speaker_notes': ['slide_get_notes', 'slide_set_notes'],
-    'structural': [   'nav_get_heading',
-                      'nav_get_surroundings',
-                      'nav_goto_page',
-                      'nav_list_heading_children',
-                      'nav_list_references',
-                      'nav_list_revisions'],
-    'styles': [   'style_clone',
-                  'style_create',
-                  'style_format_text',
-                  'style_get_info',
-                  'style_import',
-                  'style_list',
-                  'style_update'],
-    'tables': [   'table_delete',
-                  'table_format_cell',
-                  'table_get_cells',
-                  'table_insert',
-                  'table_list',
-                  'table_manage_structure',
-                  'table_merge_cells',
-                  'table_set_cell',
-                  'table_split_cell'],
-    'textframes': ['frame_delete', 'frame_get_info', 'frame_insert', 'frame_list', 'frame_set_properties'],
-    'tracking': ['tracking_list', 'tracking_manage', 'tracking_show', 'tracking_start', 'tracking_stop'],
-    'vision': ['image_extract_structure'],
-    'writer': [   'apply_content',
-                  'apply_style',
-                  'autocorrect_apply',
-                  'comment_add',
-                  'get_content',
-                  'get_tree',
-                  'page_get_objects',
-                  'search',
-                  'set_selection']}
+DOMAIN_TOOLS = {
+    "autotext": ["autotext_create", "autotext_delete", "autotext_get", "autotext_group_create", "autotext_group_delete", "autotext_groups", "autotext_insert", "autotext_list"],
+    "bookmarks": ["bookmark_cleanup", "bookmark_create", "bookmark_delete", "bookmark_get", "bookmark_list", "bookmark_rename", "bookmark_resolve"],
+    "calc": ["delete_structure", "get_sheet_summary", "insert_html", "insert_structure", "list_functions", "merge_cells", "read_range", "set_style", "write_range"],
+    "cell_comments": ["cell_comment_add", "cell_comment_delete", "cell_comment_list"],
+    "charts": ["chart_delete", "chart_get_info", "chart_list", "chart_upsert"],
+    "comments": ["comment_check_stop", "comment_delete", "comment_edit", "comment_get_workflow", "comment_list", "comment_resolve", "comment_scan_tasks", "comment_set_workflow"],
+    "conditional_formatting": ["conditional_formatting_add", "conditional_formatting_list", "conditional_formatting_remove"],
+    "core": ["document_export", "document_list_open", "document_macro_list", "document_macro_run", "document_open", "document_redo", "document_save", "document_undo", "image_get", "manual_read", "memory_upsert", "tool_find", "web_research"],
+    "custom_presentations": ["custom_presentation_add_slide", "custom_presentation_create", "custom_presentation_delete", "custom_presentation_list", "custom_presentation_remove_slide"],
+    "data_tables": ["data_table_create"],
+    "document": ["document_get_font_embedding", "document_get_properties", "document_set_font_embedding", "document_set_properties"],
+    "document_management": ["document_compare", "document_create_master", "document_insert_file", "document_merge", "document_version_create", "document_version_list", "document_version_open"],
+    "draw": [
+        "design_apply",
+        "design_list",
+        "get_deck_info",
+        "handout_master_add_shape",
+        "handout_master_get",
+        "handout_master_move_shape",
+        "handout_master_remove_shape",
+        "handout_master_set_setup",
+        "placeholder_get_text",
+        "placeholder_list",
+        "placeholder_set_text",
+        "shape_get_tree",
+        "slide_add",
+        "slide_delete",
+        "slide_duplicate",
+        "slide_get_background",
+        "slide_get_page_setup",
+        "slide_list",
+        "slide_move",
+        "slide_read_text",
+        "slide_rename",
+        "slide_search",
+        "slide_set_active",
+        "slide_set_background",
+        "slide_set_page_setup",
+        "slide_set_visible",
+        "slideshow_configure",
+        "slideshow_start",
+        "slideshow_status",
+        "slideshow_stop",
+    ],
+    "embedded": ["embedded_insert"],
+    "errors": ["detect_errors", "evaluate_formula"],
+    "fields": ["field_delete", "field_insert", "field_list", "field_update_all"],
+    "footnotes": ["footnote_delete", "footnote_edit", "footnote_get_settings", "footnote_insert", "footnote_list", "footnote_update_settings"],
+    "forms": ["form_create", "form_create_control", "form_delete_control", "form_edit_control", "form_generate", "form_list_controls"],
+    "graphic_styles": ["graphic_style_apply", "graphic_style_create", "graphic_style_delete", "graphic_style_get", "graphic_style_list", "graphic_style_update"],
+    "headers_footers": ["slide_get_header_footer", "slide_set_header_footer"],
+    "images": ["image_crop_and_highlight", "image_delete", "image_download", "image_generate", "image_get_info", "image_insert", "image_list", "image_list_nearby_files", "image_replace", "image_set_properties"],
+    "indexes": ["index_add_mark", "index_create", "index_delete_toc_entry", "index_get", "index_insert_toc_entry", "index_list", "index_list_cites", "index_list_toc_entries", "index_refresh_toc_entry", "index_update", "index_update_all"],
+    "layers": ["layer_create", "layer_delete", "layer_list", "layer_update"],
+    "mail_merge": ["mail_merge_insert_field", "mail_merge_list_fields", "mail_merge_list_sources", "mail_merge_register_source", "mail_merge_run"],
+    "math": ["math_insert", "math_list", "math_plot", "math_replace", "math_shape_get", "math_shape_list", "math_shape_update"],
+    "page": [
+        "page_get_columns",
+        "page_get_header_footer_text",
+        "page_get_style_properties",
+        "page_get_watermark",
+        "page_insert_break",
+        "page_replace_header_footer_text",
+        "page_set_columns",
+        "page_set_header_footer_text",
+        "page_set_picture_watermark",
+        "page_set_style_properties",
+        "page_set_watermark",
+    ],
+    "page_comments": ["page_comment_add", "page_comment_delete", "page_comment_list"],
+    "pivot_tables": ["pivot_table_create", "pivot_table_delete", "pivot_table_list", "pivot_table_refresh"],
+    "python": ["math_run_symbolic"],
+    "python/sql": ["sql_query_folder"],
+    "ranges": ["named_range_add", "named_range_create_from_titles", "named_range_delete", "named_range_edit", "named_range_get_info", "named_range_list", "sort_range"],
+    "search": ["replace_cells", "search_cells"],
+    "sections": [
+        "section_create",
+        "section_delete",
+        "section_get_info",
+        "section_list",
+        "section_read",
+        "section_rename",
+        "section_set_background",
+        "section_set_columns",
+        "section_set_link",
+        "section_set_margins",
+        "section_set_numbering",
+        "section_set_password",
+        "section_set_protection",
+        "section_set_visibility",
+    ],
+    "shapes": [
+        "measure_shape_get",
+        "measure_shape_insert",
+        "measure_shape_update",
+        "media_shape_delete",
+        "media_shape_get",
+        "media_shape_insert",
+        "media_shape_playback",
+        "media_shape_update",
+        "ole_shape_get",
+        "ole_shape_insert",
+        "page_get_info",
+        "shape3d_create",
+        "shape_align",
+        "shape_connect",
+        "shape_count",
+        "shape_create_diagram",
+        "shape_delete",
+        "shape_delete_many",
+        "shape_distribute",
+        "shape_fill_fields",
+        "shape_get_summary",
+        "shape_gluepoint_add",
+        "shape_gluepoint_remove",
+        "shape_gluepoint_update",
+        "shape_gluepoints_list",
+        "shape_group",
+        "shape_ungroup",
+        "shape_upsert",
+        "shape_upsert_many",
+        "slide_animation_add",
+        "slide_animation_clear",
+        "slide_animation_get",
+        "slide_animation_move",
+        "slide_animation_set_timing",
+    ],
+    "sheets": ["sheet_apply_filter", "sheet_clear_filter", "sheet_copy", "sheet_create", "sheet_delete", "sheet_get_filter", "sheet_hide", "sheet_list", "sheet_move", "sheet_protect", "sheet_rename", "sheet_switch"],
+    "slide_layouts": ["slide_get_layout", "slide_set_layout"],
+    "slide_masters": ["slide_get_master", "slide_list_masters", "slide_set_master"],
+    "slide_transitions": ["slide_get_transition", "slide_set_transition"],
+    "speaker_notes": ["slide_get_notes", "slide_set_notes"],
+    "structural": ["nav_get_heading", "nav_get_surroundings", "nav_goto_page", "nav_list_heading_children", "nav_list_references", "nav_list_revisions"],
+    "styles": ["style_clone", "style_create", "style_format_text", "style_get_info", "style_import", "style_list", "style_update"],
+    "tables": ["table_delete", "table_format_cell", "table_get_cells", "table_insert", "table_list", "table_manage_structure", "table_merge_cells", "table_set_cell", "table_split_cell"],
+    "textframes": ["frame_delete", "frame_get_info", "frame_insert", "frame_list", "frame_set_properties"],
+    "tracking": ["tracking_list", "tracking_manage", "tracking_show", "tracking_start", "tracking_stop"],
+    "vision": ["image_extract_structure"],
+    "writer": ["apply_content", "apply_style", "autocorrect_apply", "comment_add", "get_content", "get_tree", "page_get_objects", "search", "set_selection"],
+}
 
-TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
-    'apply_style': ('writer', 'apply_style'),
-    'autocorrect_apply': ('writer', 'autocorrect_apply'),
-    'autotext_create': ('writer', 'autotext_create'),
-    'autotext_delete': ('writer', 'autotext_delete'),
-    'autotext_get': ('writer', 'autotext_get'),
-    'autotext_group_create': ('writer', 'autotext_group_create'),
-    'autotext_group_delete': ('writer', 'autotext_group_delete'),
-    'autotext_groups': ('writer', 'autotext_groups'),
-    'autotext_insert': ('writer', 'autotext_insert'),
-    'autotext_list': ('writer', 'autotext_list'),
-    'bookmark_cleanup': ('bookmark', 'cleanup'),
-    'bookmark_create': ('bookmark', 'create'),
-    'bookmark_delete': ('bookmark', '__delitem__'),
-    'bookmark_get': ('bookmark', '__getitem__'),
-    'bookmark_list': ('bookmark', '__iter__'),
-    'bookmark_rename': ('bookmark', 'rename'),
-    'bookmark_resolve': ('bookmark', 'resolve'),
-    'cell_comment_add': ('cell_comment', 'add'),
-    'cell_comment_delete': ('cell_comment', 'delete'),
-    'cell_comment_list': ('cell_comment', 'list'),
-    'chart_delete': ('chart', 'delete'),
-    'chart_get_info': ('chart', 'get_info'),
-    'chart_list': ('chart', 'list'),
-    'chart_upsert': ('chart', 'upsert'),
-    'comment_add': ('comment', 'add'),
-    'comment_check_stop': ('comment', 'check_stop'),
-    'comment_delete': ('comment', 'delete'),
-    'comment_edit': ('comment', 'edit'),
-    'comment_get_workflow': ('comment', 'get_workflow'),
-    'comment_list': ('comment', 'list'),
-    'comment_resolve': ('comment', 'resolve'),
-    'comment_scan_tasks': ('comment', 'scan_tasks'),
-    'comment_set_workflow': ('comment', 'set_workflow'),
-    'conditional_formatting_add': ('conditional_formatting', 'add'),
-    'conditional_formatting_list': ('conditional_formatting', 'list'),
-    'conditional_formatting_remove': ('conditional_formatting', 'remove'),
-    'custom_presentation_add_slide': ('draw', 'custom_presentation_add_slide'),
-    'custom_presentation_create': ('draw', 'custom_presentation_create'),
-    'custom_presentation_delete': ('draw', 'custom_presentation_delete'),
-    'custom_presentation_list': ('draw', 'custom_presentation_list'),
-    'custom_presentation_remove_slide': ('draw', 'custom_presentation_remove_slide'),
-    'data_table_create': ('calc', 'data_table_create'),
-    'delete_structure': ('calc', 'delete_structure'),
-    'design_apply': ('design', 'apply'),
-    'design_list': ('design', 'list'),
-    'detect_errors': ('calc', 'detect_errors'),
-    'document_compare': ('document', 'compare'),
-    'document_create_master': ('document', 'create_master'),
-    'document_export': ('document', 'export'),
-    'document_get_font_embedding': ('document', 'get_font_embedding'),
-    'document_get_properties': ('document', 'get_properties'),
-    'document_insert_file': ('document', 'insert_file'),
-    'document_list_open': ('document', 'list_open'),
-    'document_macro_list': ('document', 'macro_list'),
-    'document_macro_run': ('document', 'macro_run'),
-    'document_merge': ('document', 'merge'),
-    'document_open': ('document', 'open'),
-    'document_redo': ('document', 'redo'),
-    'document_save': ('document', 'save'),
-    'document_set_font_embedding': ('document', 'set_font_embedding'),
-    'document_set_properties': ('document', 'set_properties'),
-    'document_undo': ('document', 'undo'),
-    'document_version_create': ('document', 'version_create'),
-    'document_version_list': ('document', 'version_list'),
-    'document_version_open': ('document', 'version_open'),
-    'embedded_insert': ('embedded', 'insert'),
-    'evaluate_formula': ('calc', 'evaluate_formula'),
-    'field_delete': ('field', 'delete'),
-    'field_insert': ('field', 'insert'),
-    'field_list': ('field', 'list'),
-    'field_update_all': ('field', 'update_all'),
-    'footnote_delete': ('footnote', 'delete'),
-    'footnote_edit': ('footnote', 'edit'),
-    'footnote_get_settings': ('footnote', 'get_settings'),
-    'footnote_insert': ('footnote', 'insert'),
-    'footnote_list': ('footnote', 'list'),
-    'footnote_update_settings': ('footnote', 'update_settings'),
-    'form_create': ('form', 'create'),
-    'form_create_control': ('form', 'create_control'),
-    'form_delete_control': ('form', 'delete_control'),
-    'form_edit_control': ('form', 'edit_control'),
-    'form_generate': ('form', 'generate'),
-    'form_list_controls': ('form', 'list_controls'),
-    'frame_delete': ('frame', '__delitem__'),
-    'frame_get_info': ('frame', '__getitem__'),
-    'frame_insert': ('frame', 'insert'),
-    'frame_list': ('frame', '__iter__'),
-    'frame_set_properties': ('frame', 'set_properties'),
-    'get_content': ('writer', 'get_content'),
-    'get_deck_info': ('draw', 'get_deck_info'),
-    'get_sheet_summary': ('calc', 'get_sheet_summary'),
-    'get_tree': ('writer', 'get_tree'),
-    'graphic_style_apply': ('draw', 'graphic_style_apply'),
-    'graphic_style_create': ('draw', 'graphic_style_create'),
-    'graphic_style_delete': ('draw', 'graphic_style_delete'),
-    'graphic_style_get': ('draw', 'graphic_style_get'),
-    'graphic_style_list': ('draw', 'graphic_style_list'),
-    'graphic_style_update': ('draw', 'graphic_style_update'),
-    'handout_master_add_shape': ('draw', 'handout_master_add_shape'),
-    'handout_master_get': ('draw', 'handout_master_get'),
-    'handout_master_move_shape': ('draw', 'handout_master_move_shape'),
-    'handout_master_remove_shape': ('draw', 'handout_master_remove_shape'),
-    'handout_master_set_setup': ('draw', 'handout_master_set_setup'),
-    'image_crop_and_highlight': ('image', 'crop_and_highlight'),
-    'image_delete': ('image', 'delete'),
-    'image_download': ('image', 'download'),
-    'image_extract_structure': ('image', 'extract_structure'),
-    'image_generate': ('image', 'generate'),
-    'image_get': ('image', 'get'),
-    'image_get_info': ('image', 'get_info'),
-    'image_insert': ('image', 'insert'),
-    'image_list': ('image', 'list'),
-    'image_list_nearby_files': ('image', 'list_nearby_files'),
-    'image_replace': ('image', 'replace'),
-    'image_set_properties': ('image', 'set_properties'),
-    'index_add_mark': ('index', 'add_mark'),
-    'index_create': ('index', 'create'),
-    'index_delete_toc_entry': ('index', 'delete_toc_entry'),
-    'index_get': ('index', 'get'),
-    'index_insert_toc_entry': ('index', 'insert_toc_entry'),
-    'index_list': ('index', 'list'),
-    'index_list_cites': ('index', 'list_cites'),
-    'index_list_toc_entries': ('index', 'list_toc_entries'),
-    'index_refresh_toc_entry': ('index', 'refresh_toc_entry'),
-    'index_update': ('index', 'update'),
-    'index_update_all': ('index', 'update_all'),
-    'insert_html': ('calc', 'insert_html'),
-    'insert_structure': ('calc', 'insert_structure'),
-    'layer_create': ('draw', 'layer_create'),
-    'layer_delete': ('draw', 'layer_delete'),
-    'layer_list': ('draw', 'layer_list'),
-    'layer_update': ('draw', 'layer_update'),
-    'list_functions': ('calc', 'list_functions'),
-    'mail_merge_insert_field': ('mail_merge', 'insert_field'),
-    'mail_merge_list_fields': ('mail_merge', 'list_fields'),
-    'mail_merge_list_sources': ('mail_merge', 'list_sources'),
-    'mail_merge_register_source': ('mail_merge', 'register_source'),
-    'mail_merge_run': ('mail_merge', 'run'),
-    'manual_read': ('manual', 'read'),
-    'math_insert': ('math', 'insert'),
-    'math_list': ('math', 'list'),
-    'math_plot': ('math', 'plot'),
-    'math_replace': ('math', 'replace'),
-    'math_run_symbolic': ('math', 'run_symbolic'),
-    'math_shape_get': ('math', 'shape_get'),
-    'math_shape_list': ('math', 'shape_list'),
-    'math_shape_update': ('math', 'shape_update'),
-    'measure_shape_get': ('draw', 'measure_shape_get'),
-    'measure_shape_insert': ('draw', 'measure_shape_insert'),
-    'measure_shape_update': ('draw', 'measure_shape_update'),
-    'media_shape_delete': ('draw', 'media_shape_delete'),
-    'media_shape_get': ('draw', 'media_shape_get'),
-    'media_shape_insert': ('draw', 'media_shape_insert'),
-    'media_shape_playback': ('draw', 'media_shape_playback'),
-    'media_shape_update': ('draw', 'media_shape_update'),
-    'memory_upsert': ('memory', 'upsert'),
-    'merge_cells': ('calc', 'merge_cells'),
-    'named_range_add': ('named_range', 'add'),
-    'named_range_create_from_titles': ('named_range', 'create_from_titles'),
-    'named_range_delete': ('named_range', 'delete'),
-    'named_range_edit': ('named_range', 'edit'),
-    'named_range_get_info': ('named_range', 'get_info'),
-    'named_range_list': ('named_range', 'list'),
-    'nav_get_heading': ('nav', 'get_heading'),
-    'nav_get_surroundings': ('nav', 'get_surroundings'),
-    'nav_goto_page': ('nav', 'goto_page'),
-    'nav_list_heading_children': ('nav', 'list_heading_children'),
-    'nav_list_references': ('nav', 'list_references'),
-    'nav_list_revisions': ('nav', 'list_revisions'),
-    'ole_shape_get': ('draw', 'ole_shape_get'),
-    'ole_shape_insert': ('draw', 'ole_shape_insert'),
-    'page_comment_add': ('page_comment', 'add'),
-    'page_comment_delete': ('page_comment', 'delete'),
-    'page_comment_list': ('page_comment', 'list'),
-    'page_get_columns': ('page', 'get_columns'),
-    'page_get_header_footer_text': ('page', 'get_header_footer_text'),
-    'page_get_info': ('page', 'get_info'),
-    'page_get_objects': ('page', 'get_objects'),
-    'page_get_style_properties': ('page', 'get_style_properties'),
-    'page_get_watermark': ('page', 'get_watermark'),
-    'page_insert_break': ('page', 'insert_break'),
-    'page_replace_header_footer_text': ('page', 'replace_header_footer_text'),
-    'page_set_columns': ('page', 'set_columns'),
-    'page_set_header_footer_text': ('page', 'set_header_footer_text'),
-    'page_set_picture_watermark': ('page', 'set_picture_watermark'),
-    'page_set_style_properties': ('page', 'set_style_properties'),
-    'page_set_watermark': ('page', 'set_watermark'),
-    'pivot_table_create': ('pivot_table', 'create'),
-    'pivot_table_delete': ('pivot_table', '__delitem__'),
-    'pivot_table_list': ('pivot_table', '__iter__'),
-    'pivot_table_refresh': ('pivot_table', 'refresh'),
-    'placeholder_get_text': ('placeholder', 'get_text'),
-    'placeholder_list': ('placeholder', 'list'),
-    'placeholder_set_text': ('placeholder', 'set_text'),
-    'read_range': ('calc', 'read_range'),
-    'replace_cells': ('calc', 'replace_cells'),
-    'search': ('writer', 'search'),
-    'search_cells': ('calc', 'search_cells'),
-    'section_create': ('section', 'create'),
-    'section_delete': ('section', '__delitem__'),
-    'section_get_info': ('section', '__getitem__'),
-    'section_list': ('section', '__iter__'),
-    'section_read': ('section', 'read'),
-    'section_rename': ('section', 'rename'),
-    'section_set_background': ('section', 'set_background'),
-    'section_set_columns': ('section', 'set_columns'),
-    'section_set_link': ('section', 'set_link'),
-    'section_set_margins': ('section', 'set_margins'),
-    'section_set_numbering': ('section', 'set_numbering'),
-    'section_set_password': ('section', 'set_password'),
-    'section_set_protection': ('section', 'set_protection'),
-    'section_set_visibility': ('section', 'set_visibility'),
-    'set_selection': ('writer', 'set_selection'),
-    'set_style': ('calc', 'set_style'),
-    'shape3d_create': ('draw', 'shape3d_create'),
-    'shape_align': ('shape', 'align'),
-    'shape_connect': ('shape', 'connect'),
-    'shape_count': ('shape', 'count'),
-    'shape_create_diagram': ('shape', 'create_diagram'),
-    'shape_delete': ('shape', 'delete'),
-    'shape_delete_many': ('shape', 'delete_many'),
-    'shape_distribute': ('shape', 'distribute'),
-    'shape_fill_fields': ('shape', 'fill_fields'),
-    'shape_get_summary': ('shape', 'get_summary'),
-    'shape_get_tree': ('shape', 'get_tree'),
-    'shape_gluepoint_add': ('shape', 'gluepoint_add'),
-    'shape_gluepoint_remove': ('shape', 'gluepoint_remove'),
-    'shape_gluepoint_update': ('shape', 'gluepoint_update'),
-    'shape_gluepoints_list': ('shape', 'gluepoints_list'),
-    'shape_group': ('shape', 'group'),
-    'shape_ungroup': ('shape', 'ungroup'),
-    'shape_upsert': ('shape', 'upsert'),
-    'shape_upsert_many': ('shape', 'upsert_many'),
-    'sheet_apply_filter': ('sheet', 'apply_filter'),
-    'sheet_clear_filter': ('sheet', 'clear_filter'),
-    'sheet_copy': ('sheet', 'copy'),
-    'sheet_create': ('sheet', 'create'),
-    'sheet_delete': ('sheet', 'delete'),
-    'sheet_get_filter': ('sheet', 'get_filter'),
-    'sheet_hide': ('sheet', 'hide'),
-    'sheet_list': ('sheet', '__iter__'),
-    'sheet_move': ('sheet', 'move'),
-    'sheet_protect': ('sheet', 'protect'),
-    'sheet_rename': ('sheet', 'rename'),
-    'sheet_switch': ('sheet', 'switch'),
-    'slide_add': ('slide', 'add'),
-    'slide_animation_add': ('slide', 'animation_add'),
-    'slide_animation_clear': ('slide', 'animation_clear'),
-    'slide_animation_get': ('slide', 'animation_get'),
-    'slide_animation_move': ('slide', 'animation_move'),
-    'slide_animation_set_timing': ('slide', 'animation_set_timing'),
-    'slide_delete': ('slide', 'delete'),
-    'slide_duplicate': ('slide', 'duplicate'),
-    'slide_get_background': ('slide', 'get_background'),
-    'slide_get_header_footer': ('slide', 'get_header_footer'),
-    'slide_get_layout': ('slide', 'get_layout'),
-    'slide_get_master': ('slide', 'get_master'),
-    'slide_get_notes': ('slide', 'get_notes'),
-    'slide_get_page_setup': ('slide', 'get_page_setup'),
-    'slide_get_transition': ('slide', 'get_transition'),
-    'slide_list': ('slide', 'list'),
-    'slide_list_masters': ('slide', 'list_masters'),
-    'slide_move': ('slide', 'move'),
-    'slide_read_text': ('slide', 'read_text'),
-    'slide_rename': ('slide', 'rename'),
-    'slide_search': ('slide', 'search'),
-    'slide_set_active': ('slide', 'set_active'),
-    'slide_set_background': ('slide', 'set_background'),
-    'slide_set_header_footer': ('slide', 'set_header_footer'),
-    'slide_set_layout': ('slide', 'set_layout'),
-    'slide_set_master': ('slide', 'set_master'),
-    'slide_set_notes': ('slide', 'set_notes'),
-    'slide_set_page_setup': ('slide', 'set_page_setup'),
-    'slide_set_transition': ('slide', 'set_transition'),
-    'slide_set_visible': ('slide', 'set_visible'),
-    'slideshow_configure': ('draw', 'slideshow_configure'),
-    'slideshow_start': ('draw', 'slideshow_start'),
-    'slideshow_status': ('draw', 'slideshow_status'),
-    'slideshow_stop': ('draw', 'slideshow_stop'),
-    'sort_range': ('calc', 'sort_range'),
-    'sql_query_folder': ('sql', 'query_folder'),
-    'style_clone': ('style', 'clone'),
-    'style_create': ('style', 'create'),
-    'style_format_text': ('style', 'format_text'),
-    'style_get_info': ('style', 'get_info'),
-    'style_import': ('style', 'import_'),
-    'style_list': ('style', 'list'),
-    'style_update': ('style', 'update'),
-    'table_delete': ('table', 'delete'),
-    'table_format_cell': ('table', 'format_cell'),
-    'table_get_cells': ('table', 'get_cells'),
-    'table_insert': ('table', 'insert'),
-    'table_list': ('table', 'list'),
-    'table_manage_structure': ('table', 'manage_structure'),
-    'table_merge_cells': ('table', 'merge_cells'),
-    'table_set_cell': ('table', 'set_cell'),
-    'table_split_cell': ('table', 'split_cell'),
-    'tool_find': ('tool', 'find'),
-    'tracking_list': ('tracking', 'list'),
-    'tracking_manage': ('tracking', 'manage'),
-    'tracking_show': ('tracking', 'show'),
-    'tracking_start': ('tracking', 'start'),
-    'tracking_stop': ('tracking', 'stop'),
-    'web_research': ('web', 'research'),
-    'write_range': ('calc', 'write_range')}
+TOOL_METHODS = {
+    "apply_content": ("writer", "apply_content"),
+    "apply_style": ("writer", "apply_style"),
+    "autocorrect_apply": ("writer", "autocorrect_apply"),
+    "autotext_create": ("writer", "autotext_create"),
+    "autotext_delete": ("writer", "autotext_delete"),
+    "autotext_get": ("writer", "autotext_get"),
+    "autotext_group_create": ("writer", "autotext_group_create"),
+    "autotext_group_delete": ("writer", "autotext_group_delete"),
+    "autotext_groups": ("writer", "autotext_groups"),
+    "autotext_insert": ("writer", "autotext_insert"),
+    "autotext_list": ("writer", "autotext_list"),
+    "bookmark_cleanup": ("bookmark", "cleanup"),
+    "bookmark_create": ("bookmark", "create"),
+    "bookmark_delete": ("bookmark", "__delitem__"),
+    "bookmark_get": ("bookmark", "__getitem__"),
+    "bookmark_list": ("bookmark", "__iter__"),
+    "bookmark_rename": ("bookmark", "rename"),
+    "bookmark_resolve": ("bookmark", "resolve"),
+    "cell_comment_add": ("cell_comment", "add"),
+    "cell_comment_delete": ("cell_comment", "delete"),
+    "cell_comment_list": ("cell_comment", "list"),
+    "chart_delete": ("chart", "delete"),
+    "chart_get_info": ("chart", "get_info"),
+    "chart_list": ("chart", "list"),
+    "chart_upsert": ("chart", "upsert"),
+    "comment_add": ("comment", "add"),
+    "comment_check_stop": ("comment", "check_stop"),
+    "comment_delete": ("comment", "delete"),
+    "comment_edit": ("comment", "edit"),
+    "comment_get_workflow": ("comment", "get_workflow"),
+    "comment_list": ("comment", "list"),
+    "comment_resolve": ("comment", "resolve"),
+    "comment_scan_tasks": ("comment", "scan_tasks"),
+    "comment_set_workflow": ("comment", "set_workflow"),
+    "conditional_formatting_add": ("conditional_formatting", "add"),
+    "conditional_formatting_list": ("conditional_formatting", "list"),
+    "conditional_formatting_remove": ("conditional_formatting", "remove"),
+    "custom_presentation_add_slide": ("draw", "custom_presentation_add_slide"),
+    "custom_presentation_create": ("draw", "custom_presentation_create"),
+    "custom_presentation_delete": ("draw", "custom_presentation_delete"),
+    "custom_presentation_list": ("draw", "custom_presentation_list"),
+    "custom_presentation_remove_slide": ("draw", "custom_presentation_remove_slide"),
+    "data_table_create": ("calc", "data_table_create"),
+    "delete_structure": ("calc", "delete_structure"),
+    "design_apply": ("design", "apply"),
+    "design_list": ("design", "list"),
+    "detect_errors": ("calc", "detect_errors"),
+    "document_compare": ("document", "compare"),
+    "document_create_master": ("document", "create_master"),
+    "document_export": ("document", "export"),
+    "document_get_font_embedding": ("document", "get_font_embedding"),
+    "document_get_properties": ("document", "get_properties"),
+    "document_insert_file": ("document", "insert_file"),
+    "document_list_open": ("document", "list_open"),
+    "document_macro_list": ("document", "macro_list"),
+    "document_macro_run": ("document", "macro_run"),
+    "document_merge": ("document", "merge"),
+    "document_open": ("document", "open"),
+    "document_redo": ("document", "redo"),
+    "document_save": ("document", "save"),
+    "document_set_font_embedding": ("document", "set_font_embedding"),
+    "document_set_properties": ("document", "set_properties"),
+    "document_undo": ("document", "undo"),
+    "document_version_create": ("document", "version_create"),
+    "document_version_list": ("document", "version_list"),
+    "document_version_open": ("document", "version_open"),
+    "embedded_insert": ("embedded", "insert"),
+    "evaluate_formula": ("calc", "evaluate_formula"),
+    "field_delete": ("field", "delete"),
+    "field_insert": ("field", "insert"),
+    "field_list": ("field", "list"),
+    "field_update_all": ("field", "update_all"),
+    "footnote_delete": ("footnote", "delete"),
+    "footnote_edit": ("footnote", "edit"),
+    "footnote_get_settings": ("footnote", "get_settings"),
+    "footnote_insert": ("footnote", "insert"),
+    "footnote_list": ("footnote", "list"),
+    "footnote_update_settings": ("footnote", "update_settings"),
+    "form_create": ("form", "create"),
+    "form_create_control": ("form", "create_control"),
+    "form_delete_control": ("form", "delete_control"),
+    "form_edit_control": ("form", "edit_control"),
+    "form_generate": ("form", "generate"),
+    "form_list_controls": ("form", "list_controls"),
+    "frame_delete": ("frame", "__delitem__"),
+    "frame_get_info": ("frame", "__getitem__"),
+    "frame_insert": ("frame", "insert"),
+    "frame_list": ("frame", "__iter__"),
+    "frame_set_properties": ("frame", "set_properties"),
+    "get_content": ("writer", "get_content"),
+    "get_deck_info": ("draw", "get_deck_info"),
+    "get_sheet_summary": ("calc", "get_sheet_summary"),
+    "get_tree": ("writer", "get_tree"),
+    "graphic_style_apply": ("draw", "graphic_style_apply"),
+    "graphic_style_create": ("draw", "graphic_style_create"),
+    "graphic_style_delete": ("draw", "graphic_style_delete"),
+    "graphic_style_get": ("draw", "graphic_style_get"),
+    "graphic_style_list": ("draw", "graphic_style_list"),
+    "graphic_style_update": ("draw", "graphic_style_update"),
+    "handout_master_add_shape": ("draw", "handout_master_add_shape"),
+    "handout_master_get": ("draw", "handout_master_get"),
+    "handout_master_move_shape": ("draw", "handout_master_move_shape"),
+    "handout_master_remove_shape": ("draw", "handout_master_remove_shape"),
+    "handout_master_set_setup": ("draw", "handout_master_set_setup"),
+    "image_crop_and_highlight": ("image", "crop_and_highlight"),
+    "image_delete": ("image", "delete"),
+    "image_download": ("image", "download"),
+    "image_extract_structure": ("image", "extract_structure"),
+    "image_generate": ("image", "generate"),
+    "image_get": ("image", "get"),
+    "image_get_info": ("image", "get_info"),
+    "image_insert": ("image", "insert"),
+    "image_list": ("image", "list"),
+    "image_list_nearby_files": ("image", "list_nearby_files"),
+    "image_replace": ("image", "replace"),
+    "image_set_properties": ("image", "set_properties"),
+    "index_add_mark": ("index", "add_mark"),
+    "index_create": ("index", "create"),
+    "index_delete_toc_entry": ("index", "delete_toc_entry"),
+    "index_get": ("index", "get"),
+    "index_insert_toc_entry": ("index", "insert_toc_entry"),
+    "index_list": ("index", "list"),
+    "index_list_cites": ("index", "list_cites"),
+    "index_list_toc_entries": ("index", "list_toc_entries"),
+    "index_refresh_toc_entry": ("index", "refresh_toc_entry"),
+    "index_update": ("index", "update"),
+    "index_update_all": ("index", "update_all"),
+    "insert_html": ("calc", "insert_html"),
+    "insert_structure": ("calc", "insert_structure"),
+    "layer_create": ("draw", "layer_create"),
+    "layer_delete": ("draw", "layer_delete"),
+    "layer_list": ("draw", "layer_list"),
+    "layer_update": ("draw", "layer_update"),
+    "list_functions": ("calc", "list_functions"),
+    "mail_merge_insert_field": ("mail_merge", "insert_field"),
+    "mail_merge_list_fields": ("mail_merge", "list_fields"),
+    "mail_merge_list_sources": ("mail_merge", "list_sources"),
+    "mail_merge_register_source": ("mail_merge", "register_source"),
+    "mail_merge_run": ("mail_merge", "run"),
+    "manual_read": ("manual", "read"),
+    "math_insert": ("math", "insert"),
+    "math_list": ("math", "list"),
+    "math_plot": ("math", "plot"),
+    "math_replace": ("math", "replace"),
+    "math_run_symbolic": ("math", "run_symbolic"),
+    "math_shape_get": ("math", "shape_get"),
+    "math_shape_list": ("math", "shape_list"),
+    "math_shape_update": ("math", "shape_update"),
+    "measure_shape_get": ("draw", "measure_shape_get"),
+    "measure_shape_insert": ("draw", "measure_shape_insert"),
+    "measure_shape_update": ("draw", "measure_shape_update"),
+    "media_shape_delete": ("draw", "media_shape_delete"),
+    "media_shape_get": ("draw", "media_shape_get"),
+    "media_shape_insert": ("draw", "media_shape_insert"),
+    "media_shape_playback": ("draw", "media_shape_playback"),
+    "media_shape_update": ("draw", "media_shape_update"),
+    "memory_upsert": ("memory", "upsert"),
+    "merge_cells": ("calc", "merge_cells"),
+    "named_range_add": ("named_range", "add"),
+    "named_range_create_from_titles": ("named_range", "create_from_titles"),
+    "named_range_delete": ("named_range", "delete"),
+    "named_range_edit": ("named_range", "edit"),
+    "named_range_get_info": ("named_range", "get_info"),
+    "named_range_list": ("named_range", "list"),
+    "nav_get_heading": ("nav", "get_heading"),
+    "nav_get_surroundings": ("nav", "get_surroundings"),
+    "nav_goto_page": ("nav", "goto_page"),
+    "nav_list_heading_children": ("nav", "list_heading_children"),
+    "nav_list_references": ("nav", "list_references"),
+    "nav_list_revisions": ("nav", "list_revisions"),
+    "ole_shape_get": ("draw", "ole_shape_get"),
+    "ole_shape_insert": ("draw", "ole_shape_insert"),
+    "page_comment_add": ("page_comment", "add"),
+    "page_comment_delete": ("page_comment", "delete"),
+    "page_comment_list": ("page_comment", "list"),
+    "page_get_columns": ("page", "get_columns"),
+    "page_get_header_footer_text": ("page", "get_header_footer_text"),
+    "page_get_info": ("page", "get_info"),
+    "page_get_objects": ("page", "get_objects"),
+    "page_get_style_properties": ("page", "get_style_properties"),
+    "page_get_watermark": ("page", "get_watermark"),
+    "page_insert_break": ("page", "insert_break"),
+    "page_replace_header_footer_text": ("page", "replace_header_footer_text"),
+    "page_set_columns": ("page", "set_columns"),
+    "page_set_header_footer_text": ("page", "set_header_footer_text"),
+    "page_set_picture_watermark": ("page", "set_picture_watermark"),
+    "page_set_style_properties": ("page", "set_style_properties"),
+    "page_set_watermark": ("page", "set_watermark"),
+    "pivot_table_create": ("pivot_table", "create"),
+    "pivot_table_delete": ("pivot_table", "__delitem__"),
+    "pivot_table_list": ("pivot_table", "__iter__"),
+    "pivot_table_refresh": ("pivot_table", "refresh"),
+    "placeholder_get_text": ("placeholder", "get_text"),
+    "placeholder_list": ("placeholder", "list"),
+    "placeholder_set_text": ("placeholder", "set_text"),
+    "read_range": ("calc", "read_range"),
+    "replace_cells": ("calc", "replace_cells"),
+    "search": ("writer", "search"),
+    "search_cells": ("calc", "search_cells"),
+    "section_create": ("section", "create"),
+    "section_delete": ("section", "__delitem__"),
+    "section_get_info": ("section", "__getitem__"),
+    "section_list": ("section", "__iter__"),
+    "section_read": ("section", "read"),
+    "section_rename": ("section", "rename"),
+    "section_set_background": ("section", "set_background"),
+    "section_set_columns": ("section", "set_columns"),
+    "section_set_link": ("section", "set_link"),
+    "section_set_margins": ("section", "set_margins"),
+    "section_set_numbering": ("section", "set_numbering"),
+    "section_set_password": ("section", "set_password"),
+    "section_set_protection": ("section", "set_protection"),
+    "section_set_visibility": ("section", "set_visibility"),
+    "set_selection": ("writer", "set_selection"),
+    "set_style": ("calc", "set_style"),
+    "shape3d_create": ("draw", "shape3d_create"),
+    "shape_align": ("shape", "align"),
+    "shape_connect": ("shape", "connect"),
+    "shape_count": ("shape", "count"),
+    "shape_create_diagram": ("shape", "create_diagram"),
+    "shape_delete": ("shape", "delete"),
+    "shape_delete_many": ("shape", "delete_many"),
+    "shape_distribute": ("shape", "distribute"),
+    "shape_fill_fields": ("shape", "fill_fields"),
+    "shape_get_summary": ("shape", "get_summary"),
+    "shape_get_tree": ("shape", "get_tree"),
+    "shape_gluepoint_add": ("shape", "gluepoint_add"),
+    "shape_gluepoint_remove": ("shape", "gluepoint_remove"),
+    "shape_gluepoint_update": ("shape", "gluepoint_update"),
+    "shape_gluepoints_list": ("shape", "gluepoints_list"),
+    "shape_group": ("shape", "group"),
+    "shape_ungroup": ("shape", "ungroup"),
+    "shape_upsert": ("shape", "upsert"),
+    "shape_upsert_many": ("shape", "upsert_many"),
+    "sheet_apply_filter": ("sheet", "apply_filter"),
+    "sheet_clear_filter": ("sheet", "clear_filter"),
+    "sheet_copy": ("sheet", "copy"),
+    "sheet_create": ("sheet", "create"),
+    "sheet_delete": ("sheet", "delete"),
+    "sheet_get_filter": ("sheet", "get_filter"),
+    "sheet_hide": ("sheet", "hide"),
+    "sheet_list": ("sheet", "__iter__"),
+    "sheet_move": ("sheet", "move"),
+    "sheet_protect": ("sheet", "protect"),
+    "sheet_rename": ("sheet", "rename"),
+    "sheet_switch": ("sheet", "switch"),
+    "slide_add": ("slide", "add"),
+    "slide_animation_add": ("slide", "animation_add"),
+    "slide_animation_clear": ("slide", "animation_clear"),
+    "slide_animation_get": ("slide", "animation_get"),
+    "slide_animation_move": ("slide", "animation_move"),
+    "slide_animation_set_timing": ("slide", "animation_set_timing"),
+    "slide_delete": ("slide", "delete"),
+    "slide_duplicate": ("slide", "duplicate"),
+    "slide_get_background": ("slide", "get_background"),
+    "slide_get_header_footer": ("slide", "get_header_footer"),
+    "slide_get_layout": ("slide", "get_layout"),
+    "slide_get_master": ("slide", "get_master"),
+    "slide_get_notes": ("slide", "get_notes"),
+    "slide_get_page_setup": ("slide", "get_page_setup"),
+    "slide_get_transition": ("slide", "get_transition"),
+    "slide_list": ("slide", "list"),
+    "slide_list_masters": ("slide", "list_masters"),
+    "slide_move": ("slide", "move"),
+    "slide_read_text": ("slide", "read_text"),
+    "slide_rename": ("slide", "rename"),
+    "slide_search": ("slide", "search"),
+    "slide_set_active": ("slide", "set_active"),
+    "slide_set_background": ("slide", "set_background"),
+    "slide_set_header_footer": ("slide", "set_header_footer"),
+    "slide_set_layout": ("slide", "set_layout"),
+    "slide_set_master": ("slide", "set_master"),
+    "slide_set_notes": ("slide", "set_notes"),
+    "slide_set_page_setup": ("slide", "set_page_setup"),
+    "slide_set_transition": ("slide", "set_transition"),
+    "slide_set_visible": ("slide", "set_visible"),
+    "slideshow_configure": ("draw", "slideshow_configure"),
+    "slideshow_start": ("draw", "slideshow_start"),
+    "slideshow_status": ("draw", "slideshow_status"),
+    "slideshow_stop": ("draw", "slideshow_stop"),
+    "sort_range": ("calc", "sort_range"),
+    "sql_query_folder": ("sql", "query_folder"),
+    "style_clone": ("style", "clone"),
+    "style_create": ("style", "create"),
+    "style_format_text": ("style", "format_text"),
+    "style_get_info": ("style", "get_info"),
+    "style_import": ("style", "import_"),
+    "style_list": ("style", "list"),
+    "style_update": ("style", "update"),
+    "table_delete": ("table", "delete"),
+    "table_format_cell": ("table", "format_cell"),
+    "table_get_cells": ("table", "get_cells"),
+    "table_insert": ("table", "insert"),
+    "table_list": ("table", "list"),
+    "table_manage_structure": ("table", "manage_structure"),
+    "table_merge_cells": ("table", "merge_cells"),
+    "table_set_cell": ("table", "set_cell"),
+    "table_split_cell": ("table", "split_cell"),
+    "tool_find": ("tool", "find"),
+    "tracking_list": ("tracking", "list"),
+    "tracking_manage": ("tracking", "manage"),
+    "tracking_show": ("tracking", "show"),
+    "tracking_start": ("tracking", "start"),
+    "tracking_stop": ("tracking", "stop"),
+    "web_research": ("web", "research"),
+    "write_range": ("calc", "write_range"),
+}
 
-ARRAY_METHODS = {'image_get': ('image', 'get_array')}
+ARRAY_METHODS = {"image_get": ("image", "get_array")}
 
-__all__ = [   'ARRAY_METHODS',
-    'DOMAIN_TOOLS',
-    'TOOL_METHODS',
-    'WORKFLOW_TASK_PREFIXES',
-    'bookmark',
-    'calc',
-    'cell_comment',
-    'chart',
-    'color',
-    'comment',
-    'conditional_formatting',
-    'design',
-    'document',
-    'draw',
-    'embedded',
-    'field',
-    'footnote',
-    'form',
-    'frame',
-    'get_active_document_type',
-    'image',
-    'index',
-    'mail_merge',
-    'manual',
-    'math',
-    'memory',
-    'named_range',
-    'nav',
-    'page',
-    'page_comment',
-    'pivot_table',
-    'placeholder',
-    'section',
-    'shape',
-    'sheet',
-    'slide',
-    'sql',
-    'style',
-    'table',
-    'tool',
-    'tracking',
-    'web',
-    'writer']
+__all__ = [
+    "ARRAY_METHODS",
+    "DOMAIN_TOOLS",
+    "TOOL_METHODS",
+    "WORKFLOW_TASK_PREFIXES",
+    "bookmark",
+    "calc",
+    "cell_comment",
+    "chart",
+    "color",
+    "comment",
+    "conditional_formatting",
+    "design",
+    "document",
+    "draw",
+    "embedded",
+    "field",
+    "footnote",
+    "form",
+    "frame",
+    "get_active_document_type",
+    "image",
+    "index",
+    "mail_merge",
+    "manual",
+    "math",
+    "memory",
+    "named_range",
+    "nav",
+    "page",
+    "page_comment",
+    "pivot_table",
+    "placeholder",
+    "section",
+    "shape",
+    "sheet",
+    "slide",
+    "sql",
+    "style",
+    "table",
+    "tool",
+    "tracking",
+    "web",
+    "writer",
+]
 
 
 class _BookmarkProxy:
@@ -894,6 +769,7 @@ class _BookmarkProxy:
         name = _require_str_key(name)
         _check_keyed(call_host_tool("bookmark_delete", name=name), name, lambda: call_host_tool("bookmark_list"))
 
+
 bookmark = _BookmarkProxy()
 
 
@@ -932,7 +808,7 @@ class _CalcProxy:
         """
         return _result(call_host_tool("detect_errors", range=range_name))
 
-    def evaluate_formula(self, formula: str, *, cell: str = 'A1') -> _Item:
+    def evaluate_formula(self, formula: str, *, cell: str = "A1") -> _Item:
         """Evaluates a Calc formula on a temporary duplicate sheet and returns the result or error, without modifying the active sheets.
 
         Args:
@@ -987,7 +863,7 @@ class _CalcProxy:
         """
         return _result(call_host_tool("merge_cells", range=range_name, center=center, unmerge=unmerge))
 
-    def read_range(self, range_name: list[str], *, format: str = 'rows') -> _Item:
+    def read_range(self, range_name: list[str], *, format: str = "rows") -> _Item:
         """Reads values from the specified cell range(s). Inspection only — keep ranges small (headers or a few dozen cells). A large dump overloads chat context; oversized reads return a peek plus size only. Row-wise transforms use write_range (fill-down); reductions that spill a small result use =PY into one empty cell outside its data range. Default `format=rows` returns a 2D `rows` array of cell values (ISO 8601 dates/times, `PTnHnMnS` durations, formula errors as display strings) plus sparse `formulas` (including `{=...}` array formulas) and `types` maps only where needed. Use `format=cells` for one object per cell (address, value, formula, type, format_category, format_code). Text cells that write_range would parse as a formula, ISO date/time/duration, or leading apostrophe are returned with a leading apostrophe. `result` has one entry per requested range, in order, even for one range: `{status, range, result: [payload]}`, where payload is the `rows` object or the `cells` grid; an oversized range's entry adds `truncated`, `message`, `hint`, `preview_range`, `row_count`, `column_count`, `cell_count` and optional `column_distincts`.
 
         Args:
@@ -1022,7 +898,25 @@ class _CalcProxy:
         """
         return _result(call_host_tool("search_cells", pattern=pattern, regex=regex, case_sensitive=case_sensitive, max_results=max_results, sheet=sheet, all_sheets=all_sheets))
 
-    def set_style(self, range_name: list[str], *, bold: bool | None = None, italic: bool | None = None, font_size: float | None = None, bg_color: str | int | None = None, font_color: str | int | None = None, h_align: str | None = None, v_align: str | None = None, wrap_text: bool | None = None, border_color: str | int | None = None, border_mode: str | None = None, number_format: str | None = None, column_width_mm: float | None = None, row_height_mm: float | None = None, autofit: str | None = None) -> _Item:
+    def set_style(
+        self,
+        range_name: list[str],
+        *,
+        bold: bool | None = None,
+        italic: bool | None = None,
+        font_size: float | None = None,
+        bg_color: str | int | None = None,
+        font_color: str | int | None = None,
+        h_align: str | None = None,
+        v_align: str | None = None,
+        wrap_text: bool | None = None,
+        border_color: str | int | None = None,
+        border_mode: str | None = None,
+        number_format: str | None = None,
+        column_width_mm: float | None = None,
+        row_height_mm: float | None = None,
+        autofit: str | None = None,
+    ) -> _Item:
         """Applies style and formatting to whole cell(s) or range(s). For mixed formatting inside one cell (e.g. one bold word), use insert_html.
 
         Args:
@@ -1042,7 +936,26 @@ class _CalcProxy:
             row_height_mm (optional): Height of every row the range touches, in millimetres (> 0).
             autofit (optional): Fit whole-column widths and/or row heights to content. Cannot be combined with column_width_mm (columns) or row_height_mm (rows). One of: columns, rows, both.
         """
-        return _result(call_host_tool("set_style", range=range_name, bold=bold, italic=italic, font_size=font_size, bg_color=bg_color, font_color=font_color, h_align=h_align, v_align=v_align, wrap_text=wrap_text, border_color=border_color, border_mode=border_mode, number_format=number_format, column_width_mm=column_width_mm, row_height_mm=row_height_mm, autofit=autofit))
+        return _result(
+            call_host_tool(
+                "set_style",
+                range=range_name,
+                bold=bold,
+                italic=italic,
+                font_size=font_size,
+                bg_color=bg_color,
+                font_color=font_color,
+                h_align=h_align,
+                v_align=v_align,
+                wrap_text=wrap_text,
+                border_color=border_color,
+                border_mode=border_mode,
+                number_format=number_format,
+                column_width_mm=column_width_mm,
+                row_height_mm=row_height_mm,
+                autofit=autofit,
+            )
+        )
 
     def sort_range(self, range_name: list[str], has_header: bool, *, sort_column: int = 0, ascending: bool = True, then_by: list[dict[str, Any]] | None = None) -> _Item:
         """Stable sort of the specified range(s) by one key column, with optional tie-break columns in then_by. Do call sort_range to reorder rows (not rewrite the block with write_range) because hand-written order often leaves labels mid-table. Pick sort_column for the metric to order by (0-based within the range); set ascending=false when largest values should come first. For ties use then_by in the same call instead of a second sort, e.g. Revenue descending then Product A–Z: sort_column=1, ascending=false, then_by=[{"column": 0, "ascending": true}]. Do pass has_header=true when row 1 is labels because otherwise labels sort as values. The result says 'no rows moved' when the key columns were already in that order.
@@ -1066,6 +979,7 @@ class _CalcProxy:
             source (optional): Optional source block to copy (A1 or Sheet.A1). When set, dest range is the paste top-left (or a matching range whose start is used); copied size is the source extent minus rows hidden by a filter; to copy them, clear the filter first via delegate_to_subagent domain='sheets' (sheet_clear_filter). Do not pass values.
         """
         return _result(call_host_tool("write_range", range=range_name, values=values, array=array, source=source))
+
 
 calc = _CalcProxy()
 
@@ -1099,6 +1013,7 @@ class _CellCommentProxy:
             sheet (optional): Sheet name (active sheet if omitted).
         """
         return _result(call_host_tool("cell_comment_list", sheet=sheet))
+
 
 cell_comment = _CellCommentProxy()
 
@@ -1135,7 +1050,33 @@ class _ChartProxy:
         """
         return _result(call_host_tool("chart_list", sheet=sheet, page=page))
 
-    def upsert(self, *, name: str | None = None, sheet: str | None = None, page: int | None = None, data_range: str | None = None, has_header: bool | None = None, headers: builtins.list[str | float] | None = None, rows: builtins.list[builtins.list[Any]] | None = None, chart_type: str | None = None, title: str | None = None, subtitle: str | None = None, is_3d: bool | None = None, rotation_horizontal: int | None = None, rotation_vertical: int | None = None, perspective: int | None = None, stacked: bool | None = None, percent: bool | None = None, x_axis_title: str | None = None, y_axis_title: str | None = None, legend_position: str | None = None, has_legend: bool | None = None, position: str | None = None, bg_color: str | int | None = None, colors: builtins.list[str | int] | None = None) -> _Item:
+    def upsert(
+        self,
+        *,
+        name: str | None = None,
+        sheet: str | None = None,
+        page: int | None = None,
+        data_range: str | None = None,
+        has_header: bool | None = None,
+        headers: builtins.list[str | float] | None = None,
+        rows: builtins.list[builtins.list[Any]] | None = None,
+        chart_type: str | None = None,
+        title: str | None = None,
+        subtitle: str | None = None,
+        is_3d: bool | None = None,
+        rotation_horizontal: int | None = None,
+        rotation_vertical: int | None = None,
+        perspective: int | None = None,
+        stacked: bool | None = None,
+        percent: bool | None = None,
+        x_axis_title: str | None = None,
+        y_axis_title: str | None = None,
+        legend_position: str | None = None,
+        has_legend: bool | None = None,
+        position: str | None = None,
+        bg_color: str | int | None = None,
+        colors: builtins.list[str | int] | None = None,
+    ) -> _Item:
         """Create or update a chart. Omit name to create a new chart (requires chart_type and a data source: data_range on Calc, or headers and rows on Writer/Draw/Impress). When name is set, update that chart if it exists. When it does not exist, create a chart with that name if chart_type and a valid data source are provided; otherwise the chart is not found. If the name is wrong but create fields are present, a new chart is created under that name rather than updating an existing chart — verify the name when editing.
 
         Args:
@@ -1163,7 +1104,35 @@ class _ChartProxy:
             bg_color (optional): Chart area background color (hex: #FF0000 or name: green).
             colors (optional): List of hex/named colors to apply to each data series.
         """
-        return _result(call_host_tool("chart_upsert", name=name, sheet=sheet, page=page, data_range=data_range, has_header=has_header, headers=headers, rows=rows, chart_type=chart_type, title=title, subtitle=subtitle, is_3d=is_3d, rotation_horizontal=rotation_horizontal, rotation_vertical=rotation_vertical, perspective=perspective, stacked=stacked, percent=percent, x_axis_title=x_axis_title, y_axis_title=y_axis_title, legend_position=legend_position, has_legend=has_legend, position=position, bg_color=bg_color, colors=colors))
+        return _result(
+            call_host_tool(
+                "chart_upsert",
+                name=name,
+                sheet=sheet,
+                page=page,
+                data_range=data_range,
+                has_header=has_header,
+                headers=headers,
+                rows=rows,
+                chart_type=chart_type,
+                title=title,
+                subtitle=subtitle,
+                is_3d=is_3d,
+                rotation_horizontal=rotation_horizontal,
+                rotation_vertical=rotation_vertical,
+                perspective=perspective,
+                stacked=stacked,
+                percent=percent,
+                x_axis_title=x_axis_title,
+                y_axis_title=y_axis_title,
+                legend_position=legend_position,
+                has_legend=has_legend,
+                position=position,
+                bg_color=bg_color,
+                colors=colors,
+            )
+        )
+
 
 chart = _ChartProxy()
 
@@ -1171,7 +1140,7 @@ chart = _ChartProxy()
 class _CommentProxy:
     """Proxy for comment tools."""
 
-    def add(self, content: str, *, search: str | None = None, case_sensitive: bool | None = None, occurrence: int = 0, author: str = 'OfficeAgent', parent_name: str | None = None) -> _Item:
+    def add(self, content: str, *, search: str | None = None, case_sensitive: bool | None = None, occurrence: int = 0, author: str = "OfficeAgent", parent_name: str | None = None) -> _Item:
         """Add a comment/annotation. For a new root comment, pass search (and optional occurrence) so the comment SPANS the matched passage. To reply without resolving, pass parent_name (the 'name' from a prior comment_add success, or an existing comment's 'name' as listed by the comments domain); search is not required. Replies nest under that immediate parent (including other replies) and do not mark it resolved — delegate domain='comments' for reply-and-resolve. Use author to sign the comment.
 
         Args:
@@ -1222,7 +1191,7 @@ class _CommentProxy:
         """
         return _result(call_host_tool("comment_list", author_filter=author_filter, start_index=start_index, max_comments=max_comments))
 
-    def resolve(self, name: str, *, resolution: str | None = None, author: str = 'AI') -> _Item:
+    def resolve(self, name: str, *, resolution: str | None = None, author: str = "AI") -> _Item:
         """Resolve a comment with an optional reason. Adds a reply with the resolution text, then marks as resolved.
 
         Args:
@@ -1252,6 +1221,7 @@ class _CommentProxy:
     def __iter__(self) -> Iterator[_Item]:
         """Iterate every comment row lazily, one comment_list call per page (see list)."""
         return _iter_pages("comment_list", "start_index")
+
 
 comment = _CommentProxy()
 
@@ -1291,6 +1261,7 @@ class _ConditionalFormattingProxy:
         """
         return _result(call_host_tool("conditional_formatting_remove", range=range_name, rule_index=rule_index))
 
+
 conditional_formatting = _ConditionalFormattingProxy()
 
 
@@ -1308,6 +1279,7 @@ class _DesignProxy:
     def list(self) -> _Item:
         """List shipped Impress .otp designs from LibreOffice PathSettings template directories (id, name, path, url, look). Read look to choose a design by appearance (dark/tech vs candy/illustrated), not only by name. Use a listed id with design_apply to restyle the open Impress deck. Does not hardcode the install prefix."""
         return _result(call_host_tool("design_list"))
+
 
 design = _DesignProxy()
 
@@ -1358,7 +1330,7 @@ class _DocumentProxy:
         """Read document metadata: title, subject, author, description, keywords, and custom user-defined properties. Internal OfficeAgent product properties are listed by name only."""
         return _result(call_host_tool("document_get_properties"))
 
-    def insert_file(self, *, file_path: str | None = None, file_url: str | None = None, position: str = 'end') -> _Item:
+    def insert_file(self, *, file_path: str | None = None, file_url: str | None = None, position: str = "end") -> _Item:
         """Insert the content of another Writer file into the current document (LibreOffice Insert > Text from File): at the end by default, at the beginning, or replacing the current selection. The inserted content becomes part of this document (no link). One undo step removes the insertion.
 
         Args:
@@ -1376,7 +1348,7 @@ class _DocumentProxy:
         """List the Basic libraries and their modules stored in this document (document_macro_list). A fresh document may have no libraries yet. Python document scripts are not listed."""
         return _result(call_host_tool("document_macro_list"))
 
-    def macro_run(self, module: str, macro: str, *, library: str = 'Standard', args: list[Any] | None = None, confirm: bool = False) -> _Item:
+    def macro_run(self, module: str, macro: str, *, library: str = "Standard", args: list[Any] | None = None, confirm: bool = False) -> _Item:
         """Run a Basic macro stored in this document (library/module/macro, default library Standard). Requires confirm=true on every call: macros are arbitrary code execution, so without it nothing runs and the error names the script. Args are JSON scalars; ByRef results return in the `args` field. Only document Basic macros run (no application/profile macros, no Python document scripts).
 
         Args:
@@ -1422,7 +1394,9 @@ class _DocumentProxy:
         """
         return _result(call_host_tool("document_save", path=path))
 
-    def set_font_embedding(self, *, embed_fonts: bool | None = None, embed_latin_script_fonts: bool | None = None, embed_asian_script_fonts: bool | None = None, embed_complex_script_fonts: bool | None = None, embed_system_fonts: bool | None = None, embed_only_used_fonts: bool | None = None) -> _Item:
+    def set_font_embedding(
+        self, *, embed_fonts: bool | None = None, embed_latin_script_fonts: bool | None = None, embed_asian_script_fonts: bool | None = None, embed_complex_script_fonts: bool | None = None, embed_system_fonts: bool | None = None, embed_only_used_fonts: bool | None = None
+    ) -> _Item:
         """Update font-embedding settings. Pass only the settings to change. embed_fonts turns embedding on/off; the script subset and system-font flags only take effect while embedding is on; embed_only_used_fonts embeds just the fonts the document uses.
 
         Args:
@@ -1433,7 +1407,17 @@ class _DocumentProxy:
             embed_system_fonts (optional): Also embed system fonts.
             embed_only_used_fonts (optional): Embed only the fonts actually used in the document.
         """
-        return _result(call_host_tool("document_set_font_embedding", embed_fonts=embed_fonts, embed_latin_script_fonts=embed_latin_script_fonts, embed_asian_script_fonts=embed_asian_script_fonts, embed_complex_script_fonts=embed_complex_script_fonts, embed_system_fonts=embed_system_fonts, embed_only_used_fonts=embed_only_used_fonts))
+        return _result(
+            call_host_tool(
+                "document_set_font_embedding",
+                embed_fonts=embed_fonts,
+                embed_latin_script_fonts=embed_latin_script_fonts,
+                embed_asian_script_fonts=embed_asian_script_fonts,
+                embed_complex_script_fonts=embed_complex_script_fonts,
+                embed_system_fonts=embed_system_fonts,
+                embed_only_used_fonts=embed_only_used_fonts,
+            )
+        )
 
     def set_properties(self, *, title: str | None = None, subject: str | None = None, author: str | None = None, description: str | None = None, keywords: list[str] | None = None, user_defined: dict[str, Any] | None = None, remove_user_defined: list[str] | None = None) -> _Item:
         """Update document metadata. Pass only fields to change. Empty string clears a built-in text field; an empty keywords array clears keywords. User-defined values must be strings.
@@ -1457,7 +1441,7 @@ class _DocumentProxy:
         """
         return _result(call_host_tool("document_undo", steps=steps))
 
-    def version_create(self, *, comment: str = '') -> _Item:
+    def version_create(self, *, comment: str = "") -> _Item:
         """Save the current Writer document in place and store a local version snapshot (File > Versions > Save) with the given comment. The document must already have a file location (save it first); versions only exist in LibreOffice's own storage formats. Returns the new version row.
 
         Args:
@@ -1476,6 +1460,7 @@ class _DocumentProxy:
             version_index (required): 1-based version index from document_version_list.
         """
         return _result(call_host_tool("document_version_open", version_index=version_index))
+
 
 document = _DocumentProxy()
 
@@ -1683,7 +1668,35 @@ class _DrawProxy:
         """
         return _result(call_host_tool("measure_shape_get", shape=shape, page=page))
 
-    def measure_shape_insert(self, x: int, y: int, width: int, height: int, *, page: int | None = None, name: str | None = None, text: str | None = None, kind: str | None = None, unit: str | None = None, decimal_places: int | None = None, text_auto_angle: bool | None = None, text_auto_angle_view: int | None = None, text_fixed_angle: int | None = None, text_horizontal_position: str | None = None, text_vertical_position: str | None = None, text_rotate90: bool | None = None, text_upside_down: bool | None = None, show_unit: bool | None = None, below_reference_edge: bool | None = None, help_line_1_length: int | None = None, help_line_2_length: int | None = None, help_line_distance: int | None = None, help_line_overhang: int | None = None, line_distance: int | None = None, overhang: int | None = None) -> _Item:
+    def measure_shape_insert(
+        self,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        *,
+        page: int | None = None,
+        name: str | None = None,
+        text: str | None = None,
+        kind: str | None = None,
+        unit: str | None = None,
+        decimal_places: int | None = None,
+        text_auto_angle: bool | None = None,
+        text_auto_angle_view: int | None = None,
+        text_fixed_angle: int | None = None,
+        text_horizontal_position: str | None = None,
+        text_vertical_position: str | None = None,
+        text_rotate90: bool | None = None,
+        text_upside_down: bool | None = None,
+        show_unit: bool | None = None,
+        below_reference_edge: bool | None = None,
+        help_line_1_length: int | None = None,
+        help_line_2_length: int | None = None,
+        help_line_distance: int | None = None,
+        help_line_overhang: int | None = None,
+        line_distance: int | None = None,
+        overhang: int | None = None,
+    ) -> _Item:
         """Insert a measure (dimension-line) shape measuring its own box: x/y/width/height in 1/100 mm, plus optional kind/unit/decimal_places/label placement and help-line lengths. All measure options default to LibreOffice's when omitted; the result reports the effective values. Optional text overrides the measured label.
 
         Args:
@@ -1713,9 +1726,62 @@ class _DrawProxy:
             line_distance (optional): Dimension-line distance to the measured edge, 1/100 mm.
             overhang (optional): Dimension-line overhang past the help lines, 1/100 mm.
         """
-        return _result(call_host_tool("measure_shape_insert", page=page, x=x, y=y, width=width, height=height, name=name, text=text, kind=kind, unit=unit, decimal_places=decimal_places, text_auto_angle=text_auto_angle, text_auto_angle_view=text_auto_angle_view, text_fixed_angle=text_fixed_angle, text_horizontal_position=text_horizontal_position, text_vertical_position=text_vertical_position, text_rotate90=text_rotate90, text_upside_down=text_upside_down, show_unit=show_unit, below_reference_edge=below_reference_edge, help_line_1_length=help_line_1_length, help_line_2_length=help_line_2_length, help_line_distance=help_line_distance, help_line_overhang=help_line_overhang, line_distance=line_distance, overhang=overhang))
+        return _result(
+            call_host_tool(
+                "measure_shape_insert",
+                page=page,
+                x=x,
+                y=y,
+                width=width,
+                height=height,
+                name=name,
+                text=text,
+                kind=kind,
+                unit=unit,
+                decimal_places=decimal_places,
+                text_auto_angle=text_auto_angle,
+                text_auto_angle_view=text_auto_angle_view,
+                text_fixed_angle=text_fixed_angle,
+                text_horizontal_position=text_horizontal_position,
+                text_vertical_position=text_vertical_position,
+                text_rotate90=text_rotate90,
+                text_upside_down=text_upside_down,
+                show_unit=show_unit,
+                below_reference_edge=below_reference_edge,
+                help_line_1_length=help_line_1_length,
+                help_line_2_length=help_line_2_length,
+                help_line_distance=help_line_distance,
+                help_line_overhang=help_line_overhang,
+                line_distance=line_distance,
+                overhang=overhang,
+            )
+        )
 
-    def measure_shape_update(self, shape: int | str, *, page: int | None = None, text: str | None = None, kind: str | None = None, unit: str | None = None, decimal_places: int | None = None, text_auto_angle: bool | None = None, text_auto_angle_view: int | None = None, text_fixed_angle: int | None = None, text_horizontal_position: str | None = None, text_vertical_position: str | None = None, text_rotate90: bool | None = None, text_upside_down: bool | None = None, show_unit: bool | None = None, below_reference_edge: bool | None = None, help_line_1_length: int | None = None, help_line_2_length: int | None = None, help_line_distance: int | None = None, help_line_overhang: int | None = None, line_distance: int | None = None, overhang: int | None = None) -> _Item:
+    def measure_shape_update(
+        self,
+        shape: int | str,
+        *,
+        page: int | None = None,
+        text: str | None = None,
+        kind: str | None = None,
+        unit: str | None = None,
+        decimal_places: int | None = None,
+        text_auto_angle: bool | None = None,
+        text_auto_angle_view: int | None = None,
+        text_fixed_angle: int | None = None,
+        text_horizontal_position: str | None = None,
+        text_vertical_position: str | None = None,
+        text_rotate90: bool | None = None,
+        text_upside_down: bool | None = None,
+        show_unit: bool | None = None,
+        below_reference_edge: bool | None = None,
+        help_line_1_length: int | None = None,
+        help_line_2_length: int | None = None,
+        help_line_distance: int | None = None,
+        help_line_overhang: int | None = None,
+        line_distance: int | None = None,
+        overhang: int | None = None,
+    ) -> _Item:
         """Update a measure shape's kind, unit, decimal places, label placement, help-line lengths, and/or custom text. At least one change field is required. Delete with shape_delete.
 
         Args:
@@ -1741,7 +1807,32 @@ class _DrawProxy:
             line_distance (optional): Dimension-line distance to the measured edge, 1/100 mm.
             overhang (optional): Dimension-line overhang past the help lines, 1/100 mm.
         """
-        return _result(call_host_tool("measure_shape_update", shape=shape, page=page, text=text, kind=kind, unit=unit, decimal_places=decimal_places, text_auto_angle=text_auto_angle, text_auto_angle_view=text_auto_angle_view, text_fixed_angle=text_fixed_angle, text_horizontal_position=text_horizontal_position, text_vertical_position=text_vertical_position, text_rotate90=text_rotate90, text_upside_down=text_upside_down, show_unit=show_unit, below_reference_edge=below_reference_edge, help_line_1_length=help_line_1_length, help_line_2_length=help_line_2_length, help_line_distance=help_line_distance, help_line_overhang=help_line_overhang, line_distance=line_distance, overhang=overhang))
+        return _result(
+            call_host_tool(
+                "measure_shape_update",
+                shape=shape,
+                page=page,
+                text=text,
+                kind=kind,
+                unit=unit,
+                decimal_places=decimal_places,
+                text_auto_angle=text_auto_angle,
+                text_auto_angle_view=text_auto_angle_view,
+                text_fixed_angle=text_fixed_angle,
+                text_horizontal_position=text_horizontal_position,
+                text_vertical_position=text_vertical_position,
+                text_rotate90=text_rotate90,
+                text_upside_down=text_upside_down,
+                show_unit=show_unit,
+                below_reference_edge=below_reference_edge,
+                help_line_1_length=help_line_1_length,
+                help_line_2_length=help_line_2_length,
+                help_line_distance=help_line_distance,
+                help_line_overhang=help_line_overhang,
+                line_distance=line_distance,
+                overhang=overhang,
+            )
+        )
 
     def media_shape_delete(self, shape: int | str, *, page: int | None = None) -> _Item:
         """Delete a media shape from its page. The linked media file is not touched.
@@ -1827,7 +1918,21 @@ class _DrawProxy:
         """
         return _result(call_host_tool("ole_shape_insert", page=page, clsid=clsid, x=x, y=y, width=width, height=height, name=name))
 
-    def shape3d_create(self, kind: str, *, page: int | None = None, name: str | None = None, size: list[int] | None = None, position: list[int] | None = None, depth: int | None = None, polygon: list[list[int]] | None = None, end_angle: float | None = None, horizontal_segments: int | None = None, vertical_segments: int | None = None, into_scene: str | None = None) -> _Item:
+    def shape3d_create(
+        self,
+        kind: str,
+        *,
+        page: int | None = None,
+        name: str | None = None,
+        size: list[int] | None = None,
+        position: list[int] | None = None,
+        depth: int | None = None,
+        polygon: list[list[int]] | None = None,
+        end_angle: float | None = None,
+        horizontal_segments: int | None = None,
+        vertical_segments: int | None = None,
+        into_scene: str | None = None,
+    ) -> _Item:
         """Create a 3D shape on a Draw/Impress page (all lengths in 1/100 mm, the unit shapes use). cube/sphere take size [w, h, d] and position [x, y, z] (the stored minimum-corner vector); extrude takes a closed `polygon` ([x, y] points) and `depth`; lathe takes a profile `polygon` plus optional end_angle (degrees) and segment counts; polygon takes 3D points [[x, y, z], ...]; scene creates an empty scene for later shapes. With `into_scene` naming an existing scene on the page, the new shape goes into that scene instead of onto the page. Scenes take no size/position.
 
         Args:
@@ -1845,7 +1950,22 @@ class _DrawProxy:
         """
         return _result(call_host_tool("shape3d_create", kind=kind, page=page, name=name, size=size, position=position, depth=depth, polygon=polygon, end_angle=end_angle, horizontal_segments=horizontal_segments, vertical_segments=vertical_segments, into_scene=into_scene))
 
-    def slideshow_configure(self, *, custom_show: str | None = None, is_endless: bool | None = None, allow_animations: bool | None = None, is_full_screen: bool | None = None, is_mouse_visible: bool | None = None, is_always_on_top: bool | None = None, is_automatic: bool | None = None, is_show_all: bool | None = None, is_show_logo: bool | None = None, is_transition_on_click: bool | None = None, use_pen: bool | None = None, start_with_navigator: bool | None = None) -> _Item:
+    def slideshow_configure(
+        self,
+        *,
+        custom_show: str | None = None,
+        is_endless: bool | None = None,
+        allow_animations: bool | None = None,
+        is_full_screen: bool | None = None,
+        is_mouse_visible: bool | None = None,
+        is_always_on_top: bool | None = None,
+        is_automatic: bool | None = None,
+        is_show_all: bool | None = None,
+        is_show_logo: bool | None = None,
+        is_transition_on_click: bool | None = None,
+        use_pen: bool | None = None,
+        start_with_navigator: bool | None = None,
+    ) -> _Item:
         """Set slide show settings on the document's presentation object: custom_show (name of a custom presentation from the custom-presentation list), or boolean flags is_endless, allow_animations, is_full_screen, is_mouse_visible, is_always_on_top, is_automatic, is_show_all, is_show_logo, is_transition_on_click, use_pen, start_with_navigator. Returns the settings after applying.
 
         Args:
@@ -1862,7 +1982,23 @@ class _DrawProxy:
             use_pen (optional):
             start_with_navigator (optional):
         """
-        return _result(call_host_tool("slideshow_configure", custom_show=custom_show, is_endless=is_endless, allow_animations=allow_animations, is_full_screen=is_full_screen, is_mouse_visible=is_mouse_visible, is_always_on_top=is_always_on_top, is_automatic=is_automatic, is_show_all=is_show_all, is_show_logo=is_show_logo, is_transition_on_click=is_transition_on_click, use_pen=use_pen, start_with_navigator=start_with_navigator))
+        return _result(
+            call_host_tool(
+                "slideshow_configure",
+                custom_show=custom_show,
+                is_endless=is_endless,
+                allow_animations=allow_animations,
+                is_full_screen=is_full_screen,
+                is_mouse_visible=is_mouse_visible,
+                is_always_on_top=is_always_on_top,
+                is_automatic=is_automatic,
+                is_show_all=is_show_all,
+                is_show_logo=is_show_logo,
+                is_transition_on_click=is_transition_on_click,
+                use_pen=use_pen,
+                start_with_navigator=start_with_navigator,
+            )
+        )
 
     def slideshow_start(self, *, first_page: int | None = None) -> _Item:
         """Start this document's slide show (from the first slide, or `first_page`). Requires a visible Impress window: headless documents abort LibreOffice on start, so the tool refuses when no top window is active. Configure playback with slideshow_configure first. Fails when a show is already running.
@@ -1879,6 +2015,7 @@ class _DrawProxy:
     def slideshow_stop(self) -> _Item:
         """Stop this document's slide show. Safe to call when no show is running."""
         return _result(call_host_tool("slideshow_stop"))
+
 
 draw = _DrawProxy()
 
@@ -1900,6 +2037,7 @@ class _EmbeddedProxy:
             case_sensitive (optional): For target='search': Omit to match exact case first and ignore case only when nothing matches; true or false forces that mode.
         """
         return _result(call_host_tool("embedded_insert", object_type=object_type, data=data, name=name, width=width, height=height, target=target, old_content=old_content, case_sensitive=case_sensitive))
+
 
 embedded = _EmbeddedProxy()
 
@@ -1935,6 +2073,7 @@ class _FieldProxy:
     def update_all(self) -> _Item:
         """Refresh all text fields (dates, page numbers, cross-references). Call after changes that affect computed fields."""
         return _result(call_host_tool("field_update_all"))
+
 
 field = _FieldProxy()
 
@@ -2000,6 +2139,7 @@ class _FootnoteProxy:
         """
         return _result(call_host_tool("footnote_update_settings", note=note, properties=properties))
 
+
 footnote = _FootnoteProxy()
 
 
@@ -2014,7 +2154,24 @@ class _FormProxy:
         """
         return _result(call_host_tool("form_create", fields=fields))
 
-    def create_control(self, control: str, name: str, *, label: str | None = None, group_name: str | None = None, items: list[str] | str | None = None, placeholder: str | None = None, default_value: str | None = None, width: int | None = None, height: int | None = None, page: int | None = None, data_source_name: str | None = None, command: str | None = None, command_type: str | None = None, data_field: str | None = None) -> _Item:
+    def create_control(
+        self,
+        control: str,
+        name: str,
+        *,
+        label: str | None = None,
+        group_name: str | None = None,
+        items: list[str] | str | None = None,
+        placeholder: str | None = None,
+        default_value: str | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        page: int | None = None,
+        data_source_name: str | None = None,
+        command: str | None = None,
+        command_type: str | None = None,
+        data_field: str | None = None,
+    ) -> _Item:
         """Create one live LibreOffice form widget (checkbox, text field, radio, date, combobox, list box, or button) because the user asked for an interactive ControlShape. Writer: anchored As Character at the cursor. Optional database binding via data_source_name/command/command_type (parent form DataForm) and data_field (control column), on Writer, Calc, and Draw/Impress. Calc: stacked on the active sheet draw page. Draw/Impress: stacked on the active page (or page=). Do not use this to fill paper-form blanks (empty TextShapes) — those are shape_fill_fields / shape_upsert targets.
 
         Args:
@@ -2033,7 +2190,25 @@ class _FormProxy:
             command_type (optional): How command is interpreted: 'table' (0), 'query' (1), or 'command' (2). One of: table, query, command.
             data_field (optional): Database column bound to this control (UNO DataField). BoundField is read-only and cannot be set; empty clears it.
         """
-        return _result(call_host_tool("form_create_control", control=control, label=label, name=name, group_name=group_name, items=items, placeholder=placeholder, default_value=default_value, width=width, height=height, page=page, data_source_name=data_source_name, command=command, command_type=command_type, data_field=data_field))
+        return _result(
+            call_host_tool(
+                "form_create_control",
+                control=control,
+                label=label,
+                name=name,
+                group_name=group_name,
+                items=items,
+                placeholder=placeholder,
+                default_value=default_value,
+                width=width,
+                height=height,
+                page=page,
+                data_source_name=data_source_name,
+                command=command,
+                command_type=command_type,
+                data_field=data_field,
+            )
+        )
 
     def delete_control(self, *, index: int | None = None, name: str | None = None, page: int | None = None) -> _Item:
         """Delete a live form widget by name (preferred) or draw-page index. Writer/Calc/Draw/Impress. Index shifts when non-controls sit between widgets.
@@ -2045,7 +2220,27 @@ class _FormProxy:
         """
         return _result(call_host_tool("form_delete_control", index=index, name=name, page=page))
 
-    def edit_control(self, *, index: int | None = None, name: str | None = None, new_name: str | None = None, group_name: str | None = None, label: str | None = None, text: str | int | None = None, state: int | str | bool | None = None, items: list[str] | str | None = None, x: int | None = None, y: int | None = None, width: int | None = None, height: int | None = None, page: int | None = None, data_source_name: str | None = None, command: str | None = None, command_type: str | None = None, data_field: str | None = None) -> _Item:
+    def edit_control(
+        self,
+        *,
+        index: int | None = None,
+        name: str | None = None,
+        new_name: str | None = None,
+        group_name: str | None = None,
+        label: str | None = None,
+        text: str | int | None = None,
+        state: int | str | bool | None = None,
+        items: list[str] | str | None = None,
+        x: int | None = None,
+        y: int | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        page: int | None = None,
+        data_source_name: str | None = None,
+        command: str | None = None,
+        command_type: str | None = None,
+        data_field: str | None = None,
+    ) -> _Item:
         """Edit a live form widget by name (preferred) or draw-page index from form_list_controls. Set checkbox/radio State (0/1/2 or yes/no) and text-field Text. For a date field, text is the date (YYYY-MM-DD or DD.MM.YYYY). For a list box, text is the label of the one item to select, or its 0-based index. Blank text clears either. Writer/Calc/Draw/Impress. When index is omitted, name looks up the control; use new_name to rename. When index is passed, name still renames (older callers). Writer database binding: set data_source_name/command/command_type (shared parent form) and data_field (this control); empty strings clear (empty data_source_name also clears command/command_type and data_field unless passed).
 
         Args:
@@ -2067,7 +2262,28 @@ class _FormProxy:
             command_type (optional): How command is interpreted: 'table' (0), 'query' (1), or 'command' (2). One of: table, query, command.
             data_field (optional): Database column bound to this control (UNO DataField). BoundField is read-only and cannot be set; empty clears it.
         """
-        return _result(call_host_tool("form_edit_control", index=index, name=name, new_name=new_name, group_name=group_name, label=label, text=text, state=state, items=items, x=x, y=y, width=width, height=height, page=page, data_source_name=data_source_name, command=command, command_type=command_type, data_field=data_field))
+        return _result(
+            call_host_tool(
+                "form_edit_control",
+                index=index,
+                name=name,
+                new_name=new_name,
+                group_name=group_name,
+                label=label,
+                text=text,
+                state=state,
+                items=items,
+                x=x,
+                y=y,
+                width=width,
+                height=height,
+                page=page,
+                data_source_name=data_source_name,
+                command=command,
+                command_type=command_type,
+                data_field=data_field,
+            )
+        )
 
     def generate(self, description: str) -> _Item:
         """Generate a layout with interactive form widgets from a description. Writer: HTML at the cursor. Calc: plain text in the active cell area; widgets on the sheet draw page. Draw/Impress: labels as TextShapes and widgets stacked on the active page. Not a PDF/AcroForm fill — paper-form blanks stay empty TextShapes.
@@ -2085,13 +2301,32 @@ class _FormProxy:
         """
         return _result(call_host_tool("form_list_controls", page=page))
 
+
 form = _FormProxy()
 
 
 class _FrameProxy:
     """Proxy for frame tools."""
 
-    def insert(self, *, target: str | None = None, old_content: str | None = None, case_sensitive: bool | None = None, name: str | None = None, text: str | None = None, width_mm: float = 80.0, height_mm: float = 30.0, anchor_type: int = 0, x_mm: float | None = None, y_mm: float | None = None, hori_orient: int | None = None, vert_orient: int | None = None, anchor_page_no: int | None = None, position_protected: bool | None = None, size_protected: bool | None = None) -> _Item:
+    def insert(
+        self,
+        *,
+        target: str | None = None,
+        old_content: str | None = None,
+        case_sensitive: bool | None = None,
+        name: str | None = None,
+        text: str | None = None,
+        width_mm: float = 80.0,
+        height_mm: float = 30.0,
+        anchor_type: int = 0,
+        x_mm: float | None = None,
+        y_mm: float | None = None,
+        hori_orient: int | None = None,
+        vert_orient: int | None = None,
+        anchor_page_no: int | None = None,
+        position_protected: bool | None = None,
+        size_protected: bool | None = None,
+    ) -> _Item:
         """Insert a new text frame with optional initial text and size (millimetres).
 
         Args:
@@ -2111,9 +2346,42 @@ class _FrameProxy:
             position_protected (optional): Protect the frame position.
             size_protected (optional): Protect the frame size.
         """
-        return _result(call_host_tool("frame_insert", target=target, old_content=old_content, case_sensitive=case_sensitive, name=name, text=text, width_mm=width_mm, height_mm=height_mm, anchor_type=anchor_type, x_mm=x_mm, y_mm=y_mm, hori_orient=hori_orient, vert_orient=vert_orient, anchor_page_no=anchor_page_no, position_protected=position_protected, size_protected=size_protected))
+        return _result(
+            call_host_tool(
+                "frame_insert",
+                target=target,
+                old_content=old_content,
+                case_sensitive=case_sensitive,
+                name=name,
+                text=text,
+                width_mm=width_mm,
+                height_mm=height_mm,
+                anchor_type=anchor_type,
+                x_mm=x_mm,
+                y_mm=y_mm,
+                hori_orient=hori_orient,
+                vert_orient=vert_orient,
+                anchor_page_no=anchor_page_no,
+                position_protected=position_protected,
+                size_protected=size_protected,
+            )
+        )
 
-    def set_properties(self, name: str, *, width_mm: float | None = None, height_mm: float | None = None, anchor_type: int | None = None, hori_orient: int | None = None, vert_orient: int | None = None, x_mm: float | None = None, y_mm: float | None = None, anchor_page_no: int | None = None, position_protected: bool | None = None, size_protected: bool | None = None) -> _Item:
+    def set_properties(
+        self,
+        name: str,
+        *,
+        width_mm: float | None = None,
+        height_mm: float | None = None,
+        anchor_type: int | None = None,
+        hori_orient: int | None = None,
+        vert_orient: int | None = None,
+        x_mm: float | None = None,
+        y_mm: float | None = None,
+        anchor_page_no: int | None = None,
+        position_protected: bool | None = None,
+        size_protected: bool | None = None,
+    ) -> _Item:
         """Resize, re-anchor, set the orientation, or absolutely position (x_mm/y_mm) a text frame. Not for Word text boxes (frame_list entries with shape_index): resize/move those with shape_upsert.
 
         Args:
@@ -2129,7 +2397,9 @@ class _FrameProxy:
             position_protected (optional): Protect the frame position.
             size_protected (optional): Protect the frame size.
         """
-        return _result(call_host_tool("frame_set_properties", name=name, width_mm=width_mm, height_mm=height_mm, anchor_type=anchor_type, hori_orient=hori_orient, vert_orient=vert_orient, x_mm=x_mm, y_mm=y_mm, anchor_page_no=anchor_page_no, position_protected=position_protected, size_protected=size_protected))
+        return _result(
+            call_host_tool("frame_set_properties", name=name, width_mm=width_mm, height_mm=height_mm, anchor_type=anchor_type, hori_orient=hori_orient, vert_orient=vert_orient, x_mm=x_mm, y_mm=y_mm, anchor_page_no=anchor_page_no, position_protected=position_protected, size_protected=size_protected)
+        )
 
     def __iter__(self) -> Iterator[_Item]:
         """List all text frames in the document, including Word text boxes (shape_index and shape_name set; frame_delete removes the whole box, except one inside a group, whose shape_index is a dotted path).
@@ -2168,13 +2438,14 @@ class _FrameProxy:
         name = _require_str_key(name)
         _check_keyed(call_host_tool("frame_delete", name=name), name, lambda: call_host_tool("frame_list"))
 
+
 frame = _FrameProxy()
 
 
 class _ImageProxy:
     """Proxy for image tools."""
 
-    def crop_and_highlight(self, name: str, *, crop_box: builtins.list[float] | None = None, highlights: builtins.list[dict[str, Any]] | None = None, units: str = 'px', width_mm: float | None = None, sheet_index: int | None = None) -> _Item:
+    def crop_and_highlight(self, name: str, *, crop_box: builtins.list[float] | None = None, highlights: builtins.list[dict[str, Any]] | None = None, units: str = "px", width_mm: float | None = None, sheet_index: int | None = None) -> _Item:
         """Cut an image down to a region and/or mark passages on it (highlighter, red box, underline) with boxes in the picture's OWN pixels: [x, y, width, height] from its top-left corner, inside width_px x height_px from image_get_info. If you only see a scaled copy, pass units='percent' (0-100 of the picture's width/height). crop_box and every highlight box use the same frame: the picture as it is now. The result is baked into the picture: the cut-away part is removed from the file and marks cannot drift. Afterwards the picture IS the region (new width_px/height_px). The frame keeps its width (or width_mm) and its height follows the new shape. Give the image name and new size in your summary so the caller can view the result.
 
         Args:
@@ -2255,7 +2526,9 @@ class _ImageProxy:
         """
         return _result(call_host_tool("image_get_info", name=name, sheet_index=sheet_index))
 
-    def insert(self, path: str, *, locator: str | None = None, paragraph: int | None = None, page: int | None = None, x_mm: float | None = None, y_mm: float | None = None, width_mm: float | None = None, height_mm: float | None = None, target: str = 'body', style: str = 'Standard', auto_height: bool = True) -> _Item:
+    def insert(
+        self, path: str, *, locator: str | None = None, paragraph: int | None = None, page: int | None = None, x_mm: float | None = None, y_mm: float | None = None, width_mm: float | None = None, height_mm: float | None = None, target: str = "body", style: str = "Standard", auto_height: bool = True
+    ) -> _Item:
         """Insert an image from local path or URL into the document. URLs are auto-downloaded first. Omitted dimensions preserve aspect ratio with the longer edge sized to 80 mm; specifying one dimension scales the other proportionally; specifying both sets both. For Writer letterheads, pass target='header' or 'footer' (optionally style) to insert into the page header/footer with auto-height so the logo does not overlap the body. A different-first-page letterhead logo needs the header (or footer) on and first_is_shared=false set together via the page domain first so HeaderTextFirst is its own text object, then target='header_first' (or footer_first) — otherwise the insert is refused. On Draw/Impress, optional page and x_mm/y_mm place the image; omitted x/y centers it. On Calc, page selects the sheet; the image is anchored to the top-left cell of the selection (A1 of another sheet) and moves with that cell; x_mm and y_mm are ignored. Sizes and positions are millimetres (not 1/100 mm).
 
         Args:
@@ -2297,7 +2570,40 @@ class _ImageProxy:
         """
         return _result(call_host_tool("image_replace", name=name, path=path, width_mm=width_mm, height_mm=height_mm, sheet_index=sheet_index))
 
-    def set_properties(self, name: str, *, width_mm: float | None = None, height_mm: float | None = None, title: str | None = None, description: str | None = None, anchor_type: int | None = None, hori_orient: str | None = None, vert_orient: str | None = None, crop_top_mm: float | None = None, crop_bottom_mm: float | None = None, crop_left_mm: float | None = None, crop_right_mm: float | None = None, transparency: int | None = None, color_mode: str | None = None, flip_vertical: bool | None = None, rotation_degrees: float | None = None, surround: str | None = None, hyperlink_url: str | None = None, hyperlink_target: str | None = None, adjust_luminance: int | None = None, adjust_contrast: int | None = None, adjust_red: int | None = None, adjust_green: int | None = None, adjust_blue: int | None = None, borders: dict[str, Any] | None = None, top_margin_mm: float | None = None, bottom_margin_mm: float | None = None, left_margin_mm: float | None = None, right_margin_mm: float | None = None, sheet_index: int | None = None) -> _Item:
+    def set_properties(
+        self,
+        name: str,
+        *,
+        width_mm: float | None = None,
+        height_mm: float | None = None,
+        title: str | None = None,
+        description: str | None = None,
+        anchor_type: int | None = None,
+        hori_orient: str | None = None,
+        vert_orient: str | None = None,
+        crop_top_mm: float | None = None,
+        crop_bottom_mm: float | None = None,
+        crop_left_mm: float | None = None,
+        crop_right_mm: float | None = None,
+        transparency: int | None = None,
+        color_mode: str | None = None,
+        flip_vertical: bool | None = None,
+        rotation_degrees: float | None = None,
+        surround: str | None = None,
+        hyperlink_url: str | None = None,
+        hyperlink_target: str | None = None,
+        adjust_luminance: int | None = None,
+        adjust_contrast: int | None = None,
+        adjust_red: int | None = None,
+        adjust_green: int | None = None,
+        adjust_blue: int | None = None,
+        borders: dict[str, Any] | None = None,
+        top_margin_mm: float | None = None,
+        bottom_margin_mm: float | None = None,
+        left_margin_mm: float | None = None,
+        right_margin_mm: float | None = None,
+        sheet_index: int | None = None,
+    ) -> _Item:
         """Resize, reposition, crop, or update caption/alt-text for an image. Crop trims the given millimetres off each edge (crop_*_mm); only the edges you pass change. Advanced editing: transparency (0 opaque to 100 fully transparent), color_mode (standard/greys/watermark), flip_vertical, rotation_degrees (0-360), surround (text wrap mode), hyperlink_url/hyperlink_target (empty hyperlink_url clears the link), color adjustments adjust_luminance/adjust_contrast/adjust_red/adjust_green/adjust_blue (-100 to 100), frame borders (per-side BorderLine2 objects, null clears a side), and frame margins (top/bottom/left/right_margin_mm).
 
         Args:
@@ -2332,7 +2638,42 @@ class _ImageProxy:
             right_margin_mm (optional): Frame margin at the right edge in millimetres (>= 0).
             sheet_index (optional): Optional 0-based sheet index on Calc.
         """
-        return _result(call_host_tool("image_set_properties", name=name, width_mm=width_mm, height_mm=height_mm, title=title, description=description, anchor_type=anchor_type, hori_orient=hori_orient, vert_orient=vert_orient, crop_top_mm=crop_top_mm, crop_bottom_mm=crop_bottom_mm, crop_left_mm=crop_left_mm, crop_right_mm=crop_right_mm, transparency=transparency, color_mode=color_mode, flip_vertical=flip_vertical, rotation_degrees=rotation_degrees, surround=surround, hyperlink_url=hyperlink_url, hyperlink_target=hyperlink_target, adjust_luminance=adjust_luminance, adjust_contrast=adjust_contrast, adjust_red=adjust_red, adjust_green=adjust_green, adjust_blue=adjust_blue, borders=borders, top_margin_mm=top_margin_mm, bottom_margin_mm=bottom_margin_mm, left_margin_mm=left_margin_mm, right_margin_mm=right_margin_mm, sheet_index=sheet_index))
+        return _result(
+            call_host_tool(
+                "image_set_properties",
+                name=name,
+                width_mm=width_mm,
+                height_mm=height_mm,
+                title=title,
+                description=description,
+                anchor_type=anchor_type,
+                hori_orient=hori_orient,
+                vert_orient=vert_orient,
+                crop_top_mm=crop_top_mm,
+                crop_bottom_mm=crop_bottom_mm,
+                crop_left_mm=crop_left_mm,
+                crop_right_mm=crop_right_mm,
+                transparency=transparency,
+                color_mode=color_mode,
+                flip_vertical=flip_vertical,
+                rotation_degrees=rotation_degrees,
+                surround=surround,
+                hyperlink_url=hyperlink_url,
+                hyperlink_target=hyperlink_target,
+                adjust_luminance=adjust_luminance,
+                adjust_contrast=adjust_contrast,
+                adjust_red=adjust_red,
+                adjust_green=adjust_green,
+                adjust_blue=adjust_blue,
+                borders=borders,
+                top_margin_mm=top_margin_mm,
+                bottom_margin_mm=bottom_margin_mm,
+                left_margin_mm=left_margin_mm,
+                right_margin_mm=right_margin_mm,
+                sheet_index=sheet_index,
+            )
+        )
+
 
 image = _ImageProxy()
 
@@ -2340,7 +2681,24 @@ image = _ImageProxy()
 class _IndexProxy:
     """Proxy for index tools."""
 
-    def add_mark(self, text: str, *, kind: str | None = None, primary_key: str | None = None, secondary_key: str | None = None, identifier: str | None = None, author: str | None = None, title: str | None = None, year: Any | None = None, pages: str | None = None, bibliographic_type: Any | None = None, fields: dict[str, Any] | None = None, target: str | None = None, old_content: str | None = None, case_sensitive: bool | None = None) -> _Item:
+    def add_mark(
+        self,
+        text: str,
+        *,
+        kind: str | None = None,
+        primary_key: str | None = None,
+        secondary_key: str | None = None,
+        identifier: str | None = None,
+        author: str | None = None,
+        title: str | None = None,
+        year: Any | None = None,
+        pages: str | None = None,
+        bibliographic_type: Any | None = None,
+        fields: dict[str, Any] | None = None,
+        target: str | None = None,
+        old_content: str | None = None,
+        case_sensitive: bool | None = None,
+    ) -> _Item:
         """Insert an index mark or a bibliography cite at target. With target='search' the mark or cite is placed at the start of the match and the matched text is kept, not replaced. kind=alphabetical|user creates DocumentIndexMark / UserIndexMark (primary_key/secondary_key). kind=bibliography creates TextField.Bibliography — not an index mark; set Identifier/Author/Title/Year/Pages (text defaults to Identifier). primary_key is ignored for cites. After cite changes call index_update_all so the bibliography table refreshes. Do not use field_insert for product cites.
 
         Args:
@@ -2359,9 +2717,45 @@ class _IndexProxy:
             old_content (optional): Text to find if target = 'search'; the mark or cite goes at the start of the match and the text is kept.
             case_sensitive (optional): For target='search': Omit to match exact case first and ignore case only when nothing matches; true or false forces that mode.
         """
-        return _result(call_host_tool("index_add_mark", text=text, kind=kind, primary_key=primary_key, secondary_key=secondary_key, identifier=identifier, author=author, title=title, year=year, pages=pages, bibliographic_type=bibliographic_type, fields=fields, target=target, old_content=old_content, case_sensitive=case_sensitive))
+        return _result(
+            call_host_tool(
+                "index_add_mark",
+                text=text,
+                kind=kind,
+                primary_key=primary_key,
+                secondary_key=secondary_key,
+                identifier=identifier,
+                author=author,
+                title=title,
+                year=year,
+                pages=pages,
+                bibliographic_type=bibliographic_type,
+                fields=fields,
+                target=target,
+                old_content=old_content,
+                case_sensitive=case_sensitive,
+            )
+        )
 
-    def create(self, kind: str, *, title: str | None = None, level: int | None = None, create_from_outline: bool = True, create_from_marks: bool | None = None, create_from_level_paragraph_styles: bool | None = None, create_from_chapter: bool | None = None, level_styles: builtins.list[str] | None = None, heading_paragraph_style: str | None = None, is_protected: bool | None = None, back_color: str | None = None, back_transparent: bool | None = None, target: str | None = None, old_content: str | None = None, case_sensitive: bool | None = None) -> _Item:
+    def create(
+        self,
+        kind: str,
+        *,
+        title: str | None = None,
+        level: int | None = None,
+        create_from_outline: bool = True,
+        create_from_marks: bool | None = None,
+        create_from_level_paragraph_styles: bool | None = None,
+        create_from_chapter: bool | None = None,
+        level_styles: builtins.list[str] | None = None,
+        heading_paragraph_style: str | None = None,
+        is_protected: bool | None = None,
+        back_color: str | None = None,
+        back_transparent: bool | None = None,
+        target: str | None = None,
+        old_content: str | None = None,
+        case_sensitive: bool | None = None,
+    ) -> _Item:
         """Create a document index (toc, alphabetical, user, illustration, table, object, bibliography). kind=bibliography inserts the reference table (com.sun.star.text.Bibliography); cites must already exist or be added with index_add_mark kind=bibliography, then index_update_all. For kind='toc', level/create_from_*/level_styles/heading_paragraph_style/is_protected shape the table; back_color/back_transparent set its background (background graphics are not settable on indexes in this build). Use target='beginning', 'end', or 'selection'. Use target='search' with old_content to find and replace text.
 
         Args:
@@ -2381,7 +2775,26 @@ class _IndexProxy:
             old_content (optional): Text to find and replace if target = 'search'.
             case_sensitive (optional): For target='search': Omit to match exact case first and ignore case only when nothing matches; true or false forces that mode.
         """
-        return _result(call_host_tool("index_create", kind=kind, title=title, level=level, create_from_outline=create_from_outline, create_from_marks=create_from_marks, create_from_level_paragraph_styles=create_from_level_paragraph_styles, create_from_chapter=create_from_chapter, level_styles=level_styles, heading_paragraph_style=heading_paragraph_style, is_protected=is_protected, back_color=back_color, back_transparent=back_transparent, target=target, old_content=old_content, case_sensitive=case_sensitive))
+        return _result(
+            call_host_tool(
+                "index_create",
+                kind=kind,
+                title=title,
+                level=level,
+                create_from_outline=create_from_outline,
+                create_from_marks=create_from_marks,
+                create_from_level_paragraph_styles=create_from_level_paragraph_styles,
+                create_from_chapter=create_from_chapter,
+                level_styles=level_styles,
+                heading_paragraph_style=heading_paragraph_style,
+                is_protected=is_protected,
+                back_color=back_color,
+                back_transparent=back_transparent,
+                target=target,
+                old_content=old_content,
+                case_sensitive=case_sensitive,
+            )
+        )
 
     def delete_toc_entry(self, old_content: str, *, index: int | None = None, occurrence: int | None = None, dry_run: bool | None = None, case_sensitive: bool | None = None) -> _Item:
         """Delete one table-of-contents entry (the whole paragraph). Identify it the same way as index_refresh_toc_entry: old_content matched inside the TOC only, plus optional index and occurrence. Does not call index update(), so neighboring entries, tabs, and direct formatting stay. index_update_all is the full rebuild and drops customized TOC formatting. The agent decides which row is obsolete; this tool does not compare the outline.
@@ -2403,7 +2816,9 @@ class _IndexProxy:
         """
         return _result(call_host_tool("index_get", index=index))
 
-    def insert_toc_entry(self, content: str, *, page: str | None = None, hyperlink_url: str | None = None, position: str = 'end', old_content: str | None = None, level: int | None = None, index: int | None = None, occurrence: int | None = None, dry_run: bool | None = None, case_sensitive: bool | None = None) -> _Item:
+    def insert_toc_entry(
+        self, content: str, *, page: str | None = None, hyperlink_url: str | None = None, position: str = "end", old_content: str | None = None, level: int | None = None, index: int | None = None, occurrence: int | None = None, dry_run: bool | None = None, case_sensitive: bool | None = None
+    ) -> _Item:
         """Insert one new row into an existing table of contents. Does not call index update(), and does not modify neighboring entries. Clones the sibling row's Contents N paragraph style, direct character formatting, and tab stops. Set hyperlink_url to an outline target (#…|outline) or a text-table target (#Name|table). Page numbers follow the sibling row: plain text after a tab (generated TOC rows store digits in the entry, not a page field). Pass page to set that text when the new row is not on the sibling's page; omit it to copy the sibling's page text. position is before, after (both need old_content), or end (after the last TOC entry). index_update_all is the full rebuild and drops customized TOC formatting. The agent decides what is missing; this tool does not sync the outline.
 
         Args:
@@ -2451,7 +2866,22 @@ class _IndexProxy:
         """
         return _result(call_host_tool("index_refresh_toc_entry", old_content=old_content, content=content, hyperlink_url=hyperlink_url, index=index, occurrence=occurrence, dry_run=dry_run, case_sensitive=case_sensitive))
 
-    def update(self, *, index: int | None = None, title: str | None = None, level: int | None = None, create_from_outline: bool | None = None, create_from_marks: bool | None = None, create_from_level_paragraph_styles: bool | None = None, create_from_chapter: bool | None = None, level_styles: builtins.list[str] | None = None, heading_paragraph_style: str | None = None, is_protected: bool | None = None, back_color: str | None = None, back_transparent: bool | None = None) -> _Item:
+    def update(
+        self,
+        *,
+        index: int | None = None,
+        title: str | None = None,
+        level: int | None = None,
+        create_from_outline: bool | None = None,
+        create_from_marks: bool | None = None,
+        create_from_level_paragraph_styles: bool | None = None,
+        create_from_chapter: bool | None = None,
+        level_styles: builtins.list[str] | None = None,
+        heading_paragraph_style: str | None = None,
+        is_protected: bool | None = None,
+        back_color: str | None = None,
+        back_transparent: bool | None = None,
+    ) -> _Item:
         """Change one table of contents' settings (title, level count, create-from sources, level paragraph styles, heading style, protection, background color/transparent) and rebuild it. Pass only the settings to change; applying the same values again is a no-op rebuild. Refuses while the TOC holds pending tracked insertions/deletions, because rebuilding would discard them (same guard as index_update_all). The rebuild drops customized direct formatting on TOC rows; use index_refresh_toc_entry to change one row without a rebuild.
 
         Args:
@@ -2468,11 +2898,28 @@ class _IndexProxy:
             back_color (optional): TOC background color (hex, name, -1 or 'transparent' for none).
             back_transparent (optional): Make the TOC background transparent.
         """
-        return _result(call_host_tool("index_update", index=index, title=title, level=level, create_from_outline=create_from_outline, create_from_marks=create_from_marks, create_from_level_paragraph_styles=create_from_level_paragraph_styles, create_from_chapter=create_from_chapter, level_styles=level_styles, heading_paragraph_style=heading_paragraph_style, is_protected=is_protected, back_color=back_color, back_transparent=back_transparent))
+        return _result(
+            call_host_tool(
+                "index_update",
+                index=index,
+                title=title,
+                level=level,
+                create_from_outline=create_from_outline,
+                create_from_marks=create_from_marks,
+                create_from_level_paragraph_styles=create_from_level_paragraph_styles,
+                create_from_chapter=create_from_chapter,
+                level_styles=level_styles,
+                heading_paragraph_style=heading_paragraph_style,
+                is_protected=is_protected,
+                back_color=back_color,
+                back_transparent=back_transparent,
+            )
+        )
 
     def update_all(self) -> _Item:
         """Refresh all document indexes (TOC, alphabetical, bibliography table). Call after inserting or editing bibliography cites so the reference list updates. A TOC refresh rebuilds every entry and drops customized direct formatting. To change one entry without that rebuild, use index_refresh_toc_entry, index_insert_toc_entry, or index_delete_toc_entry. Those tools do not call update() and do not recalculate page numbers."""
         return _result(call_host_tool("index_update_all"))
+
 
 index = _IndexProxy()
 
@@ -2480,7 +2927,7 @@ index = _IndexProxy()
 class _MailMergeProxy:
     """Proxy for mail_merge tools."""
 
-    def insert_field(self, column_name: str, *, data_source_name: str = '', table_name: str = '', command_type: str = 'table', target: str = 'selection', old_content: str | None = None, case_sensitive: bool | None = None) -> _Item:
+    def insert_field(self, column_name: str, *, data_source_name: str = "", table_name: str = "", command_type: str = "table", target: str = "selection", old_content: str | None = None, case_sensitive: bool | None = None) -> _Item:
         """Insert a database mail merge field (e.g. <FirstName>, <Address>) at the specified position. Use target='beginning', 'end', or 'selection' to insert at those positions. Use target='search' with old_content to find and replace text with the merge field.
 
         Args:
@@ -2507,7 +2954,7 @@ class _MailMergeProxy:
         """
         return _result(call_host_tool("mail_merge_list_sources", include_tables=include_tables, data_source_name=data_source_name))
 
-    def register_source(self, name: str, *, file_path: str | None = None, action: str = 'register') -> _Item:
+    def register_source(self, name: str, *, file_path: str | None = None, action: str = "register") -> _Item:
         """Register or unregister an .odb database file as a named data source in LibreOffice, making it available for mail merge operations and merge fields.
 
         Args:
@@ -2517,7 +2964,21 @@ class _MailMergeProxy:
         """
         return _result(call_host_tool("mail_merge_register_source", name=name, file_path=file_path, action=action))
 
-    def run(self, data_source_name: str, table_name: str, *, command_type: str = 'table', output_type: str = 'file', output_path: str | None = None, save_as_single_file: bool = False, file_format: str = 'odt', file_name_prefix: str = 'MergedDocument', file_name_from_column: bool = False, filter: str | None = None, document_url: str | None = None) -> _Item:
+    def run(
+        self,
+        data_source_name: str,
+        table_name: str,
+        *,
+        command_type: str = "table",
+        output_type: str = "file",
+        output_path: str | None = None,
+        save_as_single_file: bool = False,
+        file_format: str = "odt",
+        file_name_prefix: str = "MergedDocument",
+        file_name_from_column: bool = False,
+        filter: str | None = None,
+        document_url: str | None = None,
+    ) -> _Item:
         """Execute a mail merge operation using LibreOffice's native MailMerge engine. Merges data from a registered data source into the document template and generates output files (ODT or PDF) or prints/emails.
 
         Args:
@@ -2533,7 +2994,23 @@ class _MailMergeProxy:
             filter (optional): Optional SQL WHERE filter clause to select specific records (e.g. "City = 'London'").
             document_url (optional): Optional URL/path to template document. Defaults to the active document.
         """
-        return _result(call_host_tool("mail_merge_run", data_source_name=data_source_name, table_name=table_name, command_type=command_type, output_type=output_type, output_path=output_path, save_as_single_file=save_as_single_file, file_format=file_format, file_name_prefix=file_name_prefix, file_name_from_column=file_name_from_column, filter=filter, document_url=document_url))
+        return _result(
+            call_host_tool(
+                "mail_merge_run",
+                data_source_name=data_source_name,
+                table_name=table_name,
+                command_type=command_type,
+                output_type=output_type,
+                output_path=output_path,
+                save_as_single_file=save_as_single_file,
+                file_format=file_format,
+                file_name_prefix=file_name_prefix,
+                file_name_from_column=file_name_from_column,
+                filter=filter,
+                document_url=document_url,
+            )
+        )
+
 
 mail_merge = _MailMergeProxy()
 
@@ -2548,6 +3025,7 @@ class _ManualProxy:
             topic (optional): Topic to read (see the no-topic call for the list; topics follow the document type). Omit for the topic list.
         """
         return _result(call_host_tool("manual_read", topic=topic))
+
 
 manual = _ManualProxy()
 
@@ -2571,7 +3049,7 @@ class _MathProxy:
         """List every LibreOffice Math formula object in the document, in document order: index (for math_replace), embed name, display_block, the authoritative StarMath command string, and its LaTeX form (latex_error when conversion failed). Read-only."""
         return _result(call_host_tool("math_list"))
 
-    def plot(self, expression: str, x_min: float, x_max: float, *, points: int = 25, chart_type: str = 'line', title: str | None = None, name: str | None = None) -> _Item:
+    def plot(self, expression: str, x_min: float, x_max: float, *, points: int = 25, chart_type: str = "line", title: str | None = None, name: str | None = None) -> _Item:
         """Plot a function as a chart in Writer: samples expression at evenly spaced x points between x_min and x_max and creates a line (default) or scatter chart from the samples. Expression syntax is Python arithmetic over x (+ - * / ** %, parentheses, unary -) with sqrt/abs/exp/log/sin/cos/tan and the constants pi and e; anything else is refused. Points where the expression is undefined (division by zero, sqrt of a negative, overflow) are skipped and counted in the result.
 
         Args:
@@ -2623,7 +3101,7 @@ class _MathProxy:
         """
         return _result(call_host_tool("math_shape_list", page=page))
 
-    def shape_update(self, shape: int | str, formula: str, *, page: int | None = None, formula_type: str = 'latex') -> _Item:
+    def shape_update(self, shape: int | str, formula: str, *, page: int | None = None, formula_type: str = "latex") -> _Item:
         """Replace the formula of ONE existing LibreOffice Math object on a Draw/Impress page (by shape index or Name from math_shape_list): set its Formula from new LaTeX (default) or MathML, then refit the shape size from the new formula's visual area. Position is unchanged.
 
         Args:
@@ -2633,6 +3111,7 @@ class _MathProxy:
             formula_type (optional): Whether formula is LaTeX (converted via LO) or MathML. One of: latex, mathml.
         """
         return _result(call_host_tool("math_shape_update", shape=shape, page=page, formula_type=formula_type, formula=formula))
+
 
 math = _MathProxy()
 
@@ -2649,13 +3128,14 @@ class _MemoryProxy:
         """
         return _result(call_host_tool("memory_upsert", key=key, content=content))
 
+
 memory = _MemoryProxy()
 
 
 class _NamedRangeProxy:
     """Proxy for named_range tools."""
 
-    def add(self, name: str, content: str, *, scope: str = 'global', base_cell: str = 'A1', flags: builtins.list[str] | None = None) -> _Item:
+    def add(self, name: str, content: str, *, scope: str = "global", base_cell: str = "A1", flags: builtins.list[str] | None = None) -> _Item:
         """Defines a new named range or formula expression in the workbook (global) or specific sheet. Can specify base reference cell and type flags (e.g. 'print_area', 'filter_criteria').
 
         Args:
@@ -2667,7 +3147,7 @@ class _NamedRangeProxy:
         """
         return _result(call_host_tool("named_range_add", name=name, content=content, scope=scope, base_cell=base_cell, flags=flags))
 
-    def create_from_titles(self, range_name: builtins.list[str], *, border: str = 'top', scope: str = 'global') -> _Item:
+    def create_from_titles(self, range_name: builtins.list[str], *, border: str = "top", scope: str = "global") -> _Item:
         """Automatically creates multiple named ranges based on the content of title cells (headers) in a table range. Border specifies where headers are located ('top', 'bottom', 'left', 'right').
 
         Args:
@@ -2709,13 +3189,14 @@ class _NamedRangeProxy:
         """
         return _result(call_host_tool("named_range_get_info", name=name, scope=scope))
 
-    def list(self, *, scope: str = 'global') -> _Item:
+    def list(self, *, scope: str = "global") -> _Item:
         """Lists named ranges and their formulas/reference targets. Supports filtering by scope ('global', 'all', or a specific sheet name).
 
         Args:
             scope (optional): Scope to list: 'global', 'all' (global + visible sheets; skips _-prefixed generated sheets), or a specific sheet name.
         """
         return _result(call_host_tool("named_range_list", scope=scope))
+
 
 named_range = _NamedRangeProxy()
 
@@ -2750,7 +3231,7 @@ class _NavProxy:
         """
         return _result(call_host_tool("nav_goto_page", page=page))
 
-    def list_heading_children(self, *, locator: str | None = None, para_index: int | None = None, bookmark: str | None = None, strategy: str = 'first_lines', depth: int = 1) -> _Item:
+    def list_heading_children(self, *, locator: str | None = None, para_index: int | None = None, bookmark: str | None = None, strategy: str = "first_lines", depth: int = 1) -> _Item:
         """Drill into a heading's children — body paragraphs and sub-headings. Identify the heading by locator (e.g. 'bookmark:_mcp_xxx', sibling-ordinal 'heading:1.2', or chapter-label 'chapter_number:3.1' when present), para_index, or bookmark (exactly one). heading: is ordinal path among siblings, not Writer's chapter number.
 
         Args:
@@ -2770,13 +3251,14 @@ class _NavProxy:
         """List every tracked change (revision mark) in the document: type (Insert/Delete/Format/Table), author, comment, date/time, affected text, and the paragraph where it starts. change_bar_paragraphs lists the paragraphs carrying a margin change bar (the distinct start paragraphs). Read-only: accepting or rejecting changes stays with the user."""
         return _result(call_host_tool("nav_list_revisions"))
 
+
 nav = _NavProxy()
 
 
 class _PageProxy:
     """Proxy for page tools."""
 
-    def get_columns(self, *, style: str = 'Standard') -> _Item:
+    def get_columns(self, *, style: str = "Standard") -> _Item:
         """Get the column layout for a page style. Column widths are relative weights, not millimetres. Margins are millimetres.
 
         Args:
@@ -2784,7 +3266,7 @@ class _PageProxy:
         """
         return _result(call_host_tool("page_get_columns", style=style))
 
-    def get_header_footer_text(self, region: str, *, style: str = 'Standard', include_images: bool = True) -> _Item:
+    def get_header_footer_text(self, region: str, *, style: str = "Standard", include_images: bool = True) -> _Item:
         """Get this page-style header or footer as HTML so you can edit structure (fields, tables, logos) and send it back to page_set_header_footer_text. Uses the same XHTML export as get_content, pointed at the region's XText. Also lists images, fields, and paragraph_count so structure is visible without parsing the HTML. Use header_first / footer_first when first_is_shared is false.
 
         Args:
@@ -2816,7 +3298,7 @@ class _PageProxy:
         """
         return _result(call_host_tool("page_get_objects", page=page, locator=locator, paragraph=paragraph))
 
-    def get_style_properties(self, *, style: str = 'Standard') -> _Item:
+    def get_style_properties(self, *, style: str = "Standard") -> _Item:
         """Get dimensions, margins, and header/footer states of a page style.
 
         Args:
@@ -2841,7 +3323,7 @@ class _PageProxy:
         """
         return _result(call_host_tool("page_insert_break", before_text=before_text, after_text=after_text, occurrence=occurrence, case_sensitive=case_sensitive, page_style=page_style, restart_page_number=restart_page_number))
 
-    def replace_header_footer_text(self, region: str, old_content: str, content: str, *, style: str = 'Standard', case_sensitive: bool | None = None, occurrence: int | None = None, all_matches: bool = False) -> _Item:
+    def replace_header_footer_text(self, region: str, old_content: str, content: str, *, style: str = "Standard", case_sensitive: bool | None = None, occurrence: int | None = None, all_matches: bool = False) -> _Item:
         """Replace one substring in this page-style header or footer. Leaves page-number fields and floating graphics in place. One old_content/content pair per call — call again for a second change, the same way apply_content search-replace does. Does not turn the region on and does not rewrite it; use page_set_header_footer_text for a full HTML replacement. A region that only mirrors the shared header or footer is skipped. Refuses when an image is anchored to a character inside the match.
 
         Args:
@@ -2855,7 +3337,7 @@ class _PageProxy:
         """
         return _result(call_host_tool("page_replace_header_footer_text", style=style, region=region, old_content=old_content, content=content, case_sensitive=case_sensitive, occurrence=occurrence, all_matches=all_matches))
 
-    def set_columns(self, column_count: int, *, style: str = 'Standard', spacing_mm: float | None = None) -> _Item:
+    def set_columns(self, column_count: int, *, style: str = "Standard", spacing_mm: float | None = None) -> _Item:
         """Set the number of columns and spacing for a page style.
 
         Args:
@@ -2865,7 +3347,7 @@ class _PageProxy:
         """
         return _result(call_host_tool("page_set_columns", style=style, column_count=column_count, spacing_mm=spacing_mm))
 
-    def set_header_footer_text(self, region: str, content: str, *, style: str = 'Standard', auto_height: bool | None = None) -> _Item:
+    def set_header_footer_text(self, region: str, content: str, *, style: str = "Standard", auto_height: bool | None = None) -> _Item:
         """Replace this page-style header or footer with HTML so logos, tables, and page-number fields survive — the same StarWriter import as apply_content, pointed at the region's XText. Call page_get_header_footer_text first and edit that HTML. Enables a shared header/footer if it is off. Pass auto_height=true so a taller letterhead grows instead of overlapping the body. data-lo-style and data-lo-para from the read are applied as in a full_document write; properties that were not applied come back in warnings. Plain text is wrapped as a paragraph and still goes through import. A _first or _left region that is off or mirrors the shared header or footer is skipped; edit header/footer, or call page_set_style_properties with header_is_on=true (or footer_is_on=true) and its sharing flag false (first_is_shared, header_is_shared, or footer_is_shared) together. To change one substring and leave fields and floating graphics alone, use page_replace_header_footer_text.
 
         Args:
@@ -2876,7 +3358,19 @@ class _PageProxy:
         """
         return _result(call_host_tool("page_set_header_footer_text", style=style, region=region, content=content, auto_height=auto_height))
 
-    def set_picture_watermark(self, *, graphic_path: str | None = None, graphic_url: str | None = None, angle: int | None = None, transparency: int | None = None, width_mm: float | None = None, height_mm: float | None = None, position_x_mm: float | None = None, position_y_mm: float | None = None, clear: bool | None = None) -> _Item:
+    def set_picture_watermark(
+        self,
+        *,
+        graphic_path: str | None = None,
+        graphic_url: str | None = None,
+        angle: int | None = None,
+        transparency: int | None = None,
+        width_mm: float | None = None,
+        height_mm: float | None = None,
+        position_x_mm: float | None = None,
+        position_y_mm: float | None = None,
+        clear: bool | None = None,
+    ) -> _Item:
         """Set or remove the document's picture watermark. Pass a local image via graphic_path or a file:// graphic_url (the file must exist). The image is placed as a WordPictureWatermark graphic shape in the header of every page style the document uses (first/left variants when unshared; unused styles are skipped because re-anchoring a shape there crashes LibreOffice), anchored at the header start; position_x_mm/position_y_mm offset it from that anchor, width_mm+height_mm set its size (omit both for the image's natural size). Angle is anticlockwise degrees (0-359, default 45); transparency is a percentage (0-100, default 50). Setting a picture watermark removes any text watermark first (Word shows one watermark per document). Like the text watermark it turns on headers (which clears the undo history) and is not recorded as a tracked change. Pass clear=true to remove the picture watermark.
 
         Args:
@@ -2892,7 +3386,50 @@ class _PageProxy:
         """
         return _result(call_host_tool("page_set_picture_watermark", graphic_path=graphic_path, graphic_url=graphic_url, angle=angle, transparency=transparency, width_mm=width_mm, height_mm=height_mm, position_x_mm=position_x_mm, position_y_mm=position_y_mm, clear=clear))
 
-    def set_style_properties(self, *, style: str = 'Standard', width_mm: float | None = None, height_mm: float | None = None, is_landscape: bool | None = None, left_margin_mm: float | None = None, right_margin_mm: float | None = None, top_margin_mm: float | None = None, bottom_margin_mm: float | None = None, gutter_margin_mm: float | None = None, header_is_on: bool | None = None, footer_is_on: bool | None = None, header_is_shared: bool | None = None, footer_is_shared: bool | None = None, first_is_shared: bool | None = None, header_height_mm: float | None = None, footer_height_mm: float | None = None, header_body_distance_mm: float | None = None, footer_body_distance_mm: float | None = None, back_color: str | int | None = None, back_transparent: bool | None = None, back_graphic_path: str | None = None, back_graphic_url: str | None = None, back_graphic_filter: str | None = None, back_graphic_location: str | None = None, clear_back_graphic: bool | None = None, header_back_graphic_path: str | None = None, header_back_graphic_url: str | None = None, header_back_graphic_filter: str | None = None, header_back_graphic_location: str | None = None, clear_header_back_graphic: bool | None = None, footer_back_graphic_path: str | None = None, footer_back_graphic_url: str | None = None, footer_back_graphic_filter: str | None = None, footer_back_graphic_location: str | None = None, clear_footer_back_graphic: bool | None = None, numbering_type: int | None = None, footnote_height_mm: float | None = None, register_paragraph_style: str | None = None, page_style_layout: int | None = None, follow_style: str | None = None) -> _Item:
+    def set_style_properties(
+        self,
+        *,
+        style: str = "Standard",
+        width_mm: float | None = None,
+        height_mm: float | None = None,
+        is_landscape: bool | None = None,
+        left_margin_mm: float | None = None,
+        right_margin_mm: float | None = None,
+        top_margin_mm: float | None = None,
+        bottom_margin_mm: float | None = None,
+        gutter_margin_mm: float | None = None,
+        header_is_on: bool | None = None,
+        footer_is_on: bool | None = None,
+        header_is_shared: bool | None = None,
+        footer_is_shared: bool | None = None,
+        first_is_shared: bool | None = None,
+        header_height_mm: float | None = None,
+        footer_height_mm: float | None = None,
+        header_body_distance_mm: float | None = None,
+        footer_body_distance_mm: float | None = None,
+        back_color: str | int | None = None,
+        back_transparent: bool | None = None,
+        back_graphic_path: str | None = None,
+        back_graphic_url: str | None = None,
+        back_graphic_filter: str | None = None,
+        back_graphic_location: str | None = None,
+        clear_back_graphic: bool | None = None,
+        header_back_graphic_path: str | None = None,
+        header_back_graphic_url: str | None = None,
+        header_back_graphic_filter: str | None = None,
+        header_back_graphic_location: str | None = None,
+        clear_header_back_graphic: bool | None = None,
+        footer_back_graphic_path: str | None = None,
+        footer_back_graphic_url: str | None = None,
+        footer_back_graphic_filter: str | None = None,
+        footer_back_graphic_location: str | None = None,
+        clear_footer_back_graphic: bool | None = None,
+        numbering_type: int | None = None,
+        footnote_height_mm: float | None = None,
+        register_paragraph_style: str | None = None,
+        page_style_layout: int | None = None,
+        follow_style: str | None = None,
+    ) -> _Item:
         """Modify dimensions, margins, and header/footer toggles of a page style. header_is_on=false / footer_is_on=false refuse if that region still has text, fields, images, or tables — clear with page_set_header_footer_text first, then disable. Enabling (true) is always allowed. No force-off.
 
         Args:
@@ -2937,7 +3474,51 @@ class _PageProxy:
             page_style_layout (optional): 0=ALL, 1=LEFT, 2=RIGHT, 3=MIRRORED.
             follow_style (optional): Next page style after this one (must already exist in PageStyles).
         """
-        return _result(call_host_tool("page_set_style_properties", style=style, width_mm=width_mm, height_mm=height_mm, is_landscape=is_landscape, left_margin_mm=left_margin_mm, right_margin_mm=right_margin_mm, top_margin_mm=top_margin_mm, bottom_margin_mm=bottom_margin_mm, gutter_margin_mm=gutter_margin_mm, header_is_on=header_is_on, footer_is_on=footer_is_on, header_is_shared=header_is_shared, footer_is_shared=footer_is_shared, first_is_shared=first_is_shared, header_height_mm=header_height_mm, footer_height_mm=footer_height_mm, header_body_distance_mm=header_body_distance_mm, footer_body_distance_mm=footer_body_distance_mm, back_color=back_color, back_transparent=back_transparent, back_graphic_path=back_graphic_path, back_graphic_url=back_graphic_url, back_graphic_filter=back_graphic_filter, back_graphic_location=back_graphic_location, clear_back_graphic=clear_back_graphic, header_back_graphic_path=header_back_graphic_path, header_back_graphic_url=header_back_graphic_url, header_back_graphic_filter=header_back_graphic_filter, header_back_graphic_location=header_back_graphic_location, clear_header_back_graphic=clear_header_back_graphic, footer_back_graphic_path=footer_back_graphic_path, footer_back_graphic_url=footer_back_graphic_url, footer_back_graphic_filter=footer_back_graphic_filter, footer_back_graphic_location=footer_back_graphic_location, clear_footer_back_graphic=clear_footer_back_graphic, numbering_type=numbering_type, footnote_height_mm=footnote_height_mm, register_paragraph_style=register_paragraph_style, page_style_layout=page_style_layout, follow_style=follow_style))
+        return _result(
+            call_host_tool(
+                "page_set_style_properties",
+                style=style,
+                width_mm=width_mm,
+                height_mm=height_mm,
+                is_landscape=is_landscape,
+                left_margin_mm=left_margin_mm,
+                right_margin_mm=right_margin_mm,
+                top_margin_mm=top_margin_mm,
+                bottom_margin_mm=bottom_margin_mm,
+                gutter_margin_mm=gutter_margin_mm,
+                header_is_on=header_is_on,
+                footer_is_on=footer_is_on,
+                header_is_shared=header_is_shared,
+                footer_is_shared=footer_is_shared,
+                first_is_shared=first_is_shared,
+                header_height_mm=header_height_mm,
+                footer_height_mm=footer_height_mm,
+                header_body_distance_mm=header_body_distance_mm,
+                footer_body_distance_mm=footer_body_distance_mm,
+                back_color=back_color,
+                back_transparent=back_transparent,
+                back_graphic_path=back_graphic_path,
+                back_graphic_url=back_graphic_url,
+                back_graphic_filter=back_graphic_filter,
+                back_graphic_location=back_graphic_location,
+                clear_back_graphic=clear_back_graphic,
+                header_back_graphic_path=header_back_graphic_path,
+                header_back_graphic_url=header_back_graphic_url,
+                header_back_graphic_filter=header_back_graphic_filter,
+                header_back_graphic_location=header_back_graphic_location,
+                clear_header_back_graphic=clear_header_back_graphic,
+                footer_back_graphic_path=footer_back_graphic_path,
+                footer_back_graphic_url=footer_back_graphic_url,
+                footer_back_graphic_filter=footer_back_graphic_filter,
+                footer_back_graphic_location=footer_back_graphic_location,
+                clear_footer_back_graphic=clear_footer_back_graphic,
+                numbering_type=numbering_type,
+                footnote_height_mm=footnote_height_mm,
+                register_paragraph_style=register_paragraph_style,
+                page_style_layout=page_style_layout,
+                follow_style=follow_style,
+            )
+        )
 
     def set_watermark(self, text: str, *, font: str | None = None, angle: int | None = None, transparency: int | None = None, color: str | int | None = None) -> _Item:
         """Set, update, or remove the document's text watermark (same as Format > Watermark). Omitted fields keep the current watermark's values, or LibreOffice defaults (Liberation Sans, angle 45, transparency 50, color #c0c0c0) when none exists. Font size is automatic (fitted to one line). Angle is anticlockwise degrees (0-359); Word's menu offers 45 (diagonal) and 0 (horizontal). Pass empty text ('') to remove the watermark. Setting or removing also deletes any Word picture watermark. Note: setting a watermark turns on the header of every page style. Setting or removing one clears the undo history.
@@ -2950,6 +3531,7 @@ class _PageProxy:
             color (optional): Color as '#rrggbb', 'rgb(...)', or a color name. Omit to keep current (default '#c0c0c0').
         """
         return _result(call_host_tool("page_set_watermark", text=text, font=font, angle=angle, transparency=transparency, color=color))
+
 
 page = _PageProxy()
 
@@ -2991,13 +3573,28 @@ class _PageCommentProxy:
         """Iterate every page_comment row lazily, one page_comment_list call per page (see list)."""
         return _iter_pages("page_comment_list", "offset")
 
+
 page_comment = _PageCommentProxy()
 
 
 class _PivotTableProxy:
     """Proxy for pivot_table tools."""
 
-    def create(self, name: str, source_range: str, destination_cell: str, data_fields: list[str], *, source_sheet: str | None = None, destination_sheet: str | None = None, row_fields: list[str] | None = None, column_fields: list[str] | None = None, page_fields: list[str] | None = None, data_functions: dict[str, Any] | None = None, page_filters: dict[str, Any] | None = None) -> _Item:
+    def create(
+        self,
+        name: str,
+        source_range: str,
+        destination_cell: str,
+        data_fields: list[str],
+        *,
+        source_sheet: str | None = None,
+        destination_sheet: str | None = None,
+        row_fields: list[str] | None = None,
+        column_fields: list[str] | None = None,
+        page_fields: list[str] | None = None,
+        data_functions: dict[str, Any] | None = None,
+        page_filters: dict[str, Any] | None = None,
+    ) -> _Item:
         """Create a pivot table (DataPilot) from a source data range. Field names must match the header row column titles in the source range. Place the result on an existing sheet at destination_cell, or say so in your answer if a new sheet is needed first.
 
         Args:
@@ -3013,7 +3610,22 @@ class _PivotTableProxy:
             data_functions (optional): Optional map of data field name to aggregate function: SUM, COUNT, AVERAGE, MAX, MIN, PRODUCT, COUNTNUMS, STDEV, STDEVP, VAR, VARP.
             page_filters (optional): Optional map of page field name to filter value.
         """
-        return _result(call_host_tool("pivot_table_create", name=name, source_range=source_range, source_sheet=source_sheet, destination_cell=destination_cell, destination_sheet=destination_sheet, row_fields=row_fields, column_fields=column_fields, data_fields=data_fields, page_fields=page_fields, data_functions=data_functions, page_filters=page_filters))
+        return _result(
+            call_host_tool(
+                "pivot_table_create",
+                name=name,
+                source_range=source_range,
+                source_sheet=source_sheet,
+                destination_cell=destination_cell,
+                destination_sheet=destination_sheet,
+                row_fields=row_fields,
+                column_fields=column_fields,
+                data_fields=data_fields,
+                page_fields=page_fields,
+                data_functions=data_functions,
+                page_filters=page_filters,
+            )
+        )
 
     def refresh(self, name: str, *, sheet: str | None = None) -> _Item:
         """Reload pivot table data from the source range. If sheet is omitted, searches all sheets for name.
@@ -3060,6 +3672,7 @@ class _PivotTableProxy:
         name = _require_str_key(name)
         _check_keyed(call_host_tool("pivot_table_delete", name=name), name, lambda: call_host_tool("pivot_table_list"))
 
+
 pivot_table = _PivotTableProxy()
 
 
@@ -3094,6 +3707,7 @@ class _PlaceholderProxy:
             page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
         """
         return _result(call_host_tool("placeholder_set_text", text=text, role=role, index=index, page=page))
+
 
 placeholder = _PlaceholderProxy()
 
@@ -3152,7 +3766,21 @@ class _SectionProxy:
         """
         return _result(call_host_tool("section_set_columns", name=name, column_count=column_count, spacing_mm=spacing_mm))
 
-    def set_link(self, name: str, *, file_path: str | None = None, file_url: str | None = None, filter_name: str | None = None, link_region: str | None = None, display_name: str | None = None, dde_command_type: str | None = None, dde_command_file: str | None = None, dde_command_element: str | None = None, clear_link: bool | None = None, confirm: bool = False) -> _Item:
+    def set_link(
+        self,
+        name: str,
+        *,
+        file_path: str | None = None,
+        file_url: str | None = None,
+        filter_name: str | None = None,
+        link_region: str | None = None,
+        display_name: str | None = None,
+        dde_command_type: str | None = None,
+        dde_command_file: str | None = None,
+        dde_command_element: str | None = None,
+        clear_link: bool | None = None,
+        confirm: bool = False,
+    ) -> _Item:
         """Change a section's link mode. File link: file_path or file_url (local file must exist; http/https URLs allowed) plus optional filter_name, link_region, and display_name — LibreOffice replaces the section content from the linked source on update. DDE link: dde_command_type/file/element (setting the type converts the section and clears any file link). clear_link=true removes both. Requires confirm=true; file and DDE params are mutually exclusive.
 
         Args:
@@ -3168,7 +3796,22 @@ class _SectionProxy:
             clear_link (optional): Remove file link and DDE link (content stays as currently shown).
             confirm (optional): Must be true: linking can replace the section's content from the external source on update.
         """
-        return _result(call_host_tool("section_set_link", name=name, file_path=file_path, file_url=file_url, filter_name=filter_name, link_region=link_region, display_name=display_name, dde_command_type=dde_command_type, dde_command_file=dde_command_file, dde_command_element=dde_command_element, clear_link=clear_link, confirm=confirm))
+        return _result(
+            call_host_tool(
+                "section_set_link",
+                name=name,
+                file_path=file_path,
+                file_url=file_url,
+                filter_name=filter_name,
+                link_region=link_region,
+                display_name=display_name,
+                dde_command_type=dde_command_type,
+                dde_command_file=dde_command_file,
+                dde_command_element=dde_command_element,
+                clear_link=clear_link,
+                confirm=confirm,
+            )
+        )
 
     def set_margins(self, name: str, *, left_mm: float | None = None, right_mm: float | None = None) -> _Item:
         """Set a section's left and right indents in mm, measured from the page text area.
@@ -3180,7 +3823,25 @@ class _SectionProxy:
         """
         return _result(call_host_tool("section_set_margins", name=name, left_mm=left_mm, right_mm=right_mm))
 
-    def set_numbering(self, name: str, *, footnote_collect_at_text_end: bool | None = None, footnote_own_numbering: bool | None = None, footnote_restart_numbering: bool | None = None, footnote_prefix: str | None = None, footnote_suffix: str | None = None, footnote_numbering_type: int | None = None, footnote_restart_at: int | None = None, endnote_collect_at_text_end: bool | None = None, endnote_own_numbering: bool | None = None, endnote_restart_numbering: bool | None = None, endnote_prefix: str | None = None, endnote_suffix: str | None = None, endnote_numbering_type: int | None = None, endnote_restart_at: int | None = None) -> _Item:
+    def set_numbering(
+        self,
+        name: str,
+        *,
+        footnote_collect_at_text_end: bool | None = None,
+        footnote_own_numbering: bool | None = None,
+        footnote_restart_numbering: bool | None = None,
+        footnote_prefix: str | None = None,
+        footnote_suffix: str | None = None,
+        footnote_numbering_type: int | None = None,
+        footnote_restart_at: int | None = None,
+        endnote_collect_at_text_end: bool | None = None,
+        endnote_own_numbering: bool | None = None,
+        endnote_restart_numbering: bool | None = None,
+        endnote_prefix: str | None = None,
+        endnote_suffix: str | None = None,
+        endnote_numbering_type: int | None = None,
+        endnote_restart_at: int | None = None,
+    ) -> _Item:
         """Set a section's footnote (/endnote) numbering scope: collect_at_text_end, own_numbering (enables collect + restart in LibreOffice), restart_numbering, prefix/suffix text, numbering_type (integer; LibreOffice rejects out-of-range values), and restart_at (first number). At least one field is required.
 
         Args:
@@ -3200,7 +3861,26 @@ class _SectionProxy:
             endnote_numbering_type (optional): Endnote numbering type as stored integer (see section_get_info).
             endnote_restart_at (optional): Endnote number to restart at.
         """
-        return _result(call_host_tool("section_set_numbering", name=name, footnote_collect_at_text_end=footnote_collect_at_text_end, footnote_own_numbering=footnote_own_numbering, footnote_restart_numbering=footnote_restart_numbering, footnote_prefix=footnote_prefix, footnote_suffix=footnote_suffix, footnote_numbering_type=footnote_numbering_type, footnote_restart_at=footnote_restart_at, endnote_collect_at_text_end=endnote_collect_at_text_end, endnote_own_numbering=endnote_own_numbering, endnote_restart_numbering=endnote_restart_numbering, endnote_prefix=endnote_prefix, endnote_suffix=endnote_suffix, endnote_numbering_type=endnote_numbering_type, endnote_restart_at=endnote_restart_at))
+        return _result(
+            call_host_tool(
+                "section_set_numbering",
+                name=name,
+                footnote_collect_at_text_end=footnote_collect_at_text_end,
+                footnote_own_numbering=footnote_own_numbering,
+                footnote_restart_numbering=footnote_restart_numbering,
+                footnote_prefix=footnote_prefix,
+                footnote_suffix=footnote_suffix,
+                footnote_numbering_type=footnote_numbering_type,
+                footnote_restart_at=footnote_restart_at,
+                endnote_collect_at_text_end=endnote_collect_at_text_end,
+                endnote_own_numbering=endnote_own_numbering,
+                endnote_restart_numbering=endnote_restart_numbering,
+                endnote_prefix=endnote_prefix,
+                endnote_suffix=endnote_suffix,
+                endnote_numbering_type=endnote_numbering_type,
+                endnote_restart_at=endnote_restart_at,
+            )
+        )
 
     def set_password(self, name: str, password: str, *, current_password: str | None = None) -> _Item:
         """Set or remove the password that guards a section's protection in Format > Sections; setting a password also protects the section.
@@ -3268,6 +3948,7 @@ class _SectionProxy:
         name = _require_str_key(name)
         _check_keyed(call_host_tool("section_delete", name=name), name, lambda: call_host_tool("section_list"))
 
+
 section = _SectionProxy()
 
 
@@ -3307,7 +3988,7 @@ class _ShapeProxy:
         """
         return _result(call_host_tool("shape_count", page=page, match=match))
 
-    def create_diagram(self, nodes: list[dict[str, Any]], *, page: int | None = None, layout: str = 'horizontal_flow', connections: list[dict[str, Any]] | None = None) -> _Item:
+    def create_diagram(self, nodes: list[dict[str, Any]], *, page: int | None = None, layout: str = "horizontal_flow", connections: list[dict[str, Any]] | None = None) -> _Item:
         """Create a flowchart/diagram of multiple nodes and connectors in one turn. Node x/y/width/height: 1/100 mm. Auto layouts: horizontal_flow, vertical_flow, grid; custom requires x/y on each node.
 
         Args:
@@ -3444,7 +4125,61 @@ class _ShapeProxy:
         """
         return _result(call_host_tool("shape_ungroup", index=index, name=name, page=page))
 
-    def upsert(self, action: str, *, index: int | str | None = None, name: str | None = None, page: int | None = None, shape_type: str | None = None, x: int | None = None, y: int | None = None, width: int | None = None, height: int | None = None, points: list[list[float]] | None = None, closed: bool | None = None, origin: str | None = None, z: str | int | None = None, flip_h: bool | None = None, flip_v: bool | None = None, text: str | None = None, fill_color: str | int | None = None, fill_style: str | None = None, hatch_color: str | int | None = None, hatch_distance: int | None = None, hatch_angle: float | None = None, hatch_style: str | None = None, bitmap_path: str | None = None, bitmap_url: str | None = None, gradient: list[str | int] | None = None, gradient_angle: float | None = None, transparency: int | None = None, line_color: str | int | None = None, line_width: int | None = None, line_style: str | None = None, line_transparency: int | None = None, line_start: str | None = None, line_end: str | None = None, text_color: str | int | None = None, font_size: float | None = None, font_name: str | None = None, bold: bool | None = None, italic: bool | None = None, h_align: str | None = None, v_align: str | None = None, wrap_text: bool | None = None, corner_radius: int | None = None, shadow: bool | None = None, shadow_color: str | int | None = None, shadow_blur: int | None = None, shadow_transparence: int | None = None, soft_edge_radius: int | None = None, click_action: str | None = None, click_target: str | None = None, rotation_angle: float | None = None, rotation_origin: str | list[float] | None = None) -> _Item:
+    def upsert(
+        self,
+        action: str,
+        *,
+        index: int | str | None = None,
+        name: str | None = None,
+        page: int | None = None,
+        shape_type: str | None = None,
+        x: int | None = None,
+        y: int | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        points: list[list[float]] | None = None,
+        closed: bool | None = None,
+        origin: str | None = None,
+        z: str | int | None = None,
+        flip_h: bool | None = None,
+        flip_v: bool | None = None,
+        text: str | None = None,
+        fill_color: str | int | None = None,
+        fill_style: str | None = None,
+        hatch_color: str | int | None = None,
+        hatch_distance: int | None = None,
+        hatch_angle: float | None = None,
+        hatch_style: str | None = None,
+        bitmap_path: str | None = None,
+        bitmap_url: str | None = None,
+        gradient: list[str | int] | None = None,
+        gradient_angle: float | None = None,
+        transparency: int | None = None,
+        line_color: str | int | None = None,
+        line_width: int | None = None,
+        line_style: str | None = None,
+        line_transparency: int | None = None,
+        line_start: str | None = None,
+        line_end: str | None = None,
+        text_color: str | int | None = None,
+        font_size: float | None = None,
+        font_name: str | None = None,
+        bold: bool | None = None,
+        italic: bool | None = None,
+        h_align: str | None = None,
+        v_align: str | None = None,
+        wrap_text: bool | None = None,
+        corner_radius: int | None = None,
+        shadow: bool | None = None,
+        shadow_color: str | int | None = None,
+        shadow_blur: int | None = None,
+        shadow_transparence: int | None = None,
+        soft_edge_radius: int | None = None,
+        click_action: str | None = None,
+        click_target: str | None = None,
+        rotation_angle: float | None = None,
+        rotation_origin: str | list[float] | None = None,
+    ) -> _Item:
         """Create or edit a shape on a page. Returns a dict with `name` (the assigned or existing shape Name; empty when editing an unnamed shape), `index`, `page`, and `bbox` when readable. When filling a paper-form blank on Draw/Impress, edit by shape Name from the shape tree — draw-page index shifts when other shapes sit between fields. On Writer/Draw/Impress, check page info for paper size, margins, and printable area. Polygon example: action='create', shape_type='polygon', points=[[0, 0], [5000, 0], [2500, 4000]], origin='page', fill_color='#FF6600', line_style='none'.
 
         Args:
@@ -3500,7 +4235,62 @@ class _ShapeProxy:
             rotation_angle (optional): Rotation in degrees, counter-clockwise on screen, about rotation_origin.
             rotation_origin (optional): Point the shape turns about: 'center' (default), 'top_left' (the shape's own top-left corner), or an [x, y] point in the same coordinates as x and y. Must be 'center' on a flipped preset or on a shape anchored as a character.
         """
-        return _result(call_host_tool("shape_upsert", action=action, index=index, name=name, page=page, shape_type=shape_type, x=x, y=y, width=width, height=height, points=points, closed=closed, origin=origin, z=z, flip_h=flip_h, flip_v=flip_v, text=text, fill_color=fill_color, fill_style=fill_style, hatch_color=hatch_color, hatch_distance=hatch_distance, hatch_angle=hatch_angle, hatch_style=hatch_style, bitmap_path=bitmap_path, bitmap_url=bitmap_url, gradient=gradient, gradient_angle=gradient_angle, transparency=transparency, line_color=line_color, line_width=line_width, line_style=line_style, line_transparency=line_transparency, line_start=line_start, line_end=line_end, text_color=text_color, font_size=font_size, font_name=font_name, bold=bold, italic=italic, h_align=h_align, v_align=v_align, wrap_text=wrap_text, corner_radius=corner_radius, shadow=shadow, shadow_color=shadow_color, shadow_blur=shadow_blur, shadow_transparence=shadow_transparence, soft_edge_radius=soft_edge_radius, click_action=click_action, click_target=click_target, rotation_angle=rotation_angle, rotation_origin=rotation_origin))
+        return _result(
+            call_host_tool(
+                "shape_upsert",
+                action=action,
+                index=index,
+                name=name,
+                page=page,
+                shape_type=shape_type,
+                x=x,
+                y=y,
+                width=width,
+                height=height,
+                points=points,
+                closed=closed,
+                origin=origin,
+                z=z,
+                flip_h=flip_h,
+                flip_v=flip_v,
+                text=text,
+                fill_color=fill_color,
+                fill_style=fill_style,
+                hatch_color=hatch_color,
+                hatch_distance=hatch_distance,
+                hatch_angle=hatch_angle,
+                hatch_style=hatch_style,
+                bitmap_path=bitmap_path,
+                bitmap_url=bitmap_url,
+                gradient=gradient,
+                gradient_angle=gradient_angle,
+                transparency=transparency,
+                line_color=line_color,
+                line_width=line_width,
+                line_style=line_style,
+                line_transparency=line_transparency,
+                line_start=line_start,
+                line_end=line_end,
+                text_color=text_color,
+                font_size=font_size,
+                font_name=font_name,
+                bold=bold,
+                italic=italic,
+                h_align=h_align,
+                v_align=v_align,
+                wrap_text=wrap_text,
+                corner_radius=corner_radius,
+                shadow=shadow,
+                shadow_color=shadow_color,
+                shadow_blur=shadow_blur,
+                shadow_transparence=shadow_transparence,
+                soft_edge_radius=soft_edge_radius,
+                click_action=click_action,
+                click_target=click_target,
+                rotation_angle=rotation_angle,
+                rotation_origin=rotation_origin,
+            )
+        )
 
     def upsert_many(self, shapes: list[dict[str, Any]], *, page: int | None = None) -> _Item:
         """Create or edit several shapes in one call; each item takes shape_upsert's arguments except page. In Writer one Ctrl+Z removes the whole batch. If an item fails, the shapes this call created are removed; edits before it stay.
@@ -3510,6 +4300,7 @@ class _ShapeProxy:
             page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
         """
         return _result(call_host_tool("shape_upsert_many", shapes=shapes, page=page))
+
 
 shape = _ShapeProxy()
 
@@ -3652,13 +4443,14 @@ class _SheetProxy:
         sheet = _require_str_key(sheet)
         _check_keyed(call_host_tool("sheet_delete", sheet=sheet), sheet, lambda: call_host_tool("sheet_list"))
 
+
 sheet = _SheetProxy()
 
 
 class _SlideProxy:
     """Proxy for slide tools."""
 
-    def add(self, *, page: int | None = None, activate: bool = True, layout: str = 'text') -> _Item:
+    def add(self, *, page: int | None = None, activate: bool = True, layout: str = "text") -> _Item:
         """Inserts a new slide (page) at the specified index. Impress defaults to the Title + Content ('text') layout. New slides inherit the deck's assigned master.
 
         Args:
@@ -3668,7 +4460,37 @@ class _SlideProxy:
         """
         return _result(call_host_tool("slide_add", page=page, activate=activate, layout=layout))
 
-    def animation_add(self, effect: str, *, shape: int | str | None = None, page: int | None = None, duration_s: float = 0.5, start: str = 'on_click', begin_s: float | None = None, repeat_count: float | None = None, accelerate: float | None = None, decelerate: float | None = None, auto_reverse: bool | None = None, path: str | None = None, by_x: int | None = None, by_y: int | None = None, color_from: str | int | None = None, color_to: str | int | None = None, color_attribute: str = 'fill', to_x: float | None = None, to_y: float | None = None, rotation_degrees: float | None = None, skew_degrees: float | None = None, transition: str | None = None, subtype: int = 0, mode: str = 'in', fade_color: str | int | None = None, command: str | None = None, parameter: str | None = None, source: str | None = None) -> _Item:
+    def animation_add(
+        self,
+        effect: str,
+        *,
+        shape: int | str | None = None,
+        page: int | None = None,
+        duration_s: float = 0.5,
+        start: str = "on_click",
+        begin_s: float | None = None,
+        repeat_count: float | None = None,
+        accelerate: float | None = None,
+        decelerate: float | None = None,
+        auto_reverse: bool | None = None,
+        path: str | None = None,
+        by_x: int | None = None,
+        by_y: int | None = None,
+        color_from: str | int | None = None,
+        color_to: str | int | None = None,
+        color_attribute: str = "fill",
+        to_x: float | None = None,
+        to_y: float | None = None,
+        rotation_degrees: float | None = None,
+        skew_degrees: float | None = None,
+        transition: str | None = None,
+        subtype: int = 0,
+        mode: str = "in",
+        fade_color: str | int | None = None,
+        command: str | None = None,
+        parameter: str | None = None,
+        source: str | None = None,
+    ) -> _Item:
         """Add an animation effect for a shape to the slide's main sequence as a new click step: fade_in/fade_out animate the slideshow engine's Opacity attribute (0->1 / 1->0); appear sets Visibility; motion follows a SMIL path (path, e.g. 'M 0 0 L 0.5 0' in slide-relative units, optional by_x/by_y offset in 1/100 mm); color interpolates an attribute (color_attribute: color/fill/line) from color_from to color_to; scale grows/shrinks to to_x/to_y factors; rotate spins by rotation_degrees; skew_x/skew_y skew by skew_degrees; transition plays a TransitionFilter (transition word, subtype, in/out mode, fade_color for fade); command runs a Command leaf (play/stop/toggle-pause/stop-audio, or custom/verb with parameter); audio plays a media Source URL (shape optional for audio, ignored as a target). start selects the trigger (on_click new step (default), with_previous, after_previous); begin_s/repeat_count/accelerate/decelerate/auto_reverse set per-effect timing.
 
         Args:
@@ -3700,7 +4522,38 @@ class _SlideProxy:
             parameter (optional): Command parameter for effect='command' with command='custom' (a UNO command URL like 'uno:NextSlide') or 'verb' (OLE verb name).
             source (optional): Media URL or absolute file path for effect='audio' (required there).
         """
-        return _result(call_host_tool("slide_animation_add", shape=shape, page=page, effect=effect, duration_s=duration_s, start=start, begin_s=begin_s, repeat_count=repeat_count, accelerate=accelerate, decelerate=decelerate, auto_reverse=auto_reverse, path=path, by_x=by_x, by_y=by_y, color_from=color_from, color_to=color_to, color_attribute=color_attribute, to_x=to_x, to_y=to_y, rotation_degrees=rotation_degrees, skew_degrees=skew_degrees, transition=transition, subtype=subtype, mode=mode, fade_color=fade_color, command=command, parameter=parameter, source=source))
+        return _result(
+            call_host_tool(
+                "slide_animation_add",
+                shape=shape,
+                page=page,
+                effect=effect,
+                duration_s=duration_s,
+                start=start,
+                begin_s=begin_s,
+                repeat_count=repeat_count,
+                accelerate=accelerate,
+                decelerate=decelerate,
+                auto_reverse=auto_reverse,
+                path=path,
+                by_x=by_x,
+                by_y=by_y,
+                color_from=color_from,
+                color_to=color_to,
+                color_attribute=color_attribute,
+                to_x=to_x,
+                to_y=to_y,
+                rotation_degrees=rotation_degrees,
+                skew_degrees=skew_degrees,
+                transition=transition,
+                subtype=subtype,
+                mode=mode,
+                fade_color=fade_color,
+                command=command,
+                parameter=parameter,
+                source=source,
+            )
+        )
 
     def animation_clear(self, *, page: int | None = None) -> _Item:
         """Remove every animation from a slide (all click steps). Defaults to the active slide.
@@ -3871,7 +4724,25 @@ class _SlideProxy:
         """
         return _result(call_host_tool("slide_set_active", page=page))
 
-    def set_background(self, style: str, *, page: int | None = None, color: str | int | None = None, gradient_start_color: str | int | None = None, gradient_end_color: str | int | None = None, gradient_angle: int | None = None, gradient_border_pct: int | None = None, gradient_steps: int | None = None, hatch_color: str | int | None = None, hatch_distance: int | None = None, hatch_angle: int | None = None, hatch_style: str | None = None, bitmap_path: str | None = None, bitmap_url: str | None = None, apply_to_all: bool = False) -> _Item:
+    def set_background(
+        self,
+        style: str,
+        *,
+        page: int | None = None,
+        color: str | int | None = None,
+        gradient_start_color: str | int | None = None,
+        gradient_end_color: str | int | None = None,
+        gradient_angle: int | None = None,
+        gradient_border_pct: int | None = None,
+        gradient_steps: int | None = None,
+        hatch_color: str | int | None = None,
+        hatch_distance: int | None = None,
+        hatch_angle: int | None = None,
+        hatch_style: str | None = None,
+        bitmap_path: str | None = None,
+        bitmap_url: str | None = None,
+        apply_to_all: bool = False,
+    ) -> _Item:
         """Set a slide's background. style=solid needs `color`; style=gradient needs gradient_start_color and gradient_end_color (optional gradient_angle in degrees, gradient_border_pct, gradient_steps); style=hatch takes hatch_color, hatch_distance (1/100 mm), hatch_angle (degrees), hatch_style (single/double/triple); style=bitmap needs bitmap_path (local image file) or bitmap_url; style=none clears the custom background. Backgrounds are per-slide in Draw and Impress; apply_to_all=true sets every slide.
 
         Args:
@@ -3891,9 +4762,41 @@ class _SlideProxy:
             bitmap_url (optional): file:// URL for a bitmap background (alternative to bitmap_path).
             apply_to_all (optional): Apply the same background to every slide.
         """
-        return _result(call_host_tool("slide_set_background", page=page, style=style, color=color, gradient_start_color=gradient_start_color, gradient_end_color=gradient_end_color, gradient_angle=gradient_angle, gradient_border_pct=gradient_border_pct, gradient_steps=gradient_steps, hatch_color=hatch_color, hatch_distance=hatch_distance, hatch_angle=hatch_angle, hatch_style=hatch_style, bitmap_path=bitmap_path, bitmap_url=bitmap_url, apply_to_all=apply_to_all))
+        return _result(
+            call_host_tool(
+                "slide_set_background",
+                page=page,
+                style=style,
+                color=color,
+                gradient_start_color=gradient_start_color,
+                gradient_end_color=gradient_end_color,
+                gradient_angle=gradient_angle,
+                gradient_border_pct=gradient_border_pct,
+                gradient_steps=gradient_steps,
+                hatch_color=hatch_color,
+                hatch_distance=hatch_distance,
+                hatch_angle=hatch_angle,
+                hatch_style=hatch_style,
+                bitmap_path=bitmap_path,
+                bitmap_url=bitmap_url,
+                apply_to_all=apply_to_all,
+            )
+        )
 
-    def set_header_footer(self, page: int, *, is_master_page: bool = False, header: str | None = None, footer: str | None = None, date_time: str | None = None, header_visible: bool | None = None, footer_visible: bool | None = None, page_number_visible: bool | None = None, date_time_visible: bool | None = None, date_time_fixed: bool | None = None) -> _Item:
+    def set_header_footer(
+        self,
+        page: int,
+        *,
+        is_master_page: bool = False,
+        header: str | None = None,
+        footer: str | None = None,
+        date_time: str | None = None,
+        header_visible: bool | None = None,
+        footer_visible: bool | None = None,
+        page_number_visible: bool | None = None,
+        date_time_visible: bool | None = None,
+        date_time_fixed: bool | None = None,
+    ) -> _Item:
         """Updates header, footer, date/time, and slide number configuration for a specific slide or master page in a presentation.
 
         Args:
@@ -3908,7 +4811,21 @@ class _SlideProxy:
             date_time_visible (optional): Whether the date/time is visible.
             date_time_fixed (optional): If True, uses 'date_time'. If False, LibreOffice automatically updates it. Slide property only; a master DateTimeShape has no fixed-date flag.
         """
-        return _result(call_host_tool("slide_set_header_footer", page=page, is_master_page=is_master_page, header=header, footer=footer, date_time=date_time, header_visible=header_visible, footer_visible=footer_visible, page_number_visible=page_number_visible, date_time_visible=date_time_visible, date_time_fixed=date_time_fixed))
+        return _result(
+            call_host_tool(
+                "slide_set_header_footer",
+                page=page,
+                is_master_page=is_master_page,
+                header=header,
+                footer=footer,
+                date_time=date_time,
+                header_visible=header_visible,
+                footer_visible=footer_visible,
+                page_number_visible=page_number_visible,
+                date_time_visible=date_time_visible,
+                date_time_fixed=date_time_fixed,
+            )
+        )
 
     def set_layout(self, layout: str, *, page: int | None = None) -> _Item:
         """Set the layout of an Impress slide. Layouts: blank, title, text, title_only, two_column_text, text_and_chart, chart, text_and_object, object, text_and_clipart, large_object, four_objects, vertical_text, two_objects, and more. Use slide_get_layout to see all available layout names.
@@ -3953,7 +4870,21 @@ class _SlideProxy:
         """
         return _result(call_host_tool("slide_set_page_setup", page=page, width=width, height=height, border_left=border_left, border_right=border_right, border_top=border_top, border_bottom=border_bottom, apply_to_all=apply_to_all))
 
-    def set_transition(self, *, page: int | None = None, effect: str | None = None, speed: str | None = None, duration: int | None = None, transition_duration: float | None = None, advance: str | None = None, transition_type: int | str | None = None, transition_subtype: int | None = None, transition_direction: str | None = None, transition_fade_color: str | int | None = None, high_res_duration: float | None = None) -> _Item:
+    def set_transition(
+        self,
+        *,
+        page: int | None = None,
+        effect: str | None = None,
+        speed: str | None = None,
+        duration: int | None = None,
+        transition_duration: float | None = None,
+        advance: str | None = None,
+        transition_type: int | str | None = None,
+        transition_subtype: int | None = None,
+        transition_direction: str | None = None,
+        transition_fade_color: str | int | None = None,
+        high_res_duration: float | None = None,
+    ) -> _Item:
         """Set the transition effect on an Impress slide. Effects: none, fade_from_left/top/right/bottom, move_from_left/top/right/bottom, dissolve, random, open_vertical/horizontal, close_vertical/horizontal, roll_from_left/top/right/bottom, uncover_to_left/top/right/bottom, fade_to_center, fade_from_center. Speed: slow, medium, fast. Advance: on_click, auto, semi_auto (set duration for auto-advance). Legacy/alternate fields can also be set directly: transition_type (integer 0-41 or a word like 'fade'), transition_subtype (integer), transition_direction (in/out), transition_fade_color, high_res_duration. Legacy fields apply after effect; setting transition_type does not update the modern Effect readback.
 
         Args:
@@ -3969,7 +4900,22 @@ class _SlideProxy:
             transition_fade_color (optional): Legacy fade-through color for fade transitions.
             high_res_duration (optional): High-resolution transition duration in seconds (> 0); independent of transition_duration/speed.
         """
-        return _result(call_host_tool("slide_set_transition", page=page, effect=effect, speed=speed, duration=duration, transition_duration=transition_duration, advance=advance, transition_type=transition_type, transition_subtype=transition_subtype, transition_direction=transition_direction, transition_fade_color=transition_fade_color, high_res_duration=high_res_duration))
+        return _result(
+            call_host_tool(
+                "slide_set_transition",
+                page=page,
+                effect=effect,
+                speed=speed,
+                duration=duration,
+                transition_duration=transition_duration,
+                advance=advance,
+                transition_type=transition_type,
+                transition_subtype=transition_subtype,
+                transition_direction=transition_direction,
+                transition_fade_color=transition_fade_color,
+                high_res_duration=high_res_duration,
+            )
+        )
 
     def set_visible(self, visible: bool, *, page: int | None = None) -> _Item:
         """Hide or show a slide (visible=false hides it from the show and the slide pane normal view). Defaults to the active slide. Impress only: Draw pages have no Visible property.
@@ -3979,6 +4925,7 @@ class _SlideProxy:
             page (optional): 0-based page/slide index (the user's page 2 is page=1). The active page if omitted.
         """
         return _result(call_host_tool("slide_set_visible", page=page, visible=visible))
+
 
 slide = _SlideProxy()
 
@@ -3999,13 +4946,14 @@ class _SqlProxy:
         """
         return _result(call_host_tool("sql_query_folder", sql=sql, files=files, data_range=data_range, headers=headers, tables=tables, task_hint=task_hint))
 
+
 sql = _SqlProxy()
 
 
 class _StyleProxy:
     """Proxy for style tools."""
 
-    def clone(self, style: str, new_style: str, *, family: str = 'ParagraphStyles') -> _Item:
+    def clone(self, style: str, new_style: str, *, family: str = "ParagraphStyles") -> _Item:
         """Clone a paragraph, character, or page style into a new name. Paragraph and character clones share the source parent and copy direct property overrides; paragraph clones also copy FollowStyle. family=PageStyles copies direct page properties, in-flow header/footer content (including fields), and floating graphics anchored in those regions. The new style is not assigned to any page.
 
         Args:
@@ -4015,7 +4963,7 @@ class _StyleProxy:
         """
         return _result(call_host_tool("style_clone", style=style, new_style=new_style, family=family))
 
-    def create(self, style: str, *, family: str = 'ParagraphStyles', parent_style: str | None = None, property_updates: dict[str, Any] | None = None, conditional_rules: builtins.list[dict[str, Any]] | None = None) -> _Item:
+    def create(self, style: str, *, family: str = "ParagraphStyles", parent_style: str | None = None, property_updates: dict[str, Any] | None = None, conditional_rules: builtins.list[dict[str, Any]] | None = None) -> _Item:
         """Create a new paragraph, character, or page style with optional inheritance and property settings. For paragraph styles, you can also define conditional rules mapping contexts (like Table or Header) to other styles. PageStyles creates an empty page style (no property_updates; configure it afterwards with the page-style-properties tool).
 
         Args:
@@ -4027,7 +4975,7 @@ class _StyleProxy:
         """
         return _result(call_host_tool("style_create", style=style, family=family, parent_style=parent_style, property_updates=property_updates, conditional_rules=conditional_rules))
 
-    def format_text(self, *, properties: dict[str, Any] | None = None, reset: builtins.list[str] | None = None, target: str = 'selection', old_content: str | None = None, case_sensitive: bool | None = None, all_matches: bool = False, occurrence: int | None = None) -> _Item:
+    def format_text(self, *, properties: dict[str, Any] | None = None, reset: builtins.list[str] | None = None, target: str = "selection", old_content: str | None = None, case_sensitive: bool | None = None, all_matches: bool = False, occurrence: int | None = None) -> _Item:
         """Set or reset direct formatting on text, keeping everything else. properties uses UNO names and the same value forms as style_update: CharWeight (150 bold, 100 normal), CharHeight (points), CharPosture (2 italic), CharFontName/CharFontNameAsian/CharFontNameComplex, CharColor/CharBackColor (hex), ParaAdjust (left/center/right/justify), ParaLineSpacing object, Para*Margin (1/100 mm); any property of a Writer text range is accepted. reset lists names whose hand-set value is dropped so the style shows. Paragraph-level properties (Para*, NumberingStyleName, PageDescName, BreakType) change every paragraph the target touches. target='full_document' covers body text and tables (not headers, footers, frames or footnotes).
 
         Args:
@@ -4041,7 +4989,7 @@ class _StyleProxy:
         """
         return _result(call_host_tool("style_format_text", properties=properties, reset=reset, target=target, old_content=old_content, case_sensitive=case_sensitive, all_matches=all_matches, occurrence=occurrence))
 
-    def get_info(self, style: str, *, family: str = 'ParagraphStyles') -> _Item:
+    def get_info(self, style: str, *, family: str = "ParagraphStyles") -> _Item:
         """Get detailed properties of a named style (font, size, paragraph margins). For family=PageStyles, return the same page-style margins/header/footer payload as page_get_style_properties so the caller does not need a second tool hop.
 
         Args:
@@ -4071,7 +5019,7 @@ class _StyleProxy:
         """
         return _result(call_host_tool("style_list", family=family))
 
-    def update(self, style: str, *, family: str = 'ParagraphStyles', parent_style: str | None = None, property_updates: dict[str, Any] | None = None) -> _Item:
+    def update(self, style: str, *, family: str = "ParagraphStyles", parent_style: str | None = None, property_updates: dict[str, Any] | None = None) -> _Item:
         """Update the properties of an existing style. Provide 'family' (ParagraphStyles or CharacterStyles), 'style', and 'property_updates': a dictionary of UNO property names to values (e.g. {'CharColor': '#FF0000', 'CharWeight': 150, 'ParaAdjust': 'center'}). ParaAdjust is left/center/right/justify, not 0/1/2/3. Colors can be provided as hex strings or integers. Struct properties take an object of fields: ParaLineSpacing {'Mode': 'prop'|'minimum'|'leading'|'fix', 'Height': N} (Height is a percent for prop -- 150 is 1.5 lines -- and 1/100 mm for the others); the border properties (Left/Right/Top/BottomBorder, and the Char* ones) take a BorderLine2 object (Color is a hex string or -1; line widths are 1/100 mm); ParaTabStops takes a list of TabStop objects (Position in 1/100 mm; Alignment LEFT, CENTER, RIGHT, or DECIMAL). Para*Margin and ParaFirstLineIndent are 1/100 mm (1 inch = 2540). Colors also accept -1 / automatic / transparent for automatic or no fill. CharWeight: 100 normal, 150 bold. CharHeight is in points. CharStrikeout: 0=None, 1=Single, 2=Double. CharCaseMap: 0=None, 1=Uppercase, 2=Lowercase, 3=Title, 4=SmallCaps. CharPosture (com.sun.star.awt.FontSlant): 0=None, 1=Oblique, 2=Italic. CharRelief: 0=None, 1=Engraved, 2=Embossed. CharKerning is 1/100 mm (negative tightens), CharAutoKerning on/off, CharEscapement a percent offset (33 super, -33 sub) with CharEscapementHeight its percent size. Justified spacing: ParaWordSpacing/Minimum/Maximum are percents, ParaLetterSpacingMinimum/Maximum are 1/100 mm. CharWordMode: underline/strikeout applies only to words. DropCapFormat fields: Lines, Count, Distance. You can also update the 'parent_style' separately. style_create's property_updates takes the same keys and value forms.
 
         Args:
@@ -4081,6 +5029,7 @@ class _StyleProxy:
             property_updates (optional): Dictionary of UNO property names to values (keys are listed in the schema).
         """
         return _result(call_host_tool("style_update", style=style, family=family, parent_style=parent_style, property_updates=property_updates))
+
 
 style = _StyleProxy()
 
@@ -4187,6 +5136,7 @@ class _TableProxy:
         """
         return _result(call_host_tool("table_split_cell", name=name, cell=cell, direction=direction, parts=parts))
 
+
 table = _TableProxy()
 
 
@@ -4200,6 +5150,7 @@ class _ToolProxy:
             domain (optional): Specialized area to list tools for (e.g. 'footnotes', 'charts', 'styles'). Call tool_find with no arguments first to see the available domains and their descriptions.
         """
         return _result(call_host_tool("tool_find", domain=domain))
+
 
 tool = _ToolProxy()
 
@@ -4247,6 +5198,7 @@ class _TrackingProxy:
         """Iterate every tracking row lazily, one tracking_list call per page (see list)."""
         return _iter_pages("tracking_list", "start_index")
 
+
 tracking = _TrackingProxy()
 
 
@@ -4262,13 +5214,29 @@ class _WebProxy:
         """
         return _result(call_host_tool("web_research", query=query, history_text=history_text))
 
+
 web = _WebProxy()
 
 
 class _WriterProxy:
     """Proxy for writer tools."""
 
-    def apply_content(self, content: list[str] | str, *, target: str | None = None, old_content: str | None = None, start_anchor: str | None = None, end_anchor: str | None = None, all_matches: bool = False, occurrence: int | None = None, position: str = 'replace', dry_run: bool | None = None, regex: bool = False, case_sensitive: bool | None = None, hyperlink_url: str | None = None) -> _Item:
+    def apply_content(
+        self,
+        content: list[str] | str,
+        *,
+        target: str | None = None,
+        old_content: str | None = None,
+        start_anchor: str | None = None,
+        end_anchor: str | None = None,
+        all_matches: bool = False,
+        occurrence: int | None = None,
+        position: str = "replace",
+        dry_run: bool | None = None,
+        regex: bool = False,
+        case_sensitive: bool | None = None,
+        hyperlink_url: str | None = None,
+    ) -> _Item:
         """Insert or replace content. To replace the ENTIRE document use target='full_document' with content only. Use target='beginning', 'end', or 'selection' to insert. Use target='search' with old_content or both start_anchor and end_anchor for find-and-replace of a specific substring or range. target='full_document' is refused when the document has a table of contents or other index. With Track Changes off, editing a number or formula cell converts it to plain text. An empty replacement that removes the last text in a table deletes that table.
 
         Args:
@@ -4285,9 +5253,13 @@ class _WriterProxy:
             case_sensitive (optional): For target='search': Omit to match exact case first and ignore case only when nothing matches; true or false forces that mode.
             hyperlink_url (optional): For target='search' with position='replace' when the match overlaps one heading link (an outline hyperlink, #Heading|outline): the exact URL to set on that link. Omitted, the link's URL follows the new text when the matched text appears once in it. content may equal old_content when only the URL is stale.
         """
-        return _result(call_host_tool("apply_content", content=content, target=target, old_content=old_content, start_anchor=start_anchor, end_anchor=end_anchor, all_matches=all_matches, occurrence=occurrence, position=position, dry_run=dry_run, regex=regex, case_sensitive=case_sensitive, hyperlink_url=hyperlink_url))
+        return _result(
+            call_host_tool(
+                "apply_content", content=content, target=target, old_content=old_content, start_anchor=start_anchor, end_anchor=end_anchor, all_matches=all_matches, occurrence=occurrence, position=position, dry_run=dry_run, regex=regex, case_sensitive=case_sensitive, hyperlink_url=hyperlink_url
+            )
+        )
 
-    def apply_style(self, style: str, *, family: str = 'ParagraphStyles', target: str | None = None, old_content: str | None = None, case_sensitive: bool | None = None, all_matches: bool = False, occurrence: int | None = None, clear_direct: str = 'style_props') -> _Item:
+    def apply_style(self, style: str, *, family: str = "ParagraphStyles", target: str | None = None, old_content: str | None = None, case_sensitive: bool | None = None, all_matches: bool = False, occurrence: int | None = None, clear_direct: str = "style_props") -> _Item:
         """Apply a style to a target. Use family='ParagraphStyles' for paragraph styles (e.g. Heading 1) or family='CharacterStyles' for character styles (e.g. Source Text). Use 'No Character Style' with family='CharacterStyles' to remove a character style (hand-set formatting stays). Use target='selection' (default), 'beginning', 'end', 'full_document', or 'search' with old_content. Re-applying a style does not keep a quote indent — LibreOffice drops direct Para*.
 
         Args:
@@ -4376,7 +5348,7 @@ class _WriterProxy:
         """
         return _result(call_host_tool("autotext_list", group=group))
 
-    def get_content(self, *, scope: str = 'full', max_chars: int | None = None, start: int | None = None, end: int | None = None, include_images: bool = False) -> _Item:
+    def get_content(self, *, scope: str = "full", max_chars: int | None = None, start: int | None = None, end: int | None = None, include_images: bool = False) -> _Item:
         """Get document (or selection/range) content. Result includes document_length (counts the visible body text: body paragraphs and table cells, including hidden sections, one character per paragraph or cell break, without text deleted by pending tracked changes; text frames, footnote bodies, headers/footers and comment text are not counted) and length (HTML characters). scope: full, selection, or range (requires start, end as plain-text offsets in the document_length space). max_chars counts returned HTML and is approximate. The result may carry warning, truncated, hint, tracked_changes, tracked_changes_total, and tracked_changes_truncated. scope='selection' with nothing selected returns empty content plus a warning.
 
         Args:
@@ -4388,7 +5360,7 @@ class _WriterProxy:
         """
         return _result(call_host_tool("get_content", scope=scope, max_chars=max_chars, start=start, end=end, include_images=include_images))
 
-    def get_tree(self, *, strategy: str = 'first_lines', depth: int = 1) -> _Item:
+    def get_tree(self, *, strategy: str = "first_lines", depth: int = 1) -> _Item:
         """Get the document heading tree with bookmarks and content previews, plus document statistics. The stats object includes character_count, word_count, paragraph_count, page_count, and heading_count. Use strategy="heading_only" for a simple outline (headings hierarchy). Creates session-only _mcp_ bookmarks on headings for stable addressing (omitted from saved files). When Tools → Chapter Numbering is on, each heading includes chapter_number (the paint label, e.g. '3.1'); the key is omitted when numbering is off. Use that field — never invent numbers from outline depth, sibling order, or literal titles like 'DOCUMENT 7'. heading:1.2 is a sibling-ordinal path, not the chapter label. depth=0 for unlimited, depth=1 for top-level only.
 
         Args:
@@ -4420,5 +5392,6 @@ class _WriterProxy:
             char_end (optional): End offset (exclusive, same space), required with char_start.
         """
         return _result(call_host_tool("set_selection", search_text=search_text, occurrence=occurrence, case_sensitive=case_sensitive, char_start=char_start, char_end=char_end))
+
 
 writer = _WriterProxy()

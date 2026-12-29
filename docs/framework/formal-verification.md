@@ -330,6 +330,7 @@ Consider `column_to_index` in `address_utils.py`. We know mathematically that:
 ```python
 import deal
 
+
 @deal.pre(lambda col_str: col_str.isascii() and col_str.isalpha() and 1 <= len(col_str) <= 3)
 @deal.post(lambda result: result >= 0)
 # The ultimate invariant: f^-1(f(x)) == x  (len bound keeps CrossHair tractable)
@@ -337,7 +338,7 @@ import deal
 def column_to_index(col_str: str) -> int:
     result = 0
     for char in col_str.upper():
-        result = result * 26 + (ord(char) - ord('A') + 1)
+        result = result * 26 + (ord(char) - ord("A") + 1)
     return result - 1
 ```
 
@@ -428,20 +429,23 @@ A pure transition function earns an interpreter when at least two of these hold:
 ```python
 # Simple, pragmatic approach used in production
 
+
 @dataclass(frozen=True)
 class ToolLoopState:
     round_num: int
     pending_tools: List[Dict[str, Any]]
     # ... other fields ...
 
+
 # Simple string effects for common operations
 effects.append("exit_loop")  # Simple string effect
 effects.append(ToolLoopUIEffect(kind="status", text="Ready"))  # Structured effect
 
+
 # Pure transition function
 def next_state(state: ToolLoopState, event: ToolLoopEvent) -> Tuple[ToolLoopState, List[Any]]:
     effects: List[Any] = []
-    
+
     match event.kind:
         case EventKind.STOP_REQUESTED:
             effects.append("exit_loop")
@@ -623,8 +627,7 @@ These mistakes keep recurring when AIs add verification. Fix them in the contrac
 @deal.pre(lambda message, strip_structured_image_blocks: isinstance(message, dict))
 @deal.ensure(lambda message, strip_structured_image_blocks, result: ...)
 @deal.ensure(lambda *args: _ok(args[0]))  # missing **kwargs → TypeError: unexpected keyword argument 'result'
-def extract_and_strip_images_from_message(message: dict, strip_structured_image_blocks: bool = True) -> list:
-    ...
+def extract_and_strip_images_from_message(message: dict, strip_structured_image_blocks: bool = True) -> list: ...
 ```
 
 **Right** (absorb missing defaults + `result=` kwarg):
@@ -633,8 +636,7 @@ def extract_and_strip_images_from_message(message: dict, strip_structured_image_
 @deal.pre(lambda *args, **kwargs: bool(args) and isinstance(args[0], dict))
 @deal.post(lambda result: isinstance(result, list))
 @deal.ensure(lambda *args, result=None, **kwargs: _string_content_ok(args[0]))
-def extract_and_strip_images_from_message(message: dict, strip_structured_image_blocks: bool = True) -> list:
-    ...
+def extract_and_strip_images_from_message(message: dict, strip_structured_image_blocks: bool = True) -> list: ...
 ```
 
 For keyword-only / multi-default APIs (especially when CrossHair must see the return value reliably), prefer the [`payload_codec.py`](../../plugin/scripting/payload_codec.py) pattern: `_DEAL_RETURN` sentinel + `_deal_return(*a, result=result)` and `@deal.pre(lambda arg, *_, **__: ...)`. See also [`../scripting/serialization-verification.md`](../scripting/serialization-verification.md) (“Functions with keyword-only parameters…”).
@@ -740,11 +742,12 @@ By adopting concolic execution (CrossHair) and Design by Contract (`deal`), we c
    - Example contracts:
      ```python
      @deal.pre(lambda url: isinstance(url, str))
-     @deal.post(lambda result: result.startswith(('http://', 'https://')) or result == '')
+     @deal.post(lambda result: result.startswith(("http://", "https://")) or result == "")
      @deal.ensure(lambda url, result: not url or result)  # Empty in → empty out
      def ensure_scheme(url: str) -> str:
          """✅ VERIFIED: URL scheme enforcement"""
          # ... implementation ...
+
 
      @deal.post(lambda result: os.path.isabs(result))
      @deal.ensure(lambda result: os.path.exists(result) or True)  # May not exist yet
@@ -791,19 +794,15 @@ pytest tests/framework/test_url_utils.py
 import subprocess
 import pytest
 
+
 def test_url_utils_contracts():
     """Verify all contracts in url_utils module"""
-    result = subprocess.run([
-        "crosshair", "check",
-        "plugin/framework/config.py",
-        "--contracts",
-        "--per_condition_timeout=5"
-    ], capture_output=True, text=True, timeout=60)
-    
+    result = subprocess.run(["crosshair", "check", "plugin/framework/config.py", "--contracts", "--per_condition_timeout=5"], capture_output=True, text=True, timeout=60)
+
     print(f"CrossHair output:\n{result.stdout}")
     if result.stderr:
         print(f"Errors:\n{result.stderr}")
-    
+
     assert result.returncode == 0, "CrossHair found contract violations"
 ```
 
@@ -859,35 +858,36 @@ import json
 import subprocess
 from pathlib import Path
 
+
 def update_status(module_path: str, tool: str = "crosshair"):
     """Update verification status after successful run"""
     status_file = Path("verification_status.json")
-    
+
     if not status_file.exists():
         status = {"framework": {}, "modules": {}}
     else:
         status = json.loads(status_file.read_text())
-    
+
     # Parse module path to determine category
-    parts = module_path.split('/')
-    if parts[1] == 'framework':
-        category = 'framework'
+    parts = module_path.split("/")
+    if parts[1] == "framework":
+        category = "framework"
         module_name = parts[2]
     else:
         category = parts[1]
         module_name = parts[3] if len(parts) > 3 else parts[2]
-    
+
     # Update status
     if category not in status:
         status[category] = {}
-    
+
     status[category][module_name] = {
         "status": "verified",
         "last_verified": "2026-03-15",  # Use actual date
         "tool": tool,
-        "ci_integration": False
+        "ci_integration": False,
     }
-    
+
     status_file.write_text(json.dumps(status, indent=2))
     print(f"✅ Updated verification status for {module_path}")
 ```

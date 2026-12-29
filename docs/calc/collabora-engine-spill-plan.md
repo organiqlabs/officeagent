@@ -94,7 +94,7 @@ In legacy spreadsheets, multi-cell formula output required the user to pre-selec
 - **Example:** Suppose a Python formula filters a company dataset:
   ```python
   # How many salespeople from the Midwest sold revenue > $500K?
-  df[(df['Region'] == 'Midwest') & (df['Revenue'] > 500_000)]
+  df[(df["Region"] == "Midwest") & (df["Revenue"] > 500_000)]
   ```
   How many rows will this return? It could be 3 salespeople this month, 14 next quarter, or 0 during a slow period.
 - **No Automatic Resizing:** Static CSE array ranges are fixed at entry time and cannot expand or shrink automatically when upstream data updates or the query result set changes size.

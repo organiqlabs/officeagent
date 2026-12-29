@@ -37,10 +37,7 @@ def list_all_bookmarks(doc):
         anchor = bm.getAnchor()
         # The anchor text is what the bookmark spans, or empty if it's a point.
         text_content = anchor.getString()
-        results.append({
-            "name": name,
-            "text": text_content
-        })
+        results.append({"name": name, "text": text_content})
     return results
 ```
 

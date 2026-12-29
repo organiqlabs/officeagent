@@ -142,7 +142,7 @@ def test_run_venv_self_check_with_progress_reports_architecture():
     mock_mgr.execute.return_value = {"status": "ok", "result": {"v": "3.12.0", "arch": expected_arch, "p": {}, "sci": [], "eda": [], "ui": []}}
     with (
         patch("plugin.scripting.venv_worker.PythonWorkerManager.get", return_value=mock_mgr),
-        patch("plugin.scripting.venv_diagnostics._run_named_json_probe", side_effect=lambda exe, name, timeout=None: (({}, None) if name in {"audio", "nlp", "vector_search", "vision"} else orig_named_probe(exe, name))),
+        patch("plugin.scripting.venv_diagnostics._run_named_json_probe", side_effect=lambda exe, name, timeout=None: ({}, None) if name in {"audio", "nlp", "vector_search", "vision"} else orig_named_probe(exe, name)),
     ):
         ok, msg = run_venv_self_check_with_progress("/x/python", lambda text: None)
     assert ok is True
@@ -348,7 +348,7 @@ def test_run_venv_self_check_with_progress_includes_vision():
         patch("plugin.scripting.venv_worker.PythonWorkerManager.get", return_value=mock_mgr),
         patch(
             "plugin.scripting.venv_diagnostics._run_named_json_probe",
-            side_effect=lambda exe, name, timeout=None: (({"sounddevice": "present", "input_device": "present"}, None) if name == "audio" else ((vision_probes, None) if name == "vision" else (({}, None) if name in {"nlp", "vector_search"} else orig_named_probe(exe, name)))),
+            side_effect=lambda exe, name, timeout=None: ({"sounddevice": "present", "input_device": "present"}, None) if name == "audio" else ((vision_probes, None) if name == "vision" else (({}, None) if name in {"nlp", "vector_search"} else orig_named_probe(exe, name))),
         ),
     ):
         ok, msg = run_venv_self_check_with_progress("/x/python", lambda text: None)
@@ -368,7 +368,7 @@ def test_run_venv_self_check_with_progress_includes_vector_search():
     vector_search_probes = {"envwrap": "present", "sentence_transformers": None, "sqlite_vec": "present", "zvec": None, "langgraph": None, "langchain_core": None, "langchain_text_splitters": None}
     with (
         patch("plugin.scripting.venv_worker.PythonWorkerManager.get", return_value=mock_mgr),
-        patch("plugin.scripting.venv_diagnostics._run_named_json_probe", side_effect=lambda exe, name, timeout=None: ((vector_search_probes, None) if name == "vector_search" else (({}, None) if name in {"nlp", "vision"} else orig_named_probe(exe, name)))),
+        patch("plugin.scripting.venv_diagnostics._run_named_json_probe", side_effect=lambda exe, name, timeout=None: (vector_search_probes, None) if name == "vector_search" else (({}, None) if name in {"nlp", "vision"} else orig_named_probe(exe, name))),
     ):
         ok, msg = run_venv_self_check_with_progress("/x/python", lambda text: None)
     assert ok is True
@@ -385,7 +385,7 @@ def test_probe_vision_packages_timeout_reports_failure():
         patch("plugin.scripting.venv_worker.PythonWorkerManager.get", return_value=mock_mgr),
         patch(
             "plugin.scripting.venv_diagnostics._run_named_json_probe",
-            side_effect=lambda exe, name, timeout=None: (({"sounddevice": "present", "input_device": "present"}, None) if name == "audio" else (({}, timeout_hint) if name == "vision" else (({}, None) if name in {"nlp", "vector_search"} else orig_named_probe(exe, name)))),
+            side_effect=lambda exe, name, timeout=None: ({"sounddevice": "present", "input_device": "present"}, None) if name == "audio" else (({}, timeout_hint) if name == "vision" else (({}, None) if name in {"nlp", "vector_search"} else orig_named_probe(exe, name))),
         ),
     ):
         ok, msg = run_venv_self_check_with_progress("/x/python", lambda text: None)
@@ -418,7 +418,7 @@ def test_run_venv_self_check_with_progress_reports_duckdb():
 
     mock_mgr = MagicMock()
     mock_mgr.execute.side_effect = fake_execute
-    with patch("plugin.scripting.venv_worker.PythonWorkerManager.get", return_value=mock_mgr), patch("plugin.scripting.venv_diagnostics._run_named_json_probe", side_effect=lambda exe, name, timeout=None: (({}, None) if name in {"nlp", "vector_search", "vision"} else orig_named_probe(exe, name))):
+    with patch("plugin.scripting.venv_worker.PythonWorkerManager.get", return_value=mock_mgr), patch("plugin.scripting.venv_diagnostics._run_named_json_probe", side_effect=lambda exe, name, timeout=None: ({}, None) if name in {"nlp", "vector_search", "vision"} else orig_named_probe(exe, name)):
         ok, msg = run_venv_self_check_with_progress("/x/python", lambda text: None)
     assert ok is True
     assert "Data Engineering Libraries: pint" in msg

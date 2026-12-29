@@ -968,7 +968,7 @@ def test_ensure_strip_index_hydrates_from_udprop():
     sheet.getCellByPosition(0, 0).setFormula('=PY("x = 41")')
     sheet.getCellByPosition(0, 2).setFormula('=PY("x";A1)')
     payload = json.dumps({"workbook_key": "calc:file:///hydrate-geo.ods", "sheets": {"Sheet1": {"A3": "A1"}}})
-    with patch("plugin.doc.udprops.read_document_property", lambda _doc, name, default=None: (payload if name == GEOMETRIC_REGISTRY_PROP else default)), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
+    with patch("plugin.doc.udprops.read_document_property", lambda _doc, name, default=None: payload if name == GEOMETRIC_REGISTRY_PROP else default), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
         ensure_geometric_strip_index_for_eval(_eval_cell(doc))
         assert maybe_strip_geometric_eval_args("x", [((41.0,),)], _eval_cell(doc)) == []
 
@@ -993,7 +993,7 @@ def test_flag_off_rebuilds_nonempty_strip_index_and_keeps_user_data(monkeypatch)
     replace_geometric_strip_safe(wk, frozenset({_key("np.mean(data)", 2, wk)}))
     col, pred = _mean_range_and_pred()
     monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False)
-    with patch("plugin.doc.udprops.read_document_property", lambda _doc, name, default=None: (payload if name == GEOMETRIC_REGISTRY_PROP else default)), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
+    with patch("plugin.doc.udprops.read_document_property", lambda _doc, name, default=None: payload if name == GEOMETRIC_REGISTRY_PROP else default), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
         ensure_geometric_strip_index_for_eval(_eval_cell(doc))
         assert _key("np.mean(data)", 2, wk) not in _RUNTIME.strip_safe
         assert maybe_strip_geometric_eval_args("np.mean(data)", [col, pred], _eval_cell(doc)) == [col, pred]
@@ -1014,7 +1014,7 @@ def test_flag_off_nonempty_index_still_strips_unanimous_leftover(monkeypatch):
     replace_geometric_strip_safe(wk, frozenset({_key("np.mean(data)", 2, wk), EvalIndexKey(wk, "stale", 2)}))
     col, pred = _mean_range_and_pred()
     monkeypatch.setattr("plugin.calc.python.geometric_recalc.geometric_flag_enabled", lambda: False)
-    with patch("plugin.doc.udprops.read_document_property", lambda _doc, name, default=None: (payload if name == GEOMETRIC_REGISTRY_PROP else default)), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
+    with patch("plugin.doc.udprops.read_document_property", lambda _doc, name, default=None: payload if name == GEOMETRIC_REGISTRY_PROP else default), patch("plugin.framework.queue_executor.main.is_current", return_value=True):
         ensure_geometric_strip_index_for_eval(_eval_cell(doc))
         assert EvalIndexKey(wk, "stale", 2) not in _RUNTIME.strip_safe
         assert _key("np.mean(data)", 2, wk) in _RUNTIME.strip_safe

@@ -90,21 +90,12 @@ If we ever need **guaranteed** alignment with UI language—e.g. first message w
 ```python
 # Conceptual design - not literal code
 
+
 class LibrarianMind:
     def __init__(self):
         self.memory = MemoryStore()
-        self.knowledge_goals = [
-            KnowledgeGoal("user_name", "Learn the user's preferred name"),
-            KnowledgeGoal("favorite_color", "Discover their favorite color"),
-            KnowledgeGoal("work_style", "Understand how they work"),
-            KnowledgeGoal("teach_basics", "Teach core OfficeAgent concepts")
-        ]
-        self.conversation_goals = [
-            "be_friendly",
-            "ask_good_questions",
-            "listen_actively",
-            "teach_through_conversation"
-        ]
+        self.knowledge_goals = [KnowledgeGoal("user_name", "Learn the user's preferred name"), KnowledgeGoal("favorite_color", "Discover their favorite color"), KnowledgeGoal("work_style", "Understand how they work"), KnowledgeGoal("teach_basics", "Teach core OfficeAgent concepts")]
+        self.conversation_goals = ["be_friendly", "ask_good_questions", "listen_actively", "teach_through_conversation"]
 ```
 
 ### **Knowledge Goals System**
@@ -126,25 +117,15 @@ class KnowledgeGoal:
         self.status = "not_started"
         self.attempts = 0
         self.followups = []
-        
+
     def ask_question(self):
         """Generate a natural question to learn this information"""
         questions = {
-            "user_name": [
-                "What should I call you?",
-                "What's your name?",
-                "How do you like to be addressed?",
-                "What name do you prefer?"
-            ],
-            "favorite_color": [
-                "What's your favorite color?",
-                "Do you have a favorite color?",
-                "If you had to pick one color, what would it be?",
-                "I'm curious - what color do you like best?"
-            ]
+            "user_name": ["What should I call you?", "What's your name?", "How do you like to be addressed?", "What name do you prefer?"],
+            "favorite_color": ["What's your favorite color?", "Do you have a favorite color?", "If you had to pick one color, what would it be?", "I'm curious - what color do you like best?"],
         }
         return random.choice(questions.get(self.memory_key, [f"Tell me about {self.description}"]))
-    
+
     def process_answer(self, answer):
         """Extract meaning from user's response"""
         # This is where the magic happens
@@ -154,27 +135,20 @@ class KnowledgeGoal:
         elif self.memory_key == "favorite_color":
             return self._extract_color(answer)
         return answer
-    
+
     def _extract_name(self, text):
         """Understand complex name responses"""
         # "Keith, but my friends call me Cash" -> preferred: "Cash", full: "Keith"
         # "Just call me Alex" -> preferred: "Alex"
         # "Dr. Samantha Jones" -> preferred: "Samantha", full: "Dr. Samantha Jones"
-        
-        patterns = {
-            r"call me (.+)": r"\1",
-            r"but (.+ call me .+)": r"\1",
-            r"(.+), but (.+)": r"\2"
-        }
-        
+
+        patterns = {r"call me (.+)": r"\1", r"but (.+ call me .+)": r"\1", r"(.+), but (.+)": r"\2"}
+
         for pattern, replacement in patterns.items():
             match = re.search(pattern, text, re.IGNORECASE)
             if match:
-                return {
-                    "preferred": match.group(1).replace("call me ", ""),
-                    "full": text.replace(match.group(0), "").strip()
-                }
-        
+                return {"preferred": match.group(1).replace("call me ", ""), "full": text.replace(match.group(0), "").strip()}
+
         return {"preferred": text, "full": text}
 ```
 
@@ -249,16 +223,17 @@ Start friendly and natural. Don't rush through questions. Let the conversation d
 ```python
 # plugin/chatbot/librarian.py
 
+
 class LibrarianAgent:
     """Agentic onboarding assistant that learns about users through conversation."""
-    
+
     def __init__(self, ctx):
         self.ctx = ctx
         self.memory = MemoryStore(ctx)
         self.knowledge = self._load_knowledge()
         self.goals = self._init_goals()
         self.conversation_history = []
-    
+
     def _init_goals(self):
         """Initialize knowledge acquisition goals"""
         return {
@@ -267,18 +242,18 @@ class LibrarianAgent:
             "work_style": KnowledgeGoal("work_style", "Understand work preferences"),
             "teach_selection": KnowledgeGoal("teach_selection", "Teach text selection"),
             "teach_editing": KnowledgeGoal("teach_editing", "Teach basic editing"),
-            "teach_tools": KnowledgeGoal("teach_tools", "Introduce advanced tools")
+            "teach_tools": KnowledgeGoal("teach_tools", "Introduce advanced tools"),
         }
-    
+
     def _load_knowledge(self):
         """Load what we already know about the user"""
         profile = self.memory.read("user")
         return self._parse_profile(profile) if profile else {}
-    
+
     def is_first_time(self):
         """Check if we've met this user before"""
         return not self.knowledge or "preferred_name" not in self.knowledge
-    
+
     def get_conversation_goal(self):
         """Determine what the agent should focus on next"""
         # Find highest priority uncompleted goal
@@ -286,19 +261,15 @@ class LibrarianAgent:
             if goal.status == "not_started":
                 return goal
         return None
-    
+
     def generate_response(self, user_message):
         """Generate an appropriate response based on conversation state"""
         # Analyze user message
         intent, entities = self._analyze_message(user_message)
-        
+
         # Update conversation history
-        self.conversation_history.append({
-            "user": user_message,
-            "intent": intent,
-            "entities": entities
-        })
-        
+        self.conversation_history.append({"user": user_message, "intent": intent, "entities": entities})
+
         # Check if this answers any outstanding goals
         for goal in self.goals.values():
             if goal.status == "asking" and intent == goal.memory_key:
@@ -306,20 +277,15 @@ class LibrarianAgent:
                 self._store_knowledge(goal.memory_key, result)
                 goal.status = "learned"
                 return self._generate_positive_response(goal)
-        
+
         # If no specific goal, pursue next conversation goal
         next_goal = self.get_conversation_goal()
         if next_goal:
             next_goal.status = "asking"
-            return {
-                "response": next_goal.ask_question(),
-                "goal": next_goal.memory_key
-            }
-        
+            return {"response": next_goal.ask_question(), "goal": next_goal.memory_key}
+
         # Default friendly response
-        return {
-            "response": self._generate_friendly_response(user_message)
-        }
+        return {"response": self._generate_friendly_response(user_message)}
 ```
 
 ### **Phase 2: Memory Integration**
@@ -327,13 +293,14 @@ class LibrarianAgent:
 ```python
 # Enhanced MemoryStore to handle structured knowledge
 
+
 class KnowledgeMemoryStore(MemoryStore):
     """Extended memory store for structured knowledge"""
-    
+
     def store_knowledge(self, key, value):
         """Store knowledge in structured format"""
         knowledge = self._load_knowledge()
-        
+
         # Nested update
         if "." in key:
             parts = key.split(".")
@@ -345,10 +312,10 @@ class KnowledgeMemoryStore(MemoryStore):
             current[parts[-1]] = value
         else:
             knowledge[key] = value
-        
+
         # Write back
         return self.write("user", self._format_knowledge(knowledge))
-    
+
     def _format_knowledge(self, knowledge):
         """Format knowledge as clean YAML"""
         return yaml.dump(knowledge, sort_keys=False)
@@ -445,12 +412,13 @@ Want to try it? Select some text and say 'make this bold' - I'll handle the rest
 ```python
 # In panel_factory.py initialization
 
+
 def _init_chat_session(self):
     # ... existing code ...
-    
+
     # Initialize librarian
     self.librarian = LibrarianAgent(self.ctx)
-    
+
     # Check if we know this user
     if not self.librarian.is_first_time():
         # Welcome back

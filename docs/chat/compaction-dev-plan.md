@@ -120,12 +120,12 @@ Implemented in [`plugin/chatbot/compaction.py`](../../plugin/chatbot/compaction.
 ```python
 # Key Constants
 CHARS_PER_TOKEN = 4
-COMPACTION_RATIO_SMALL = 0.70    # W <= 8192
+COMPACTION_RATIO_SMALL = 0.70  # W <= 8192
 COMPACTION_RATIO_DEFAULT = 0.75  # 8192 < W < 512_000
-COMPACTION_RATIO_LARGE = 0.50    # W >= 512_000
+COMPACTION_RATIO_LARGE = 0.50  # W >= 512_000
 LARGE_CTX_WINDOW_LIMIT = 512_000
 MAX_OVERFLOW_COMPACTION_ATTEMPTS = 3
-MIN_SHRINK_RATIO = 0.95          # Retry only if after < before * 0.95 (exact 5% is not a shrink)
+MIN_SHRINK_RATIO = 0.95  # Retry only if after < before * 0.95 (exact 5% is not a shrink)
 KEEP_RECENT_FRACTION = 0.30
 KEEP_RECENT_FLOOR = 2048
 KEEP_RECENT_CAP = 20_000
@@ -141,9 +141,10 @@ MAX_TOOL_CALL_ARGS_CHARS = 4000
 @dataclass(frozen=True)
 class CompactionState:
     summary: str
-    first_kept_index: int              # index into session.messages (>= 1); dropped if out of range or anchored row drifted
+    first_kept_index: int  # index into session.messages (>= 1); dropped if out of range or anchored row drifted
     stubbed_tool_call_ids: tuple = ()  # view-only tail-pressure stubs
-    kept_message_id: int | None = None # id() of session.messages[first_kept_index] at publish
+    kept_message_id: int | None = None  # id() of session.messages[first_kept_index] at publish
+
 
 @dataclass(frozen=True)
 class CompactResult:
@@ -193,10 +194,11 @@ See [`context-window-fidelity-brief.md`](context-window-fidelity-brief.md).
 ```python
 def compaction_ratio(window: int) -> float:
     if window >= LARGE_CTX_WINDOW_LIMIT:
-        return COMPACTION_RATIO_LARGE     # 0.50
+        return COMPACTION_RATIO_LARGE  # 0.50
     if window <= 8192:
-        return COMPACTION_RATIO_SMALL     # 0.70
-    return COMPACTION_RATIO_DEFAULT       # 0.75
+        return COMPACTION_RATIO_SMALL  # 0.70
+    return COMPACTION_RATIO_DEFAULT  # 0.75
+
 
 def should_compact(tokens: int, window: int | None, enabled: bool = True) -> bool:
     if not enabled or window is None or window <= 0:

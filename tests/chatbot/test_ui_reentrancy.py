@@ -88,7 +88,9 @@ def _fake_populate(ctrl, current_val, lru_key, endpoint, **kwargs):
 
 def _make_panel(combo: FiringCombo):
     root = SimpleNamespace(getControl=lambda name: combo if name == "model_selector" else (_ for _ in ()).throw(Exception("missing")))
-    panel = SimpleNamespace(ctx=object(), _released=False, _retained_acp_backend=lambda: None, _in_refresh_controls=False, m_panelRootWindow=root, xFrame=None, send_listener=None, refresh_count=0, _painted_models={}, get_document_model=lambda: None, _update_backend_indicator=lambda root_window=None: None)
+    panel = SimpleNamespace(
+        ctx=object(), _released=False, _retained_acp_backend=lambda: None, _in_refresh_controls=False, m_panelRootWindow=root, xFrame=None, send_listener=None, refresh_count=0, _painted_models={}, get_document_model=lambda: None, _update_backend_indicator=lambda root_window=None: None
+    )
     panel._populate_model_combos = lambda *args, **kwargs: ChatPanelElement._populate_model_combos(cast("Any", panel), *args, **kwargs)
     panel._populate_model_combo = lambda *args, **kwargs: ChatPanelElement._populate_model_combo(cast("Any", panel), *args, **kwargs)
     return panel

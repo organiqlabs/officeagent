@@ -566,14 +566,7 @@ Trust model matches [embeddings](../embeddings.md) and [analysis](../calc/analys
 Future module: [`plugin/vision/venv/vision.py`](../../plugin/vision/venv/vision.py)
 
 ```python
-HELPER_NAMES = frozenset({
-    "extract_text",
-    "extract_structure",
-    "detect_objects",
-    "detect_layout",
-    "recognize_pipeline",
-    "perceptual_hash",
-})
+HELPER_NAMES = frozenset({"extract_text", "extract_structure", "detect_objects", "detect_layout", "recognize_pipeline", "perceptual_hash"})
 ```
 
 | Helper               | Stack                                       | Vision Helpers picker |

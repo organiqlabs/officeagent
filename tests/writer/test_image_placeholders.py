@@ -158,7 +158,7 @@ def test_deleted_by_the_edit():
     original.getPropertyValue.return_value = SimpleNamespace(value="AS_CHARACTER")
     text = MagicMock()
     delete = MagicMock()
-    delete.getPropertyValue.side_effect = lambda name: ("Delete" if name == "RedlineType" else SimpleNamespace(getText=lambda: text))
+    delete.getPropertyValue.side_effect = lambda name: "Delete" if name == "RedlineType" else SimpleNamespace(getText=lambda: text)
     text.compareRegionStarts.return_value = 1
     text.compareRegionEnds.return_value = 1
     model.getRedlines.return_value.hasElements.return_value = True
@@ -473,7 +473,7 @@ def _frame_doc(frames=(), shapes=(), embedded=()):
         s = MagicMock()
         s.getName.return_value = name
         s.getShapeType.return_value = shape_type
-        s.getPropertyValue.side_effect = lambda p, a=anchor: (SimpleNamespace(value=a) if p == "AnchorType" else (False if p == "TextBox" else None))
+        s.getPropertyValue.side_effect = lambda p, a=anchor: SimpleNamespace(value=a) if p == "AnchorType" else (False if p == "TextBox" else None)
         s.getText.return_value.createEnumeration.return_value = None
         s.getText.return_value.getString.return_value = body_text
         shape_objs.append(s)

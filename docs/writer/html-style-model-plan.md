@@ -184,8 +184,9 @@ _Target files:_ [`plugin/writer/html_export.py`](../../plugin/writer/html_export
 
    ```python
    def encode_odf_style_name(name: str) -> str: ...  # mirrors xmluconv.cxx encodeStyleName
-   def encode_css_style_suffix(name: str) -> str: ... # + body.xsl translate()
-   def encode_xhtml_id(name: str) -> str: ...         # mirrors common/body.xsl sanitize-id + a_
+   def encode_css_style_suffix(name: str) -> str: ...  # + body.xsl translate()
+   def encode_xhtml_id(name: str) -> str: ...  # mirrors common/body.xsl sanitize-id + a_
+
 
    def compact_lo_style_name(uno_name: str) -> str:
        """Agent-facing token: no spaces (Heading 1 → Heading1)."""

@@ -113,7 +113,7 @@ def test_sync_request_follows_redirect_and_drops_cross_origin_auth():
     """
     seen = []
     redir = _response(302, b"", "Found")
-    redir.getheader.side_effect = lambda name, default=None: ("https://cdn.example/file.bin" if str(name).lower() == "location" else default)
+    redir.getheader.side_effect = lambda name, default=None: "https://cdn.example/file.bin" if str(name).lower() == "location" else default
     ok = _response(200, b"file-bytes", "OK")
     conns = []
 
@@ -144,7 +144,7 @@ def test_sync_request_follows_redirect_and_drops_cross_origin_auth():
 def test_sync_request_307_keeps_method_and_body():
     seen = []
     redir = _response(307, b"", "Temporary Redirect")
-    redir.getheader.side_effect = lambda name, default=None: ("https://cdn.example/upload" if str(name).lower() == "location" else default)
+    redir.getheader.side_effect = lambda name, default=None: "https://cdn.example/upload" if str(name).lower() == "location" else default
     ok = _response(200, b"ok", "OK")
     conns: list[str] = []
 

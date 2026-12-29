@@ -105,6 +105,7 @@ Real-world data science workflows frequently produce more than one plot:
 
 ```python
 import matplotlib.pyplot as plt
+
 # Figure 1: Distribution
 fig1, ax1 = plt.subplots()
 ax1.hist(data, bins=20)

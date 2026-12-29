@@ -514,8 +514,8 @@ Document the chosen approach and any platform caveats (Wayland vs X11 theme prop
 ```python
 def test_get_lo_theme_info_dark_from_field_color():
     mock_win = MagicMock()
-    mock_win.StyleSettings.FieldColor = 0x2d2d2d   # darkish
-    mock_win.StyleSettings.DialogColor = 0x1e1e1e
+    mock_win.StyleSettings.FieldColor = 0x2D2D2D  # darkish
+    mock_win.StyleSettings.DialogColor = 0x1E1E1E
     info = get_lo_theme_info(style_window=mock_win)
     assert info["is_dark"] is True
     assert info["monaco"] == "vs-dark"

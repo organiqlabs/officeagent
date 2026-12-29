@@ -33,7 +33,7 @@ To copy a page style (direct properties, header/footer content, and floating gra
 ```python
 style_families = doc.getStyleFamilies()
 page_styles = style_families.getByName("PageStyles")
-default_style = page_styles.getByName("Standard") # or "Default Style" depending on locale/version
+default_style = page_styles.getByName("Standard")  # or "Default Style" depending on locale/version
 
 # Get properties
 width = default_style.getPropertyValue("Width")
@@ -42,7 +42,7 @@ left_margin = default_style.getPropertyValue("LeftMargin")
 # Set to Landscape A4
 default_style.setPropertyValue("IsLandscape", True)
 default_style.setPropertyValue("Width", 29700)  # 297mm
-default_style.setPropertyValue("Height", 21000) # 210mm
+default_style.setPropertyValue("Height", 21000)  # 210mm
 ```
 
 ## 2. Headers and Footers
@@ -124,9 +124,9 @@ columns.setColumnCount(2)
 # To add spacing (e.g., 5mm) between columns:
 cols = list(columns.getColumns())
 # First column right margin
-cols[0].RightMargin = 250 # 2.5mm
+cols[0].RightMargin = 250  # 2.5mm
 # Second column left margin
-cols[1].LeftMargin = 250 # 2.5mm
+cols[1].LeftMargin = 250  # 2.5mm
 
 # Apply back
 columns.setColumns(tuple(cols))

@@ -210,7 +210,7 @@ def test_inventory_range_objects_detects_page_breaks_and_formatted_tables():
     tbl_brk = MagicMock()
     tbl_brk.supportsService.side_effect = lambda s: s == "com.sun.star.text.TextTable"
     tbl_brk.getName.return_value = "BreakTable"
-    tbl_brk.getPropertyValue.side_effect = lambda k: (SimpleNamespace(value="PAGE_BEFORE") if k == "BreakType" else (-1 if k == "BackColor" else (6 if k == "HoriOrient" else (0 if "Margin" in k or k == "HeaderRowCount" else (True if k == "Split" else "")))))
+    tbl_brk.getPropertyValue.side_effect = lambda k: SimpleNamespace(value="PAGE_BEFORE") if k == "BreakType" else (-1 if k == "BackColor" else (6 if k == "HoriOrient" else (0 if "Margin" in k or k == "HeaderRowCount" else (True if k == "Split" else ""))))
     tbl_brk.getCellNames.return_value = []
     tbl_brk.getRows.return_value.getCount.return_value = 0
     tbl_brk.getColumns.return_value.getCount.return_value = 0

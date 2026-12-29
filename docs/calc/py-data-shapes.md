@@ -51,15 +51,15 @@ Builtin `sum` / `min` / `max` iterate **rows**, not cells (`sum(data)` on a colu
 **API (explicit conversions)** — when `data` is a single `CalcRange`:
 
 ```python
-data.values                                      # exact list[list]; None is a blank. These lists are the range storage — assigning into them mutates the range
-data.to_numpy()                                  # no dtype: float64 and NaN blanks when every cell is None or a real number (int/float, not bool); otherwise object and None stays None
-data.to_numpy(dtype=...)                         # np.array(data.values, dtype=...) — None is not rewritten first
-data.to_pandas()                                 # header_row=0 by default
-data.to_pandas(header_row=None)                  # all rows are data; columns col_0…
-data.to_pandas(parse_strings=True)               # opt-in currency/percent/date string parsing
-data.to_pandas(date_cols=['Date of Birth'])      # parse specific date column(s)
-data.to_pandas(date_cols=True)                   # auto-detect and parse all date columns
-ranges                                           # always list[CalcRange]; len 1 when one formula arg
+data.values  # exact list[list]; None is a blank. These lists are the range storage — assigning into them mutates the range
+data.to_numpy()  # no dtype: float64 and NaN blanks when every cell is None or a real number (int/float, not bool); otherwise object and None stays None
+data.to_numpy(dtype=...)  # np.array(data.values, dtype=...) — None is not rewritten first
+data.to_pandas()  # header_row=0 by default
+data.to_pandas(header_row=None)  # all rows are data; columns col_0…
+data.to_pandas(parse_strings=True)  # opt-in currency/percent/date string parsing
+data.to_pandas(date_cols=["Date of Birth"])  # parse specific date column(s)
+data.to_pandas(date_cols=True)  # auto-detect and parse all date columns
+ranges  # always list[CalcRange]; len 1 when one formula arg
 ```
 
 Returning a **pandas DataFrame** spills/writes with its **column header row** included (a DataFrame with default `0..N` column labels spills without a header row). Returning a list/ndarray writes values only.
@@ -211,13 +211,13 @@ result = "NaN" if (isinstance(val, float) and math.isnan(val)) else val
 
 ```python
 # Ingress
-result = np.nansum(data)          # ignores blanks/NaNs
-result = np.sum(data)             # poisons on blanks/NaN (returns NaN)
+result = np.nansum(data)  # ignores blanks/NaNs
+result = np.sum(data)  # poisons on blanks/NaN (returns NaN)
 
 # Egress
-result = None                     # empty cell
-result = float("nan")             # #NUM! / #VALUE! (cascades)
-result = [[1.0, np.nan, 3.0]]     # 1, error, 3
+result = None  # empty cell
+result = float("nan")  # #NUM! / #VALUE! (cascades)
+result = [[1.0, np.nan, 3.0]]  # 1, error, 3
 ```
 
 **We do not round-trip "real NaN" as a special visible sentinel.** `±inf` is never coerced to empty; it shows `#NUM!`.

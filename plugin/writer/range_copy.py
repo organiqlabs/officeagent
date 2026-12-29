@@ -1070,7 +1070,19 @@ def iter_nested_texts(doc: Any, text_obj: Any, state: DeletionState) -> Iterator
 
 
 def _copy_visible_portions(
-    para: Any, dest_doc: Any, dest_text: Any, cursor: Any, math_records: list[tuple[str, str, bool, str | None]] | None, *, in_cell: bool, state: DeletionState, deletions: TrackedDeletions, src_doc: Any = None, link_getref: bool = True, scratch_batch: ScratchFieldBatch | None = None, allow_display: bool = True
+    para: Any,
+    dest_doc: Any,
+    dest_text: Any,
+    cursor: Any,
+    math_records: list[tuple[str, str, bool, str | None]] | None,
+    *,
+    in_cell: bool,
+    state: DeletionState,
+    deletions: TrackedDeletions,
+    src_doc: Any = None,
+    link_getref: bool = True,
+    scratch_batch: ScratchFieldBatch | None = None,
+    allow_display: bool = True,
 ) -> list[tuple[Any, str]]:
     """Copy visible portions of *para* at *cursor*.
 

@@ -96,7 +96,7 @@ def test_handle_kokoro_job_missing_voice(tmp_path, monkeypatch, voices: list[str
     seen: list[dict] = []
     _install_fake_kokoro(monkeypatch, voices, seen=seen)
     if misaki_prefix is not None:
-        monkeypatch.setattr("plugin.audio.kokoro_g2p._get_misaki_g2p", lambda g2p_lang: (lambda src: (f"{misaki_prefix}:{g2p_lang}:{src}", None)))
+        monkeypatch.setattr("plugin.audio.kokoro_g2p._get_misaki_g2p", lambda g2p_lang: lambda src: (f"{misaki_prefix}:{g2p_lang}:{src}", None))
     out = tmp_path / "out.wav"
     result = kokoro_worker.handle_kokoro_job(_job(out, text=text, voice=voice, lang=lang))
     assert result["status"] == "ok"
@@ -147,7 +147,7 @@ def test_handle_kokoro_job_rejects_missing_path():
 def test_handle_kokoro_job_japanese_uses_misaki(tmp_path, monkeypatch):
     seen: list[dict] = []
     _install_fake_kokoro(monkeypatch, ["jf_alpha", "af_bella"], seen=seen)
-    monkeypatch.setattr("plugin.audio.kokoro_g2p._get_misaki_g2p", lambda lang: (lambda text: (f"PH:{lang}:{text}", None)))
+    monkeypatch.setattr("plugin.audio.kokoro_g2p._get_misaki_g2p", lambda lang: lambda text: (f"PH:{lang}:{text}", None))
     out = tmp_path / "ja.wav"
     result = kokoro_worker.handle_kokoro_job(_job(out, text="非常に", voice="jf_alpha", lang="ja"))
     assert result["status"] == "ok"
@@ -160,7 +160,7 @@ def test_handle_kokoro_job_japanese_uses_misaki(tmp_path, monkeypatch):
 def test_handle_kokoro_job_empty_misaki_falls_back_to_espeak(tmp_path, monkeypatch):
     seen: list[dict] = []
     _install_fake_kokoro(monkeypatch, ["jf_alpha"], seen=seen)
-    monkeypatch.setattr("plugin.audio.kokoro_g2p._get_misaki_g2p", lambda lang: (lambda text: ("", None)))
+    monkeypatch.setattr("plugin.audio.kokoro_g2p._get_misaki_g2p", lambda lang: lambda text: ("", None))
     out = tmp_path / "ja.wav"
     result = kokoro_worker.handle_kokoro_job(_job(out, text="非常に", voice="jf_alpha", lang="ja"))
     assert result["status"] == "ok"

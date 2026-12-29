@@ -96,18 +96,18 @@ All listener base classes catch and log ordinary exceptions in callbacks, so a P
 
 ```python
 from plugin.framework.uno_listeners import (
-    BaseActionListener,      # override on_action_performed(self, rEvent)
-    BaseItemListener,        # override on_item_state_changed(self, rEvent)
-    BaseTextListener,        # override on_text_changed(self, rEvent)
-    BaseKeyListener,         # override on_key_pressed(self, e), on_key_released(self, e)
-    BaseKeyHandler,          # override on_key_pressed(self, e), on_key_released(self, e) returning bool
-    BaseWindowListener,      # override on_window_resized, on_window_moved, on_window_shown, on_window_hidden
-    BaseTopWindowListener,   # override on_window_closing(self, rEvent)
+    BaseActionListener,  # override on_action_performed(self, rEvent)
+    BaseItemListener,  # override on_item_state_changed(self, rEvent)
+    BaseTextListener,  # override on_text_changed(self, rEvent)
+    BaseKeyListener,  # override on_key_pressed(self, e), on_key_released(self, e)
+    BaseKeyHandler,  # override on_key_pressed(self, e), on_key_released(self, e) returning bool
+    BaseWindowListener,  # override on_window_resized, on_window_moved, on_window_shown, on_window_hidden
+    BaseTopWindowListener,  # override on_window_closing(self, rEvent)
     BaseDocumentEventListener,
-    BaseActivationEventListener, # override on_active_spreadsheet_changed(self, aEvent) for Calc sheets
-    BaseModifyListener,      # override on_modified(self, aEvent) for document/sheet changes
-    BaseTerminateListener,   # override on_query_termination(self, Event), on_notify_termination(self, Event)
-    CallbackListener,        # CallbackListener(fn): calls fn() on a click or an item change
+    BaseActivationEventListener,  # override on_active_spreadsheet_changed(self, aEvent) for Calc sheets
+    BaseModifyListener,  # override on_modified(self, aEvent) for document/sheet changes
+    BaseTerminateListener,  # override on_query_termination(self, Event), on_notify_termination(self, Event)
+    CallbackListener,  # CallbackListener(fn): calls fn() on a click or an item change
 )
 ```
 
@@ -149,15 +149,9 @@ In LibreOffice XDL, create controls with `dlg:page="N"` where `N` is the 1-index
 ### 4.2 Python Wizard Controller
 
 ```python
-from plugin.chatbot.dialogs import (
-    load_writeragent_dialog,
-    get_optional,
-    set_control_enabled,
-    set_control_text,
-    get_control_text,
-    get_checkbox_state,
-)
+from plugin.chatbot.dialogs import load_writeragent_dialog, get_optional, set_control_enabled, set_control_text, get_control_text, get_checkbox_state
 from plugin.framework.uno_listeners import BaseActionListener
+
 
 class QuickSetupWizard:
     def __init__(self, ctx):
@@ -175,18 +169,21 @@ class QuickSetupWizard:
         class NextListener(BaseActionListener):
             def __init__(self, wizard):
                 self._w = wizard
+
             def on_action_performed(self, rEvent):
                 self._w.next_step()
 
         class BackListener(BaseActionListener):
             def __init__(self, wizard):
                 self._w = wizard
+
             def on_action_performed(self, rEvent):
                 self._w.back_step()
 
         class CancelListener(BaseActionListener):
             def __init__(self, dialog):
                 self._dlg = dialog
+
             def on_action_performed(self, rEvent):
                 self._dlg.endExecute()
 
@@ -239,15 +236,16 @@ To probe network endpoints (like checking Ollama / LM Studio or testing API keys
 from plugin.framework.worker_pool import run_in_background
 from plugin.chatbot.dialogs import set_control_text, set_control_enabled
 
+
 def probe_local_servers_async(dlg, status_ctrl, on_complete=None):
     set_control_text(status_ctrl, "Scanning local servers...")
-    
+
     def _worker():
         # Do network requests / socket connect with short timeout
         found_url = None
         # e.g. check http://localhost:11434/api/tags
         # ...
-        
+
         # Update UI back on main thread or directly via safe setter
         def _update_ui():
             if found_url:
@@ -256,7 +254,7 @@ def probe_local_servers_async(dlg, status_ctrl, on_complete=None):
                 set_control_text(status_ctrl, "No local server detected.")
             if on_complete:
                 on_complete(found_url)
-                
+
         # Invoke UI update
         _update_ui()
 

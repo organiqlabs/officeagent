@@ -190,24 +190,26 @@ def insert_image_into_impress(ctx, doc_model, image_path: str):
     # 1. Get the current Draw Page (Slide)
     controller = doc_model.getCurrentController()
     current_page = controller.getCurrentPage()
-    
+
     # 2. Create the GraphicObjectShape
     factory = doc_model
     shape = factory.createInstance("com.sun.star.drawing.GraphicObjectShape")
-    
+
     # 3. Add to slide
     current_page.add(shape)
-    
+
     # 4. Set Image URL (needs file:/// conversion)
     from com.sun.star.beans import PropertyValue
+
     file_url = uno.systemPathToFileUrl(image_path)
     shape.setPropertyValue("GraphicURL", file_url)
-    
+
     # 5. Set Layout (LibreAI magic numbers: X:3000, Y:5000, W:14000, H:10500 in 1/100mm)
     from com.sun.star.awt import Point, Size
+
     shape.setPosition(Point(3000, 5000))
     shape.setSize(Size(14000, 10500))
-    
+
     return True
 ```
 
@@ -378,23 +380,12 @@ class CreateDiagram(ToolDrawShapeBase):
                         "height": {"type": "integer", "default": 2000},
                         "fill_color": {"type": "string", "default": "#E8F0FE"},
                     },
-                    "required": ["id", "text"]
-                }
+                    "required": ["id", "text"],
+                },
             },
-            "connections": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "from": {"type": "string", "description": "Source node ID"},
-                        "to": {"type": "string", "description": "Target node ID"},
-                        "line_color": {"type": "string", "default": "#1A73E8"}
-                    },
-                    "required": ["from", "to"]
-                }
-            }
+            "connections": {"type": "array", "items": {"type": "object", "properties": {"from": {"type": "string", "description": "Source node ID"}, "to": {"type": "string", "description": "Target node ID"}, "line_color": {"type": "string", "default": "#1A73E8"}}, "required": ["from", "to"]}},
         },
-        "required": ["nodes"]
+        "required": ["nodes"],
     }
 ```
 
@@ -415,13 +406,9 @@ class AlignShapes(ToolDrawShapeBase):
         "properties": {
             "page": {"type": "integer", "description": "0-based page index"},
             "indices": {"type": "array", "items": {"type": "integer"}, "description": "Shape indices to align"},
-            "alignment": {
-                "type": "string",
-                "enum": ["left", "center_horizontal", "right", "top", "center_vertical", "bottom"],
-                "description": "Alignment reference axis"
-            }
+            "alignment": {"type": "string", "enum": ["left", "center_horizontal", "right", "top", "center_vertical", "bottom"], "description": "Alignment reference axis"},
         },
-        "required": ["indices", "alignment"]
+        "required": ["indices", "alignment"],
     }
 ```
 

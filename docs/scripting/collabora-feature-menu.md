@@ -326,6 +326,7 @@ End Function
 ```python
 import writeragent.scripting.vba as vba
 
+
 def commission(sales):
     sales = vba.number(sales)
     if sales > 10000:

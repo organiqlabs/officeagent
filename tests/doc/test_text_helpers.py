@@ -2235,7 +2235,7 @@ def test_strikes_paragraph_false_when_anchored_content_present():
 
     def _marker(is_start: bool):
         p = MagicMock()
-        p.getPropertyValue.side_effect = lambda name: ("Redline" if name == "TextPortionType" else ("Delete" if name == "RedlineType" else is_start))
+        p.getPropertyValue.side_effect = lambda name: "Redline" if name == "TextPortionType" else ("Delete" if name == "RedlineType" else is_start)
         return p
 
     def _text(s: str):
@@ -2300,7 +2300,7 @@ def test_strikes_paragraph_tracks_struck_inline_frame_only():
 
     def _marker(is_start: bool):
         p = MagicMock()
-        p.getPropertyValue.side_effect = lambda name: ("Redline" if name == "TextPortionType" else ("Delete" if name == "RedlineType" else is_start))
+        p.getPropertyValue.side_effect = lambda name: "Redline" if name == "TextPortionType" else ("Delete" if name == "RedlineType" else is_start)
         return p
 
     def _frame():
@@ -2332,7 +2332,7 @@ def test_visible_portions_yields_kept_frame_inside_deletion():
 
     def _marker(is_start: bool):
         p = MagicMock()
-        p.getPropertyValue.side_effect = lambda name: ("Redline" if name == "TextPortionType" else ("Delete" if name == "RedlineType" else (False if name == "IsCollapsed" else is_start)))
+        p.getPropertyValue.side_effect = lambda name: "Redline" if name == "TextPortionType" else ("Delete" if name == "RedlineType" else (False if name == "IsCollapsed" else is_start))
         return p
 
     kept_frame = MagicMock()

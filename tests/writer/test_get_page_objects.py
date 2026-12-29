@@ -392,7 +392,7 @@ def test_execute_page_zero_scans_first_page(monkeypatch):
     monkeypatch.setattr(structural, "AT_PAGE", at_page)
 
     graphic = MagicMock()
-    graphic.getPropertyValue.side_effect = lambda name: (at_page if name == "AnchorType" else 1 if name == "AnchorPageNo" else SimpleNamespace(Width=100, Height=200) if name == "Size" else "")
+    graphic.getPropertyValue.side_effect = lambda name: at_page if name == "AnchorType" else 1 if name == "AnchorPageNo" else SimpleNamespace(Width=100, Height=200) if name == "Size" else ""
     graphics = MagicMock()
     graphics.getElementNames.return_value = ("FirstPagePic",)
     graphics.getByName.return_value = graphic

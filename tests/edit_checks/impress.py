@@ -1393,7 +1393,7 @@ def _make_slide_set_transition(view: ImpressSnap, _rng: random.Random) -> Call[I
         return None
     target_idx = min(1, len(view["slides"]) - 1)
     effect = "fade_from_left" if view["slides"][target_idx]["transition"]["Effect"] != "FADE_FROM_LEFT" else "dissolve"
-    return Call(args={"page": target_idx, "effect": effect}, allowed=ImpressAllowed(slide_index=target_idx, slide_fields=frozenset({"transition"})), landed=lambda before, after: (after["slides"][target_idx]["transition"] == {**before["slides"][target_idx]["transition"], "Effect": effect.upper()}))
+    return Call(args={"page": target_idx, "effect": effect}, allowed=ImpressAllowed(slide_index=target_idx, slide_fields=frozenset({"transition"})), landed=lambda before, after: after["slides"][target_idx]["transition"] == {**before["slides"][target_idx]["transition"], "Effect": effect.upper()})
 
 
 def _make_slide_set_footer(view: ImpressSnap, rng: random.Random) -> Call[ImpressSnap, ImpressAllowed] | None:
@@ -1404,7 +1404,7 @@ def _make_slide_set_footer(view: ImpressSnap, rng: random.Random) -> Call[Impres
     return Call(
         args={"page": target_idx, "footer": new_footer, "footer_visible": True},
         allowed=ImpressAllowed(slide_index=target_idx, slide_fields=frozenset({"header_footer"})),
-        landed=lambda before, after: (after["slides"][target_idx]["header_footer"] == {**before["slides"][target_idx]["header_footer"], "FooterText": new_footer, "IsFooterVisible": True}),
+        landed=lambda before, after: after["slides"][target_idx]["header_footer"] == {**before["slides"][target_idx]["header_footer"], "FooterText": new_footer, "IsFooterVisible": True},
     )
 
 
@@ -1433,7 +1433,7 @@ def _make_page_comment_add(view: ImpressSnap, rng: random.Random) -> Call[Impres
 def _make_page_comment_delete(view: ImpressSnap, _rng: random.Random) -> Call[ImpressSnap, ImpressAllowed] | None:
     for s_idx, slide in enumerate(view["slides"]):
         if slide["comments"]:
-            return Call(args={"page": s_idx, "index": 0}, allowed=ImpressAllowed(slide_index=s_idx, slide_fields=frozenset({"comments"})), landed=lambda before, after: (after["slides"][s_idx]["comments"] == before["slides"][s_idx]["comments"][1:]))
+            return Call(args={"page": s_idx, "index": 0}, allowed=ImpressAllowed(slide_index=s_idx, slide_fields=frozenset({"comments"})), landed=lambda before, after: after["slides"][s_idx]["comments"] == before["slides"][s_idx]["comments"][1:])
     return None
 
 
@@ -1536,7 +1536,7 @@ def _make_shape_delete(view: ImpressSnap, _rng: random.Random) -> Call[ImpressSn
         return None
     # Pick the second editable shape when present so shapes stay both before and after the deleted slot.
     s_idx, sh_idx, shp = candidates[1] if len(candidates) > 1 else candidates[0]
-    return Call(args={"page": s_idx, "index": shp["page_index"]}, allowed=ImpressAllowed(slide_index=s_idx, shape_op="remove", shape_index=sh_idx), landed=lambda before, after: (len(after["slides"][s_idx]["shapes"]) == len(before["slides"][s_idx]["shapes"]) - 1))
+    return Call(args={"page": s_idx, "index": shp["page_index"]}, allowed=ImpressAllowed(slide_index=s_idx, shape_op="remove", shape_index=sh_idx), landed=lambda before, after: len(after["slides"][s_idx]["shapes"]) == len(before["slides"][s_idx]["shapes"]) - 1)
 
 
 def _make_table_insert(view: ImpressSnap, _rng: random.Random) -> Call[ImpressSnap, ImpressAllowed] | None:

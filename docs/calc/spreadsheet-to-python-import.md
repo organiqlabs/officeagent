@@ -71,9 +71,9 @@ An `IF` or `IFS` that gives the cell its value is written as a standard `if`/`el
 
 ```python
 if calc.is_empty(data[0]):
-	0
+    0
 else:
-	data[1]
+    data[1]
 ```
 
 Each indent level is one tab rather than four spaces: a tab is one UTF-16 unit of formula text where four spaces are four, so nested code makes a shorter formula with fewer joined literals. The CodeMirror and Monaco **Edit Python in Cell** editors display tabs 4 columns wide and continue with tabs on Enter and Tab. The built-in fallback dialog cannot type a tab (Tab moves to the next control): to add a line inside an indented block there, paste a tab copied from another line, because a space-indented line inside a tab-indented block is a Python `IndentationError`. Editing a converted cell directly in Calc's formula bar turns each tab into a single space on Enter; the code still runs with the same result, but use **Edit Python in Cell** to add new indented lines cleanly.
@@ -97,13 +97,13 @@ An `IF` inside a larger expression stays `x if test else y`, and long tests or s
 
 ```python
 if data > 1000:
-	'High tier customer'
+    "High tier customer"
 elif data > 500:
-	'Middle tier customer'
+    "Middle tier customer"
 elif data > 100:
-	'Low tier customer'
+    "Low tier customer"
 else:
-	'No tier'
+    "No tier"
 ```
 
 Every range the formula reads is an argument of `=PY()`, so Calc still knows what depends on what and recalculates in the right order. A reference keeps its `$` signs, so a converted cell can be copied down like the original. There are two exceptions. `ROW`, `COLUMN`, `ROWS` and `COLUMNS` are written as a number (a filled-down column using such a number can share its code like one with the number typed in), and a column that shares one piece of code reads one range for all its rows. A whole column or row is cut to the used cells: `F:F` becomes `F$1:F$55`, and data added below row 55 later is not read. The code never looks a cell up by itself. This is the difference from Excel's `xl("A1:B10")`, where the reference is inside the code.

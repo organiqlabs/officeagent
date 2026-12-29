@@ -55,6 +55,7 @@ class SuggestedCall(TypedDict):
     tool: str
     arguments: dict[str, Any]
 
+
 class Diagnostic(TypedDict):
     """Structured diagnostic reported on edit failures or partial applications.
 

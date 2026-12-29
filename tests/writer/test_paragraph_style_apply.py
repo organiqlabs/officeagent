@@ -245,7 +245,7 @@ def test_capture_direct_char_overrides_descends_into_table_cells():
     table = MagicMock()
     table.supportsService.side_effect = lambda s: s == "com.sun.star.text.TextTable"
     table.getCellNames.return_value = ["A1", "B1"]
-    table.getCellByName.side_effect = lambda name: ((_ for _ in ()).throw(RuntimeError("bad cell")) if name == "A1" else cell_ok)
+    table.getCellByName.side_effect = lambda name: (_ for _ in ()).throw(RuntimeError("bad cell")) if name == "A1" else cell_ok
 
     overrides, failures, notes = paragraph_style_apply._capture_direct_char_overrides(doc, _make_style_cursor([table]), {})
     assert len(overrides) == 1
@@ -259,7 +259,7 @@ def test_capture_direct_char_overrides_skips_run_only_names_without_failure():
     from plugin.writer.paragraph_style_apply import _capture_direct_char_overrides
 
     portion = MagicMock()
-    portion.getPropertyValue.side_effect = lambda name: ("Text" if name == "TextPortionType" else 150.0 if name == "CharWeight" else "Emphasis")
+    portion.getPropertyValue.side_effect = lambda name: "Text" if name == "TextPortionType" else 150.0 if name == "CharWeight" else "Emphasis"
     _batch_reads(portion)
     info = SimpleNamespace(getProperties=lambda: [SimpleNamespace(Name="CharWeight", Attributes=0), SimpleNamespace(Name="CharStyleName", Attributes=0)])
     portion.getPropertySetInfo.return_value = info
@@ -311,16 +311,16 @@ def test_capture_direct_char_overrides_compares_complex_colors_by_value():
     themed_bg = _complex_color(4, 4, 0x4472C4)
     doc, _para_styles, style = _make_style_doc()
     style.getPropertySetInfo.return_value.hasPropertyByName.return_value = True
-    style.getPropertyValue.side_effect = lambda name: (None if name == "CharBottomBorderComplexColor" else _complex_color() if name.endswith("ComplexColor") else (100.0 if name == "CharWeight" else -1))
+    style.getPropertyValue.side_effect = lambda name: None if name == "CharBottomBorderComplexColor" else _complex_color() if name.endswith("ComplexColor") else (100.0 if name == "CharWeight" else -1)
     info = _make_prop_info(*complex_names, "CharColor", "CharWeight")
 
     plain = MagicMock()
-    plain.getPropertyValue.side_effect = lambda name: ("Text" if name == "TextPortionType" else None if name == "CharBottomBorderComplexColor" else _complex_color() if name.endswith("ComplexColor") else (100.0 if name == "CharWeight" else -1))
+    plain.getPropertyValue.side_effect = lambda name: "Text" if name == "TextPortionType" else None if name == "CharBottomBorderComplexColor" else _complex_color() if name.endswith("ComplexColor") else (100.0 if name == "CharWeight" else -1)
     _batch_reads(plain)
     plain.getPropertySetInfo.return_value = info
 
     bold = MagicMock()
-    bold.getPropertyValue.side_effect = lambda name: ("Text" if name == "TextPortionType" else None if name == "CharBottomBorderComplexColor" else themed_bg if name == "CharBackgroundComplexColor" else _complex_color() if name.endswith("ComplexColor") else (150.0 if name == "CharWeight" else -1))
+    bold.getPropertyValue.side_effect = lambda name: "Text" if name == "TextPortionType" else None if name == "CharBottomBorderComplexColor" else themed_bg if name == "CharBackgroundComplexColor" else _complex_color() if name.endswith("ComplexColor") else (150.0 if name == "CharWeight" else -1)
     _batch_reads(bold)
     bold.getPropertySetInfo.return_value = info
 

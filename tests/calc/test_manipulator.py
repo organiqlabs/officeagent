@@ -1628,7 +1628,7 @@ def test_array_error_quotes_fresh_py_diagnostic() -> None:
     anchor.getString.return_value = "Err:519"
     rng = MagicMock()
     rng.getArrayFormula.return_value = ""
-    rng.setArrayFormula.side_effect = lambda f: (store.record(workbook_key="wb_arr", code=code, status="error", message="ValueError: fresh write") if f else None)
+    rng.setArrayFormula.side_effect = lambda f: store.record(workbook_key="wb_arr", code=code, status="error", message="ValueError: fresh write") if f else None
     sheet_w = MagicMock()
     sheet_w.getCellRangeByPosition.return_value = rng
     sheet_w.getCellByPosition.return_value = anchor

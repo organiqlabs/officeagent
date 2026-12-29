@@ -53,7 +53,7 @@ class _FakeShape:
     def getAnchor(self) -> Any:
         if self._page_anchored:
             return None
-        return SimpleNamespace(getText=lambda: (None if self._inactive else SimpleNamespace(getImplementationName=lambda: self._anchor_impl)))
+        return SimpleNamespace(getText=lambda: None if self._inactive else SimpleNamespace(getImplementationName=lambda: self._anchor_impl))
 
     def supportsService(self, service: str) -> bool:
         return False

@@ -414,7 +414,7 @@ def test_in_body_and_starts_before_order_body_before_header_when_compare_does_no
     body = MagicMock()
     body.getStart.return_value = body_start
     body.getEnd.return_value = body_end
-    body.compareRegionStarts.side_effect = lambda a, b: (1 if order_pos[a] < order_pos[b] else (-1 if order_pos[a] > order_pos[b] else 0))
+    body.compareRegionStarts.side_effect = lambda a, b: 1 if order_pos[a] < order_pos[b] else (-1 if order_pos[a] > order_pos[b] else 0)
 
     assert _in_body(body, body_rng) is True
     assert _in_body(body, header_rng) is False

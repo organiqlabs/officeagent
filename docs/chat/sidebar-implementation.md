@@ -166,6 +166,7 @@ from plugin.framework.errors import suppress_disposed
 with suppress_disposed("relayout panel", logger=log):
     self.PanelWindow.setPosSize(0, 0, eff_w, current_h, 15)
 
+
 # As a decorator:
 @suppress_disposed("update status bar", logger=log)
 def _set_status_safe(self, text: str) -> None:
@@ -378,15 +379,13 @@ def getRealInterface(self):
         self._wireSendButton(root_window)
     return self.toolpanel
 
+
 def _getOrCreatePanelRootWindow(self):
-    pip = self.ctx.getValueByName(
-        "/singletons/com.sun.star.deployment.PackageInformationProvider")
+    pip = self.ctx.getValueByName("/singletons/com.sun.star.deployment.PackageInformationProvider")
     base_url = pip.getPackageLocation(EXTENSION_ID)
     dialog_url = base_url + "/" + XDL_PATH
-    provider = self.ctx.getServiceManager().createInstanceWithContext(
-        "com.sun.star.awt.ContainerWindowProvider", self.ctx)
-    self.m_panelRootWindow = provider.createContainerWindow(
-        dialog_url, "", self.xParentWindow, None)
+    provider = self.ctx.getServiceManager().createInstanceWithContext("com.sun.star.awt.ContainerWindowProvider", self.ctx)
+    self.m_panelRootWindow = provider.createContainerWindow(dialog_url, "", self.xParentWindow, None)
     # Required: sidebar does not show content without this
     if self.m_panelRootWindow and hasattr(self.m_panelRootWindow, "setVisible"):
         self.m_panelRootWindow.setVisible(True)

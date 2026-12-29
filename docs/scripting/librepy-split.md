@@ -633,6 +633,7 @@ Both extensions use the top-level package name **`plugin`**. LibreOffice prepend
 
 ```python
 from pkgutil import extend_path
+
 __path__ = extend_path(__path__, __name__)
 ```
 

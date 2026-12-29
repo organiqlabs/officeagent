@@ -275,13 +275,7 @@ Add a converter beside the existing tool schema conversion:
 def to_responses_schema(tool, *, doc_type=None):
     chat_schema = to_openai_schema(tool, doc_type=doc_type)
     fn = chat_schema["function"]
-    return {
-        "type": "function",
-        "name": fn["name"],
-        "description": fn["description"],
-        "parameters": fn["parameters"],
-        "strict": False,
-    }
+    return {"type": "function", "name": fn["name"], "description": fn["description"], "parameters": fn["parameters"], "strict": False}
 ```
 
 Then extend `ToolRegistry.get_schemas(protocol=...)` to support `protocol="responses"`.
@@ -417,14 +411,7 @@ Parse Responses result:
 - Function calls become OpenAI-style tool calls:
 
 ```python
-{
-    "id": item["call_id"],
-    "type": "function",
-    "function": {
-        "name": item["name"],
-        "arguments": item.get("arguments") or "{}",
-    },
-}
+{"id": item["call_id"], "type": "function", "function": {"name": item["name"], "arguments": item.get("arguments") or "{}"}}
 ```
 
 - `finish_reason` can be synthesized:

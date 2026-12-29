@@ -637,14 +637,20 @@ import threading, queue
 
 _mcp_queue = queue.Queue()
 
+
 class _Future:
     def __init__(self):
         self._event = threading.Event()
         self._result = None
         self._exc = None
 
-    def set_result(self, v):   self._result = v; self._event.set()
-    def set_exception(self, e): self._exc = e;   self._event.set()
+    def set_result(self, v):
+        self._result = v
+        self._event.set()
+
+    def set_exception(self, e):
+        self._exc = e
+        self._event.set()
 
     def result(self, timeout=30.0):
         if not self._event.wait(timeout):
@@ -653,10 +659,12 @@ class _Future:
             raise self._exc
         return self._result
 
+
 def execute_on_main_thread(func, *args, timeout=30.0):
     future = _Future()
     _mcp_queue.put((func, args, future))
     return future.result(timeout=timeout)
+
 
 def drain_mcp_queue(max_per_tick=5):
     """Drain pending MCP requests. Called on the main thread."""
@@ -768,8 +776,10 @@ def _probe_health(host, port, timeout=2):
     # Checks for "OfficeAgent MCP" in response body to distinguish from
     # other HTTP servers on the same port.
 
+
 def _is_port_bound(host, port, timeout=1):
     """Returns True if anything at all is listening on host:port."""
+
 
 def _kill_zombies_on_port(host, port):
     """Kill processes bound to the port that aren't our server (Windows only).
@@ -835,6 +845,7 @@ needed) is fine here because it is small and entirely informational.
 ```python
 class MCPAutoStartJob(unohelper.Base, XJob, XServiceInfo):
     """Triggered by onFirstVisibleTask — starts MCP server at LO launch."""
+
     def execute(self, args):
         if _config.get("mcp_enabled", False):
             threading.Thread(target=_start_mcp_server, daemon=True).start()

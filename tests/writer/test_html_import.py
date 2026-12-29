@@ -379,11 +379,7 @@ def test_place_formulas_fallback_text_is_readable_for_mathml():
     token_re = _re.compile(r"\[\[WA-MATH:([a-zA-Z0-9]+):(\d+)\]\]")
     hits = [(cursors[0], token_re.match("[[WA-MATH:abc12345:0]]")), (cursors[1], token_re.match("[[WA-MATH:abc12345:1]]"))]
 
-    with (
-        patch.object(field_restore, "find_tokens", return_value=hits),
-        patch.object(html_import, "convert_mathml_to_starmath", return_value=MathConversionResult(False, None, "bad_mathml")),
-        patch.object(html_import, "insert_writer_math_formula") as mock_formula,
-    ):
+    with patch.object(field_restore, "find_tokens", return_value=hits), patch.object(html_import, "convert_mathml_to_starmath", return_value=MathConversionResult(False, None, "bad_mathml")), patch.object(html_import, "insert_writer_math_formula") as mock_formula:
         attempts = html_import.place_formulas(model, ctx, text_obj, formulas, "abc12345")
 
     # Visible fallback shows readable source; structured attempts keep the raw snippet.
@@ -417,12 +413,7 @@ def test_place_formulas_passes_source_tex_to_insert():
     hits = [(cursors[i], token_re.match(f"[[WA-MATH:abc12345:{i}]]")) for i in range(3)]
     ok = MathConversionResult(True, "s", None)
 
-    with (
-        patch.object(field_restore, "find_tokens", return_value=hits),
-        patch.object(html_import, "convert_latex_to_starmath", return_value=ok),
-        patch.object(html_import, "convert_mathml_to_starmath", return_value=ok),
-        patch.object(html_import, "insert_writer_math_formula") as mock_insert,
-    ):
+    with patch.object(field_restore, "find_tokens", return_value=hits), patch.object(html_import, "convert_latex_to_starmath", return_value=ok), patch.object(html_import, "convert_mathml_to_starmath", return_value=ok), patch.object(html_import, "insert_writer_math_formula") as mock_insert:
         html_import.place_formulas(model, ctx, text_obj, formulas, "abc12345")
 
     passed = [c.kwargs["source_tex"] for c in mock_insert.call_args_list]

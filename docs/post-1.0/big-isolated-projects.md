@@ -162,6 +162,7 @@ POLICY = build_sandbox_policy(network=False, files=False, os_=False, extra=())
 PLAIN = (int, float, str, bool, list, dict, tuple, type(None), types.BuiltinMethodType)
 checked = {}
 
+
 def g_call(f):  # each function object is checked once
     if checked.get(id(f)) is not f:
         _gates._check_dangerous_value(f, [])
@@ -169,26 +170,31 @@ def g_call(f):  # each function object is checked once
             checked[id(f)] = f
     return f
 
+
 def g_attr(obj, name):
     value = getattr(obj, name)
     if type(value) not in PLAIN:
         _gates._check_dangerous_value(value, [])
     return value
 
+
 class Guard(ast.NodeTransformer):
     def visit_Call(self, node):
         self.generic_visit(node)
         node.func = ast.Call(ast.Name("g_call", ast.Load()), [node.func], [])
         return node
+
     def visit_Attribute(self, node):
         self.generic_visit(node)
         if not isinstance(node.ctx, ast.Load):
             return node
         return ast.Call(ast.Name("g_attr", ast.Load()), [node.value, ast.Constant(node.attr)], [])
 
+
 def prototype(code):
     tree = ast.fix_missing_locations(Guard().visit(ast.parse(code)))
     exec(compile(tree, "script", "exec"), {"g_call": g_call, "g_attr": g_attr})
+
 
 SCRIPTS = {
     "loop sum": "t=0\nfor i in range(100000):\n    t+=i*i%7\n",
@@ -199,11 +205,15 @@ SCRIPTS = {
     "numpy": "import numpy as np\na=np.arange(1000000.)\nr=float((a*2+1).sum())\n",
 }
 
+
 def best(run):
     times = []
     for _ in range(3):
-        start = time.perf_counter(); run(); times.append(time.perf_counter() - start)
+        start = time.perf_counter()
+        run()
+        times.append(time.perf_counter() - start)
     return min(times) * 1000
+
 
 for name, code in SCRIPTS.items():
     native = compile(code, "script", "exec")
@@ -227,14 +237,29 @@ POLICY = build_sandbox_policy(network=False, files=False, os_=False, extra=())
 # Plots, files and interactive calls are left out.
 SKIP = re.compile(r"plt|savefig|show\(|open\(|input\(|to_csv|to_excel|to_sql|read_|memmap|tofile|fromfile|np\.save|os\.|exit")
 
-class Timeout(BaseException): pass
-def on_alarm(*_): raise Timeout
+
+class Timeout(BaseException):
+    pass
+
+
+def on_alarm(*_):
+    raise Timeout
+
+
 signal.signal(signal.SIGALRM, on_alarm)
 
-def text(value): return re.sub(r"0x[0-9a-f]+", "0x", repr(value))
+
+def text(value):
+    return re.sub(r"0x[0-9a-f]+", "0x", repr(value))
+
+
 def is_expr(src):
-    try: compile(src, "x", "eval"); return True
-    except SyntaxError: return False
+    try:
+        compile(src, "x", "eval")
+        return True
+    except SyntaxError:
+        return False
+
 
 def cpython(examples):
     ns, out = {"__name__": "__main__", "np": np, "pd": pd}, []
@@ -245,8 +270,10 @@ def cpython(examples):
             with contextlib.redirect_stdout(printed):
                 value = text(eval(src, ns)) if is_expr(src) else exec(src, ns) or ""
             out.append(("ok", value, printed.getvalue().strip()))
-        except Exception as e: out.append(("error", type(e).__name__, ""))
+        except Exception as e:
+            out.append(("error", type(e).__name__, ""))
     return out
+
 
 def engine(examples):
     ex, out = _new_executor(POLICY), []
@@ -257,32 +284,45 @@ def engine(examples):
         try:
             r = ex(src)
             out.append(("ok", text(r.output) if is_expr(src) else "", re.sub(r"^Execution logs:\n", "", r.logs or "").strip()))
-        except Timeout: raise
-        except BaseException as e: out.append(("error", str(e), ""))
+        except Timeout:
+            raise
+        except BaseException as e:
+            out.append(("error", str(e), ""))
     return out
+
 
 def docstrings(module):
     seen = set()
     for name in dir(module):
         obj = getattr(module, name)
-        if name.startswith("_") or isinstance(obj, types.ModuleType) or not callable(obj): continue
+        if name.startswith("_") or isinstance(obj, types.ModuleType) or not callable(obj):
+            continue
         members = [getattr(obj, k, None) for k in dir(obj) if not k.startswith("_")] if inspect.isclass(obj) else []
         for item in [obj, *members]:
             doc = inspect.getdoc(item) if item is not None else None
             if doc and ">>>" in doc and doc not in seen:
                 seen.add(doc)
-                try: found = doctest.DocTestParser().get_examples(doc)
-                except ValueError: continue
+                try:
+                    found = doctest.DocTestParser().get_examples(doc)
+                except ValueError:
+                    continue
                 yield [e.source for e in found if not SKIP.search(e.source)]
+
 
 counts, start = Counter(), time.time()
 for examples in docstrings(importlib.import_module(sys.argv[1])):
-    if time.time() - start > 50: break
+    if time.time() - start > 50:
+        break
     try:
-        signal.alarm(4); first, second = cpython(examples), cpython(examples)
-        signal.alarm(6); ours = engine(examples)
-    except Timeout: counts["timed out"] += 1; continue
-    finally: signal.alarm(0)
+        signal.alarm(4)
+        first, second = cpython(examples), cpython(examples)
+        signal.alarm(6)
+        ours = engine(examples)
+    except Timeout:
+        counts["timed out"] += 1
+        continue
+    finally:
+        signal.alarm(0)
     for a, b, c in zip(first, second, ours):
         counts["not repeatable" if a != b else "fails in CPython" if a[0] == "error" else "same" if a == c else "different"] += 1
 print(sys.argv[1], dict(counts))
@@ -301,18 +341,20 @@ locale, inputs, output = sys.argv[1:4]
 profile, pipe = tempfile.mkdtemp(), f"value{os.getpid()}"
 os.makedirs(f"{profile}/user")
 with open(f"{profile}/user/registrymodifications.xcu", "w") as f:
-    f.write('<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry">'
-            '<item oor:path="/org.openoffice.Setup/L10N"><prop oor:name="ooSetupSystemLocale" oor:op="fuse">'
-            f'<value>{locale}</value></prop></item></oor:items>')
+    f.write(f'<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry"><item oor:path="/org.openoffice.Setup/L10N"><prop oor:name="ooSetupSystemLocale" oor:op="fuse"><value>{locale}</value></prop></item></oor:items>')
 soffice = os.path.join(os.path.dirname(os.path.abspath(uno.__file__)), "soffice")
 subprocess.Popen([soffice, "--headless", "--norestore", f"-env:UserInstallation=file://{profile}", f"--accept=pipe,name={pipe};urp;"])
 local = uno.getComponentContext()
 resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
 for _ in range(60):
-    try: ctx = resolver.resolve(f"uno:pipe,name={pipe};urp;StarOffice.ComponentContext"); break
-    except Exception: time.sleep(0.5)
+    try:
+        ctx = resolver.resolve(f"uno:pipe,name={pipe};urp;StarOffice.ComponentContext")
+        break
+    except Exception:
+        time.sleep(0.5)
 desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
-hidden = PropertyValue(); hidden.Name, hidden.Value = "Hidden", True
+hidden = PropertyValue()
+hidden.Name, hidden.Value = "Hidden", True
 doc = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, (hidden,))
 sheet, texts = doc.Sheets.getByIndex(0), json.load(open(inputs))
 last = len(texts) - 1
@@ -322,8 +364,10 @@ doc.calculateAll()
 cells = [sheet.getCellByPosition(1, i) for i in range(len(texts))]
 json.dump([[t, None if c.getError() else c.Value] for t, c in zip(texts, cells)], open(output, "w"))
 doc.close(True)
-try: desktop.terminate()
-except Exception: pass
+try:
+    desktop.terminate()
+except Exception:
+    pass
 ```
 
 ```python
@@ -334,11 +378,15 @@ from plugin.scripting.venv.calc_functions_t_z import value
 counts = Counter()
 for text, calc in json.load(open(sys.argv[1])):
     ours = float(value(text))
-    if math.isnan(ours): kind = "same" if calc is None else "only Calc reads it"
-    elif calc is None: kind = "only we read it"
-    else: kind = "same" if math.isclose(ours, calc, rel_tol=1e-9, abs_tol=1e-9) else "different number"
+    if math.isnan(ours):
+        kind = "same" if calc is None else "only Calc reads it"
+    elif calc is None:
+        kind = "only we read it"
+    else:
+        kind = "same" if math.isclose(ours, calc, rel_tol=1e-9, abs_tol=1e-9) else "different number"
     counts[kind] += 1
-    if kind != "same": print(f"{kind}: {text!r} Calc {calc} ours {ours}")
+    if kind != "same":
+        print(f"{kind}: {text!r} Calc {calc} ours {ours}")
 print(dict(counts))
 ```
 
@@ -349,7 +397,7 @@ The share counts distinct functions with a parser: a `Function … End Function`
 To run VBA in headless LibreOffice, open a hidden Calc document with `MacroExecutionMode=4`, then (`doc` is that document):
 
 ```python
-code = '''Option VBASupport 1
+code = """Option VBASupport 1
 Function TaxBand(income As Double) As Double
   Select Case income
     Case Is < 10000: TaxBand = 0
@@ -357,7 +405,7 @@ Function TaxBand(income As Double) As Double
     Case Else: TaxBand = 8000 + (income - 50000) * 0.4
   End Select
 End Function
-'''
+"""
 if not doc.BasicLibraries.hasByName("Standard"):
     doc.BasicLibraries.createLibrary("Standard")
 doc.BasicLibraries.getByName("Standard").insertByName("Module1", code)

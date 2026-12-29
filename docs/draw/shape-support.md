@@ -173,33 +173,21 @@ box = info["fit"]  # {"x": ..., "y": ..., "width": ..., "height": ..., "scale": 
 
 # 2. Triangle grid with wa.color.ramp
 colors = wa.color.ramp(["#1D4ED8", "#93C5FD"], 6)
-wa.shape.upsert_many(shapes=[
-    {"action": "create", "shape_type": "triangle", "name": f"tri_{i}",
-     "x": box["x"] + (i % 3) * 3000, "y": box["y"] + (i // 3) * 3000,
-     "width": 2500, "height": 2500, "fill_color": colors[i], "line_style": "none"}
-    for i in range(6)
-])
+wa.shape.upsert_many(shapes=[{"action": "create", "shape_type": "triangle", "name": f"tri_{i}", "x": box["x"] + (i % 3) * 3000, "y": box["y"] + (i // 3) * 3000, "width": 2500, "height": 2500, "fill_color": colors[i], "line_style": "none"} for i in range(6)])
 
 # 3. Triangle fan using polygon points
 cx, cy, r = box["x"] + box["width"] // 2, box["y"] + box["height"] // 2, 3000
 fan = []
 for k in range(6):
     a0, a1 = math.radians(k * 60), math.radians((k + 1) * 60)
-    fan.append({
-        "action": "create", "shape_type": "polygon", "name": f"fan_{k}",
-        "points": [[cx, cy], [round(cx + r * math.cos(a0)), round(cy + r * math.sin(a0))],
-                   [round(cx + r * math.cos(a1)), round(cy + r * math.sin(a1))]],
-        "fill_color": wa.color.hsl(k * 60, 0.7, 0.55),
-    })
+    fan.append({"action": "create", "shape_type": "polygon", "name": f"fan_{k}", "points": [[cx, cy], [round(cx + r * math.cos(a0)), round(cy + r * math.sin(a0))], [round(cx + r * math.cos(a1)), round(cy + r * math.sin(a1))]], "fill_color": wa.color.hsl(k * 60, 0.7, 0.55)})
 wa.shape.upsert_many(shapes=fan)
 
 # 4. Group by match
 wa.shape.group(match="fan_*", name="color_wheel")
 
 # 5. Rotate about a point and inspect rendered pixels with wa.image.get_array
-wa.shape.upsert("create", shape_type="rectangle", name="arm", x=6000, y=5000,
-                width=4000, height=2000, rotation_angle=45, rotation_origin="top_left",
-                fill_color="#DC2626")
+wa.shape.upsert("create", shape_type="rectangle", name="arm", x=6000, y=5000, width=4000, height=2000, rotation_angle=45, rotation_origin="top_left", fill_color="#DC2626")
 rgba = wa.image.get_array(page=0)
 red_mask = (rgba[:, :, 0] > 200) & (rgba[:, :, 1] < 60) & (rgba[:, :, 2] < 60)
 ```

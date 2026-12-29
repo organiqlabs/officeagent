@@ -33,7 +33,7 @@ def test_get_page_style_properties_without_header_or_footer():
 
     void_when_off = {"HeaderHeight", "FooterHeight", "HeaderBodyDistance", "FooterBodyDistance"}
     style = MagicMock()
-    style.getPropertyValue.side_effect = lambda name: (None if name in void_when_off else False if name.endswith("IsOn") else MagicMock(value="ALL") if name == "PageStyleLayout" else 2000)
+    style.getPropertyValue.side_effect = lambda name: None if name in void_when_off else False if name.endswith("IsOn") else MagicMock(value="ALL") if name == "PageStyleLayout" else 2000
     doc = MagicMock()
     doc.getStyleFamilies.return_value.getByName.return_value.getByName.return_value = style
 
@@ -1432,7 +1432,7 @@ def test_page_set_style_properties_invalid_back_color_writes_nothing():
 
 def _cursor_portion(kind: str, text: str = "", *, is_start: bool = False, start: int = 0):
     p = MagicMock()
-    p.getPropertyValue.side_effect = lambda name: (kind if name == "TextPortionType" else ("Delete" if name == "RedlineType" else (False if name == "IsCollapsed" else is_start)))
+    p.getPropertyValue.side_effect = lambda name: kind if name == "TextPortionType" else ("Delete" if name == "RedlineType" else (False if name == "IsCollapsed" else is_start))
     p.getString.return_value = text
     p.getStart.return_value = start
     return p

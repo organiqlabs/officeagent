@@ -43,6 +43,7 @@ def _fake_redline(props, para_index):
     start = SimpleNamespace(_para=para_index)
     merged = dict(props)
     merged["RedlineStart"] = start
+    merged["RedlineEnd"] = start
     return SimpleNamespace(getPropertyValue=lambda key: merged[key])
 
 

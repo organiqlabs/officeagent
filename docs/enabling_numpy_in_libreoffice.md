@@ -407,6 +407,7 @@ Example helpers (no special `excel` module needed; use auto-imported `np`/`pd`/`
 def format_currency(series):
     return series.apply(lambda x: f"${x:,.2f}")
 
+
 def kpi_summary(df, metrics):
     return df[metrics].agg(["mean", "min", "max"]).round(2)
 ```
@@ -731,10 +732,7 @@ Apps Script’s sheet object model remains a useful **API design reference** for
 ```python
 import writeragent as wa
 
-wa.writer.apply_content(
-    content=["<h1>Hello</h1>", "<p>Inserted from the venv.</p>"],
-    target="end",
-)
+wa.writer.apply_content(content=["<h1>Hello</h1>", "<p>Inserted from the venv.</p>"], target="end")
 ```
 
 The shipped **Universal Sample** script (default in Run Python Script…) does the same: Writer HTML, Calc `wa.calc.insert_html`, plus a shape — each call on one line, top-level (no `def run()`). The sandbox already sets `__name__ == "__main__"` (`SandboxExecutor`). `python_run_script` cannot be called from a script (it would re-enter the warm worker).

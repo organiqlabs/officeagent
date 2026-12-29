@@ -121,9 +121,7 @@ while enum.hasMoreElements():
 
 ```python
 smgr = ctx.ctx.ServiceManager
-dispatcher = smgr.createInstanceWithContext(
-    "com.sun.star.frame.DispatchHelper", ctx.ctx
-)
+dispatcher = smgr.createInstanceWithContext("com.sun.star.frame.DispatchHelper", ctx.ctx)
 frame = ctx.doc.getCurrentController().getFrame()
 
 dispatcher.executeDispatch(frame, ".uno:AcceptAllTrackedChanges", "", 0, ())

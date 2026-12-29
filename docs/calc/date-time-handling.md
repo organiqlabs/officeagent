@@ -911,10 +911,7 @@ End-to-end write and readback against the LLM wire schema:
 ```python
 @native_test
 def test_write_and_read_date_time_cells():
-    res = _execute_calc_tool("write_range", {
-        "range": ["A26:B26"],
-        "values": "[\"2026-08-08\", \"08:00\"]",
-    })
+    res = _execute_calc_tool("write_range", {"range": ["A26:B26"], "values": '["2026-08-08", "08:00"]'})
     assert res.get("status") == "ok"
 
     read_res = _execute_calc_tool("read_range", {"range": ["A26:B26"], "format": "cells"})

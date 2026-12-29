@@ -268,12 +268,7 @@ class SearchEngine:
         endpoint = self._replace_templates(self.config["endpoint"], query)
 
         # Send request
-        response = requests.request(
-            method=self.config.get("method", "GET"),
-            url=endpoint,
-            headers=headers,
-            json=body if self.config.get("method") == "POST" else None
-        )
+        response = requests.request(method=self.config.get("method", "GET"), url=endpoint, headers=headers, json=body if self.config.get("method") == "POST" else None)
         response.raise_for_status()
 
         # Extract results
@@ -354,11 +349,8 @@ def _meilisearch_search(self, query):
 
     url = f"{self.config['endpoint']}/indexes/{self.config['index']}/search"
     headers = {"Authorization": f"Bearer {self._get_api_key()}"}
-    payload = {
-        "q": query,
-        "limit": self.config.get("limit", 10)
-    }
-    
+    payload = {"q": query, "limit": self.config.get("limit", 10)}
+
     response = requests.post(url, json=payload, headers=headers)
     response.raise_for_status()
     return response.json()["hits"]

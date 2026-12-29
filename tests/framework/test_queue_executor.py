@@ -406,7 +406,7 @@ def test_call_no_service():
             mock_thread.return_value = mock_cur
             mock_main.return_value = mock_main_cur
             with pytest.raises(RuntimeError, match="AsyncCallback unavailable"):
-                mt.main.call((lambda x: (x * 2)), 5)
+                mt.main.call((lambda x: x * 2), 5)
 
 
 def test_post_no_service():
@@ -598,7 +598,7 @@ def test_call_success():
             main.process_queue()
 
         mock_poke.side_effect = mock_vcl
-        res = mt.main.call((lambda x: (x * 2)), 5)
+        res = mt.main.call((lambda x: x * 2), 5)
         assert res == 10
 
 

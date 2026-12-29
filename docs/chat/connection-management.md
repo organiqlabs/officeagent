@@ -31,10 +31,10 @@ Stream, sync chat, image generation, speech (`/audio/speech`), and the model cat
 
 ```python
 LlmClient.make_chat_request(...)  # provider payloads and shims only
-LlmHttpTransport.send/exchange    # stop, connect vs read timeout, retry, redaction, strict JSON
-sync_request(...)                 # URL adapter onto that transport (catalog, speech, image URL with shared=False, update check)
-RequestPacer                      # per-client 50 ms burst guard
-LocalHttpsCertificateFallback     # local HTTPS verified-to-unverified retry policy
+LlmHttpTransport.send / exchange  # stop, connect vs read timeout, retry, redaction, strict JSON
+sync_request(...)  # URL adapter onto that transport (catalog, speech, image URL with shared=False, update check)
+RequestPacer  # per-client 50 ms burst guard
+LocalHttpsCertificateFallback  # local HTTPS verified-to-unverified retry policy
 ```
 
 `plugin/framework/client/llm_client.py` still owns provider shims, message normalization, date/dev prefixes, OpenRouter extra merging, and token cleanup. Hosted providers with an empty API key raise `AuthError` from `resolve_auth` (do not catch it into `{}`). `LlmClient` turns an unexpected exception from a request into `NetworkError` through one helper, `_raise_unexpected`; a `WriterAgentException` such as `AuthError`, and document disposal, keep their own class and code. `endpoint()`, `provider()`, `headers()`, `api_path()`, `resolve_auth()` and `close_connection()` are its public surface for shims, diagnostics and callers such as `tool_loop.py` and `image_utils.py`. `plugin/framework/client/http_transport.py` owns the connection, Stop during DNS (connect runs on a dedicated worker so `close()` is not a no-op while `sock` is still unset), the short connect budget versus Settings read timeout, jittered retries (3 total attempts), and strict `json.loads` (truncated provider JSON is `BAD_RESPONSE`, not a repaired reply), while credential redaction, public URL targets, and `apply_redirect` live in `plugin/framework/client/http_security.py`. Error text shown to chat, MCP, or the model (plus bare request-path debug lines in `llm_client.py` and unvalidated raw-endpoint debug lines in `model_fetcher.py:has_native_vision`, `tts_endpoint.py`, and `tts_service.py`) formats URLs through `public_target` / `log_target` (no userinfo, query or fragment, and opaque path segments masked; a value with one leading `/` is a request path, where `@` is kept; other text without `://` keeps only what follows the last `@`), and `log_target` never raises. `exchange` follows at most five `301`/`302`/`303`/`307`/`308` redirects: `301`/`302`/`303` turn a non-GET into GET and drop the body; `307`/`308` keep the method and body. A redirect from a public host to a local or LAN host (including `localhost.` with its trailing dot, `localhost.localdomain`, and any name under either) is refused, and so is any redirect to a different host that is not ASCII, because Python's `idna` codec folds spellings such as `127.0.0.¹` to loopback. A cross-origin hop drops secret headers, and redirect bodies are drained with the same `max_bytes` bound and Stop handling as the final body. A non-numeric or out-of-range port, or an unmatched bracket URL (`http://[::1`, `http://[::1]extra`, `http://[]/v1`), is `NetworkError` (`INVALID_URL`), not a raw `ValueError`. Rebuilt origins put brackets back around IPv6 literals (`http://[::1]:11434`), so `sync_request` can parse them again. `plugin/framework/client/requests.py` is only the URL adapter; `sync_request` accepts `ok_statuses` to return non-200 bodies without raising and labels HTTP errors with the origin instead of "AI Provider". `plugin/framework/client/request_controls.py` owns pacing, backoff/Retry-After math (OpenClaw `packages/retry`), and the local-only TLS fallback rule. `RedactingFormatter` in `plugin/framework/log_redaction.py`, used by the host handler and the venv worker, masks secret key/value pairs, URL credentials/queries/opaque path segments, and registered known secret values in every record written to `writeragent_debug.log`.
@@ -181,10 +181,11 @@ import queue
 from urllib.parse import urlparse
 from typing import Optional, Dict, List, Tuple
 
+
 class ConnectionPool:
     """
     Advanced connection pool for HTTP/HTTPS connections.
-    
+
     Features:
     - Connection pooling and reuse
     - Connection health monitoring
@@ -193,12 +194,11 @@ class ConnectionPool:
     - Configurable pool sizes
     - Thread-safe operations
     """
-    
-    def __init__(self, max_pool_size: int = 10, max_idle_time: int = 300,
-                 connection_timeout: int = 10, dns_cache_ttl: int = 3600):
+
+    def __init__(self, max_pool_size: int = 10, max_idle_time: int = 300, connection_timeout: int = 10, dns_cache_ttl: int = 3600):
         """
         Initialize connection pool.
-        
+
         Args:
             max_pool_size: Maximum number of connections to maintain
             max_idle_time: Maximum time (seconds) to keep idle connections
@@ -209,22 +209,20 @@ class ConnectionPool:
         self.max_idle_time = max_idle_time
         self.connection_timeout = connection_timeout
         self.dns_cache_ttl = dns_cache_ttl
-        
+
         # Connection pools: key is (host, port), value is list of connections
         self._pool: Dict[Tuple[str, int], List[ConnectionWrapper]] = {}
         self._pool_lock = threading.RLock()
-        
+
         # DNS cache: key is host, value is (ip, timestamp)
         self._dns_cache: Dict[str, Tuple[str, float]] = {}
         self._dns_cache_lock = threading.RLock()
-        
+
         # Cleanup thread
-        self._cleanup_thread = threading.Thread(
-            target=self._cleanup_loop, daemon=True
-        )
+        self._cleanup_thread = threading.Thread(target=self._cleanup_loop, daemon=True)
         self._cleanup_thread.start()
         self._shutdown = False
-    
+
     def shutdown(self):
         """Shutdown the connection pool and close all connections."""
         with self._pool_lock:
@@ -233,7 +231,7 @@ class ConnectionPool:
                 for conn in connections:
                     conn.close()
             self._pool.clear()
-    
+
     def _cleanup_loop(self):
         """Background thread to clean up idle connections."""
         while not self._shutdown:
@@ -243,7 +241,7 @@ class ConnectionPool:
             except Exception as e:
                 # Don't let cleanup thread crash the pool
                 pass
-    
+
     def _cleanup_idle_connections(self):
         """Remove idle and stale connections from the pool."""
         with self._pool_lock:
@@ -252,18 +250,17 @@ class ConnectionPool:
                 # Remove connections that are too old or closed
                 valid_connections = []
                 for conn in connections:
-                    if (now - conn.last_used < self.max_idle_time and 
-                        not conn.is_closed()):
+                    if now - conn.last_used < self.max_idle_time and not conn.is_closed():
                         valid_connections.append(conn)
                     else:
                         conn.close()
-                
+
                 self._pool[host_port] = valid_connections
-                
+
                 # If no valid connections left, remove the entry
                 if not valid_connections:
                     del self._pool[host_port]
-    
+
     def _resolve_host(self, host: str) -> str:
         """Resolve host with DNS caching."""
         with self._dns_cache_lock:
@@ -272,51 +269,51 @@ class ConnectionPool:
                 cached_ip, timestamp = self._dns_cache[host]
                 if time.time() - timestamp < self.dns_cache_ttl:
                     return cached_ip
-            
+
             # Resolve DNS
             try:
                 # Use getaddrinfo for proper IPv4/IPv6 handling
                 addrinfos = socket.getaddrinfo(host, None)
                 ip = addrinfos[0][4][0]  # First result
-                
+
                 # Cache the result
                 self._dns_cache[host] = (ip, time.time())
                 return ip
             except (socket.gaierror, OSError) as e:
                 raise ConnectionError(f"DNS resolution failed for {host}: {e}") from e
-    
-    def get_connection(self, url: str) -> 'http.client.HTTPConnection':
+
+    def get_connection(self, url: str) -> "http.client.HTTPConnection":
         """
         Get a connection from the pool or create a new one.
-        
+
         Args:
             url: Full URL (e.g., 'https://api.example.com/path')
-            
+
         Returns:
             http.client.HTTPConnection or HTTPSConnection
         """
         parsed = urlparse(url)
         scheme = parsed.scheme
         host = parsed.hostname
-        port = parsed.port or (443 if scheme == 'https' else 80)
-        
+        port = parsed.port or (443 if scheme == "https" else 80)
+
         if not host:
             raise ValueError(f"Invalid URL: {url}")
-        
+
         # Resolve DNS
         try:
             ip = self._resolve_host(host)
         except ConnectionError:
             # Fall back to original host if DNS fails
             ip = host
-        
+
         key = (ip, port)
-        
+
         with self._pool_lock:
             # Check for available connection in pool
             if key in self._pool:
                 connections = self._pool[key]
-                
+
                 # Find first available connection
                 for i, conn in enumerate(connections):
                     if not conn.is_closed() and conn.is_available():
@@ -325,54 +322,46 @@ class ConnectionPool:
                         connections.append(conn)
                         conn.last_used = time.time()
                         return conn.connection
-                
+
                 # Remove closed connections
                 self._pool[key] = [c for c in connections if not c.is_closed()]
-            
+
             # Create new connection if pool isn't full
             if key not in self._pool or len(self._pool[key]) < self.max_pool_size:
                 return self._create_new_connection(scheme, ip, port, key)
-            
+
             # Pool is full, wait for a connection to become available
             # In a real implementation, you might want a more sophisticated
             # waiting mechanism with timeouts
             return self._wait_for_connection(key)
-    
-    def _create_new_connection(self, scheme: str, host: str, port: int,
-                               key: Tuple[str, int]) -> 'http.client.HTTPConnection':
+
+    def _create_new_connection(self, scheme: str, host: str, port: int, key: Tuple[str, int]) -> "http.client.HTTPConnection":
         """Create a new connection and add it to the pool."""
         try:
-            if scheme == 'https':
+            if scheme == "https":
                 # Create SSL context for HTTPS
                 context = ssl.create_default_context()
-                conn = http.client.HTTPSConnection(
-                    host, port, 
-                    timeout=self.connection_timeout,
-                    context=context
-                )
+                conn = http.client.HTTPSConnection(host, port, timeout=self.connection_timeout, context=context)
             else:
-                conn = http.client.HTTPConnection(
-                    host, port,
-                    timeout=self.connection_timeout
-                )
-            
+                conn = http.client.HTTPConnection(host, port, timeout=self.connection_timeout)
+
             # Wrap connection for tracking
             wrapped = ConnectionWrapper(conn)
-            
+
             with self._pool_lock:
                 if key not in self._pool:
                     self._pool[key] = []
                 self._pool[key].append(wrapped)
-            
+
             return conn
-            
+
         except Exception as e:
             raise ConnectionError(f"Failed to create connection to {host}:{port}: {e}") from e
-    
-    def _wait_for_connection(self, key: Tuple[str, int], timeout: float = 5.0) -> 'http.client.HTTPConnection':
+
+    def _wait_for_connection(self, key: Tuple[str, int], timeout: float = 5.0) -> "http.client.HTTPConnection":
         """Wait for a connection to become available."""
         start_time = time.time()
-        
+
         while time.time() - start_time < timeout:
             with self._pool_lock:
                 if key in self._pool:
@@ -380,31 +369,32 @@ class ConnectionPool:
                         if not conn.is_closed() and conn.is_available():
                             conn.last_used = time.time()
                             return conn.connection
-            
+
             time.sleep(0.1)
-        
+
         raise ConnectionError(f"Timeout waiting for connection to {key[0]}:{key[1]}")
-    
-    def return_connection(self, conn: 'http.client.HTTPConnection'):
+
+    def return_connection(self, conn: "http.client.HTTPConnection"):
         """Return a connection to the pool when done."""
         # In our implementation, connections are automatically managed
         # This method is here for compatibility with other patterns
         pass
 
+
 class ConnectionWrapper:
     """Wrapper around HTTPConnection to track state."""
-    
+
     def __init__(self, connection: http.client.HTTPConnection):
         self.connection = connection
         self.last_used = time.time()
         self._in_use = False
         self._lock = threading.Lock()
-    
+
     def is_available(self) -> bool:
         """Check if connection is available for use."""
         with self._lock:
             return not self._in_use
-    
+
     def is_closed(self) -> bool:
         """Check if connection is closed."""
         try:
@@ -413,20 +403,20 @@ class ConnectionWrapper:
             return sock is None
         except (AttributeError, OSError):
             return True
-    
+
     def close(self):
         """Close the connection."""
         try:
             self.connection.close()
         except Exception:
             pass  # Ignore errors during close
-    
+
     def __enter__(self):
         """Context manager entry."""
         with self._lock:
             self._in_use = True
         return self.connection
-    
+
     def __exit__(self, exc_type, exc_val, exc_tb):
         """Context manager exit."""
         with self._lock:
@@ -448,46 +438,40 @@ class ConnectionWrapper:
 
 ```python
 # Initialize pool
-connection_pool = ConnectionPool(
-    max_pool_size=10,
-    max_idle_time=300,
-    connection_timeout=10
-)
+connection_pool = ConnectionPool(max_pool_size=10, max_idle_time=300, connection_timeout=10)
+
 
 # Use in API client
 class EnhancedLlmClient:
     def __init__(self, config, connection_pool=None):
         self.config = config
         self.connection_pool = connection_pool or ConnectionPool()
-    
+
     def _get_connection(self, url):
         """Get connection from pool."""
         return self.connection_pool.get_connection(url)
-    
+
     def stream_completion(self, prompt, **kwargs):
         """Stream completion with pooled connections."""
         url = f"{self.config.endpoint}/v1/chat/completions"
-        
+
         try:
             conn = self._get_connection(url)
-            
+
             # Prepare request
-            headers = {
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.config.api_key}"
-            }
-            
+            headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.config.api_key}"}
+
             # Send request
             conn.request("POST", url, body=json.dumps(payload), headers=headers)
-            
+
             # Process response
             response = conn.getresponse()
-            
+
             # Stream response
             for chunk in response.read().splitlines():
                 if chunk:
                     yield chunk
-                    
+
         except Exception as e:
             # Connection will be marked as bad and replaced
             raise
@@ -520,14 +504,12 @@ class EnhancedLlmClient:
 ```python
 class ConnectionHealthMonitor:
     """Monitor and maintain connection health."""
-    
+
     def __init__(self, connection_pool: ConnectionPool):
         self.connection_pool = connection_pool
-        self._monitor_thread = threading.Thread(
-            target=self._monitor_loop, daemon=True
-        )
+        self._monitor_thread = threading.Thread(target=self._monitor_loop, daemon=True)
         self._monitor_thread.start()
-    
+
     def _monitor_loop(self):
         """Background monitoring loop."""
         while True:
@@ -536,7 +518,7 @@ class ConnectionHealthMonitor:
                 time.sleep(30)  # Check every 30 seconds
             except Exception:
                 time.sleep(30)
-    
+
     def _check_connections(self):
         """Check health of all connections in pool."""
         with self.connection_pool._pool_lock:
@@ -545,40 +527,40 @@ class ConnectionHealthMonitor:
                     if not self._is_connection_healthy(conn):
                         conn.close()
                         connections.remove(conn)
-    
+
     def _is_connection_healthy(self, conn_wrapper: ConnectionWrapper) -> bool:
         """Check if a connection is healthy."""
         try:
             # Check if socket is still valid
             if conn_wrapper.is_closed():
                 return False
-            
+
             # Try a simple ping if supported
             # Note: HTTP doesn't have a standard ping, so we use a lightweight request
             # In production, you might want to implement this more carefully
             conn = conn_wrapper.connection
-            
+
             # For HTTPS connections, check SSL state
-            if hasattr(conn, 'sock') and conn.sock:
+            if hasattr(conn, "sock") and conn.sock:
                 sock = conn.sock
-                
+
                 # Check if socket is still connected
                 try:
                     # Try to peek at socket status
                     # This is platform-dependent
-                    if hasattr(sock, 'fileno'):
+                    if hasattr(sock, "fileno"):
                         fileno = sock.fileno()
                         # On Unix, we can try to check if file descriptor is valid
                         # This is just an example - real implementation would be more robust
                         return True
                 except (OSError, AttributeError):
                     return False
-            
+
             return True
-            
+
         except Exception:
             return False
-    
+
     def mark_connection_bad(self, conn: http.client.HTTPConnection):
         """Explicitly mark a connection as bad."""
         # Find and remove the connection from the pool
@@ -611,65 +593,54 @@ Current implementation retries with OpenClaw-style jitter and Retry-After (3 tot
 ```python
 class ReconnectionStrategy:
     """Intelligent reconnection strategy with exponential backoff."""
-    
-    def __init__(self, max_retries: int = 3, base_delay: float = 0.1,
-                 max_delay: float = 5.0):
+
+    def __init__(self, max_retries: int = 3, base_delay: float = 0.1, max_delay: float = 5.0):
         self.max_retries = max_retries
         self.base_delay = base_delay
         self.max_delay = max_delay
-    
+
     def execute_with_retry(self, func, *args, **kwargs):
         """
         Execute function with automatic retry on connection errors.
-        
+
         Args:
             func: Function to execute
             *args: Arguments for function
             **kwargs: Keyword arguments for function
-            
+
         Returns:
             Result of function call
-            
+
         Raises:
             Exception: If all retries fail
         """
         last_exception = None
-        
+
         for attempt in range(self.max_retries):
             try:
                 return func(*args, **kwargs)
-            except (ConnectionError, http.client.HTTPException, 
-                   socket.error, ssl.SSLError) as e:
+            except (ConnectionError, http.client.HTTPException, socket.error, ssl.SSLError) as e:
                 last_exception = e
-                
+
                 # Calculate delay with exponential backoff
-                delay = min(self.base_delay * (2 ** attempt), self.max_delay)
-                
+                delay = min(self.base_delay * (2**attempt), self.max_delay)
+
                 # Add jitter to prevent thundering herd
                 delay = delay * (0.5 + random.random())
-                
+
                 # Log the retry
-                logger.warning(f"Connection attempt {attempt + 1} failed: {e}. "
-                             f"Retrying in {delay:.2f}s...")
-                
+                logger.warning(f"Connection attempt {attempt + 1} failed: {e}. Retrying in {delay:.2f}s...")
+
                 time.sleep(delay)
-        
+
         # If we get here, all retries failed
         logger.error(f"All {self.max_retries} connection attempts failed")
         raise ConnectionError(f"Connection failed after {self.max_retries} attempts: {last_exception}") from last_exception
-    
+
     def is_retryable(self, exception: Exception) -> bool:
         """Determine if an exception is retryable."""
-        retryable_errors = (
-            ConnectionError,
-            http.client.HTTPException,
-            socket.error,
-            ssl.SSLError,
-            http.client.RemoteDisconnected,
-            http.client.BadStatusLine,
-            http.client.IncompleteRead
-        )
-        
+        retryable_errors = (ConnectionError, http.client.HTTPException, socket.error, ssl.SSLError, http.client.RemoteDisconnected, http.client.BadStatusLine, http.client.IncompleteRead)
+
         return isinstance(exception, retryable_errors)
 ```
 
@@ -678,61 +649,50 @@ class ReconnectionStrategy:
 ```python
 class SmartLlmClient:
     """API client with smart reconnection."""
-    
+
     def __init__(self, config):
         self.config = config
         self.connection_pool = ConnectionPool()
         self.reconnection_strategy = ReconnectionStrategy()
-    
+
     def _make_request(self, method, url, body=None, headers=None):
         """Make a single request with retry logic."""
+
         def attempt_request():
             conn = self.connection_pool.get_connection(url)
             try:
                 conn.request(method, url, body=body, headers=headers)
                 response = conn.getresponse()
-                
+
                 # Check for HTTP errors
                 if response.status >= 400:
-                    raise http.client.HTTPException(
-                        f"HTTP {response.status}: {response.reason}"
-                    )
-                
+                    raise http.client.HTTPException(f"HTTP {response.status}: {response.reason}")
+
                 return response
             except Exception as e:
                 # Mark connection as bad if it failed
                 self.connection_pool.mark_connection_bad(conn)
                 raise
-        
+
         return self.reconnection_strategy.execute_with_retry(attempt_request)
-    
+
     def stream_completion(self, prompt, **kwargs):
         """Stream completion with reconnection support."""
         url = f"{self.config.endpoint}/v1/chat/completions"
-        
+
         # Prepare payload and headers
-        payload = {
-            "model": self.config.model,
-            "messages": prompt,
-            "stream": True,
-            **kwargs
-        }
-        
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {self.config.api_key}"
-        }
-        
+        payload = {"model": self.config.model, "messages": prompt, "stream": True, **kwargs}
+
+        headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.config.api_key}"}
+
         try:
-            response = self._make_request("POST", url, 
-                                        body=json.dumps(payload), 
-                                        headers=headers)
-            
+            response = self._make_request("POST", url, body=json.dumps(payload), headers=headers)
+
             # Stream the response
             for chunk in response.read().splitlines():
                 if chunk:
                     yield chunk
-                    
+
         except Exception as e:
             if self.reconnection_strategy.is_retryable(e):
                 logger.warning(f"Stream failed, will retry: {e}")
@@ -764,11 +724,11 @@ Current implementation does **no DNS caching**, leading to:
 ```python
 class AdvancedDNSManager:
     """Advanced DNS management with caching and failover."""
-    
+
     def __init__(self, cache_ttl: int = 3600, max_cache_size: int = 100):
         """
         Initialize DNS manager.
-        
+
         Args:
             cache_ttl: Cache time-to-live in seconds
             max_cache_size: Maximum number of entries to cache
@@ -778,7 +738,7 @@ class AdvancedDNSManager:
         self._cache = {}  # host -> (ip, timestamp)
         self._lock = threading.RLock()
         self._resolve_attempts = {}  # host -> attempt count
-    
+
     def resolve(self, host: str) -> str:
         """Resolve host with caching and failover."""
         with self._lock:
@@ -787,50 +747,47 @@ class AdvancedDNSManager:
                 ip, timestamp = self._cache[host]
                 if time.time() - timestamp < self.cache_ttl:
                     return ip
-            
+
             # Resolve DNS
             try:
                 # Use getaddrinfo for proper IPv4/IPv6 handling
-                addrinfos = socket.getaddrinfo(host, None, 
-                                             socket.AF_UNSPEC,
-                                             socket.SOCK_STREAM)
-                
+                addrinfos = socket.getaddrinfo(host, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
+
                 # Try IPv4 first, then IPv6
                 for family, _, _, _, addr in addrinfos:
                     ip = addr[0]
                     if family == socket.AF_INET:  # IPv4
                         self._cache_result(host, ip)
                         return ip
-                
+
                 # If we get here, try the first result
                 if addrinfos:
                     ip = addrinfos[0][4][0]
                     self._cache_result(host, ip)
                     return ip
-                
+
             except (socket.gaierror, OSError) as e:
                 # If we've tried multiple times, maybe use the host directly
                 attempts = self._resolve_attempts.get(host, 0) + 1
                 self._resolve_attempts[host] = attempts
-                
+
                 if attempts > 3:
                     # Fall back to using host directly
                     return host
-                
+
                 raise ConnectionError(f"DNS resolution failed for {host}: {e}") from e
-    
+
     def _cache_result(self, host: str, ip: str):
         """Cache DNS resolution result."""
         with self._lock:
             self._cache[host] = (ip, time.time())
-            
+
             # Enforce cache size limit
             if len(self._cache) > self.max_cache_size:
                 # Remove oldest entry
-                oldest_host = min(self._cache.keys(), 
-                                 key=lambda h: self._cache[h][1])
+                oldest_host = min(self._cache.keys(), key=lambda h: self._cache[h][1])
                 del self._cache[oldest_host]
-    
+
     def invalidate_cache(self, host: str = None):
         """Invalidate cache for specific host or all hosts."""
         with self._lock:
@@ -839,16 +796,12 @@ class AdvancedDNSManager:
                     del self._cache[host]
             else:
                 self._cache.clear()
-    
+
     def get_cache_stats(self) -> dict:
         """Get cache statistics."""
         with self._lock:
-            return {
-                "cache_size": len(self._cache),
-                "max_size": self.max_cache_size,
-                "hit_rate": self._calculate_hit_rate()
-            }
-    
+            return {"cache_size": len(self._cache), "max_size": self.max_cache_size, "hit_rate": self._calculate_hit_rate()}
+
     def _calculate_hit_rate(self) -> float:
         """Calculate cache hit rate (simplified)."""
         # In a real implementation, you'd track hits/misses
@@ -944,21 +897,16 @@ class SSLSessionManager:
 def create_optimized_ssl_context():
     """Create SSL context optimized for performance."""
     context = ssl.create_default_context()
-    
+
     # Enable session caching
     context.session_cache_mode = True
-    
+
     # Use modern cipher suites
-    context.set_ciphers(
-        'ECDHE-ECDSA-AES128-GCM-SHA256:'
-        'ECDHE-RSA-AES128-GCM-SHA256:'
-        'ECDHE-ECDSA-AES256-GCM-SHA384:'
-        'ECDHE-RSA-AES256-GCM-SHA384'
-    )
-    
+    context.set_ciphers("ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384")
+
     # Enable OCSP stapling if supported
-    context.set_ocsp_server('')  # Enable OCSP
-    
+    context.set_ocsp_server("")  # Enable OCSP
+
     return context
 ```
 
@@ -1113,22 +1061,19 @@ class MetricsEnabledConnectionPool(ConnectionPool):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.metrics = ConnectionMetrics()
-    
-    def get_connection(self, url: str) -> 'http.client.HTTPConnection':
+
+    def get_connection(self, url: str) -> "http.client.HTTPConnection":
         """Override to add metrics tracking."""
         start_time = time.time()
         conn = super().get_connection(url)
-        
+
         # Record metrics
         connection_time = time.time() - start_time
-        
+
         # This is simplified - in real implementation you'd track
         # DNS, TLS, and connection establishment separately
-        self.metrics.record_request(
-            success=True,
-            connection_time=connection_time
-        )
-        
+        self.metrics.record_request(success=True, connection_time=connection_time)
+
         return conn
 ```
 
@@ -1137,34 +1082,34 @@ class MetricsEnabledConnectionPool(ConnectionPool):
 ```python
 class MetricsDashboard:
     """Simple metrics dashboard for monitoring."""
-    
+
     def __init__(self, metrics: ConnectionMetrics):
         self.metrics = metrics
         self._last_log = 0
-    
+
     def update(self):
         """Update dashboard display."""
         now = time.time()
         if now - self._last_log > 60:  # Update every minute
             self._display_metrics()
             self._last_log = now
-    
+
     def _display_metrics(self):
         """Display metrics in a user-friendly format."""
         metrics = self.metrics.get_metrics()
-        
-        print("\n" + "="*50)
+
+        print("\n" + "=" * 50)
         print("CONNECTION PERFORMANCE DASHBOARD")
-        print("="*50)
+        print("=" * 50)
         print(f"Requests: {metrics['total_requests']}")
-        print(f"Success Rate: {metrics.get('success_rate', 0)*100:.1f}%")
-        print(f"Pool Efficiency: {metrics.get('pool_hit_rate', 0)*100:.1f}%")
+        print(f"Success Rate: {metrics.get('success_rate', 0) * 100:.1f}%")
+        print(f"Pool Efficiency: {metrics.get('pool_hit_rate', 0) * 100:.1f}%")
         print(f"\nTimings (ms):")
-        print(f"  Connection: {metrics.get('avg_connection_time', 0)*1000:.1f}")
-        print(f"  DNS: {metrics.get('avg_dns_time', 0)*1000:.1f}")
-        print(f"  TLS: {metrics.get('avg_tls_time', 0)*1000:.1f}")
-        print(f"  Total Request: {metrics.get('avg_request_time', 0)*1000:.1f}")
-        print("="*50 + "\n")
+        print(f"  Connection: {metrics.get('avg_connection_time', 0) * 1000:.1f}")
+        print(f"  DNS: {metrics.get('avg_dns_time', 0) * 1000:.1f}")
+        print(f"  TLS: {metrics.get('avg_tls_time', 0) * 1000:.1f}")
+        print(f"  Total Request: {metrics.get('avg_request_time', 0) * 1000:.1f}")
+        print("=" * 50 + "\n")
 ```
 
 ### Metrics Benefits
@@ -1188,11 +1133,7 @@ class MetricsDashboard:
 from .api import LlmClient
 
 # Initialize global connection pool
-global_connection_pool = ConnectionPool(
-    max_pool_size=10,
-    max_idle_time=300,
-    connection_timeout=10
-)
+global_connection_pool = ConnectionPool(max_pool_size=10, max_idle_time=300, connection_timeout=10)
 ```
 
 #### 2. Update LlmClient to Use Pool
@@ -1205,49 +1146,39 @@ class LlmClient:
         self.connection_pool = connection_pool or global_connection_pool
         self.reconnection_strategy = ReconnectionStrategy()
         self.metrics = ConnectionMetrics()
-    
+
     def _get_connection(self, url):
         """Get connection from pool."""
         return self.connection_pool.get_connection(url)
-    
+
     def stream_completion(self, prompt, **kwargs):
         """Stream completion with enhanced connection management."""
         url = f"{self.config.endpoint}/v1/chat/completions"
-        
+
         def attempt_stream():
             conn = self._get_connection(url)
             try:
                 # Prepare request
-                payload = {
-                    "model": self.config.model,
-                    "messages": prompt,
-                    "stream": True,
-                    **kwargs
-                }
-                
-                headers = {
-                    "Content-Type": "application/json",
-                    "Authorization": f"Bearer {self.config.api_key}"
-                }
-                
+                payload = {"model": self.config.model, "messages": prompt, "stream": True, **kwargs}
+
+                headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.config.api_key}"}
+
                 # Send request
-                conn.request("POST", url, 
-                           body=json.dumps(payload), 
-                           headers=headers)
-                
+                conn.request("POST", url, body=json.dumps(payload), headers=headers)
+
                 # Process response
                 response = conn.getresponse()
-                
+
                 # Stream response
                 for chunk in response.read().splitlines():
                     if chunk:
                         yield chunk
-                        
+
             except Exception as e:
                 # Mark connection as bad
                 self.connection_pool.mark_connection_bad(conn)
                 raise
-        
+
         # Execute with retry
         try:
             yield from self.reconnection_strategy.execute_with_retry(attempt_stream)
@@ -1263,10 +1194,11 @@ class LlmClient:
 # In chat_panel.py
 from core.connection_pool import global_connection_pool
 
+
 class ChatPanelElement:
     def __init__(self, ctx, frame):
         # ... existing initialization ...
-        
+
         # Use shared connection pool
         self.api_client = LlmClient(config, global_connection_pool)
 ```
@@ -1278,17 +1210,16 @@ class ChatPanelElement:
 def log_connection_metrics(metrics):
     """Log connection performance metrics."""
     if metrics:
-        debug_log(f"Connection Metrics - "
-                 f"Success: {metrics.get('success_rate', 0)*100:.1f}%, "
-                 f"Pool Hit: {metrics.get('pool_hit_rate', 0)*100:.1f}%, "
-                 f"Avg Time: {metrics.get('avg_request_time', 0)*1000:.1f}ms",
-                 context="API")
+        debug_log(f"Connection Metrics - Success: {metrics.get('success_rate', 0) * 100:.1f}%, Pool Hit: {metrics.get('pool_hit_rate', 0) * 100:.1f}%, Avg Time: {metrics.get('avg_request_time', 0) * 1000:.1f}ms", context="API")
+
 
 # Periodically log metrics
 import threading
 
+
 def start_metrics_logger(client):
     """Start background metrics logging."""
+
     def log_loop():
         while True:
             try:
@@ -1297,7 +1228,7 @@ def start_metrics_logger(client):
                 time.sleep(300)  # Log every 5 minutes
             except Exception:
                 time.sleep(300)
-    
+
     thread = threading.Thread(target=log_loop, daemon=True)
     thread.start()
 ```
@@ -1339,13 +1270,14 @@ def start_metrics_logger(client):
 import time
 import statistics
 
+
 def benchmark_connection_performance(client, num_requests=100):
     """Benchmark connection performance."""
-    
+
     # Warm up
     for _ in range(5):
         list(client.stream_completion("Test"))
-    
+
     # Benchmark
     times = []
     for i in range(num_requests):
@@ -1356,19 +1288,19 @@ def benchmark_connection_performance(client, num_requests=100):
             times.append(elapsed)
         except Exception as e:
             print(f"Request {i} failed: {e}")
-            times.append(float('inf'))
-    
+            times.append(float("inf"))
+
     # Calculate statistics
-    valid_times = [t for t in times if t < float('inf')]
+    valid_times = [t for t in times if t < float("inf")]
     success_rate = len(valid_times) / len(times)
-    
+
     return {
-        'success_rate': success_rate,
-        'avg_time': statistics.mean(valid_times) if valid_times else 0,
-        'min_time': min(valid_times) if valid_times else 0,
-        'max_time': max(valid_times) if valid_times else 0,
-        'median_time': statistics.median(valid_times) if valid_times else 0,
-        'std_dev': statistics.stdev(valid_times) if len(valid_times) > 1 else 0
+        "success_rate": success_rate,
+        "avg_time": statistics.mean(valid_times) if valid_times else 0,
+        "min_time": min(valid_times) if valid_times else 0,
+        "max_time": max(valid_times) if valid_times else 0,
+        "median_time": statistics.median(valid_times) if valid_times else 0,
+        "std_dev": statistics.stdev(valid_times) if len(valid_times) > 1 else 0,
     }
 ```
 

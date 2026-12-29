@@ -326,7 +326,7 @@ def _make_text_box_doc():
     box_content.getName.return_value = "Frame1"
     box_shape = MagicMock()
     box_shape.getName.return_value = "Text Box 2"
-    box_shape.getPropertyValue.side_effect = lambda prop: (True if prop == "TextBox" else box_content if prop == "TextBoxContent" else None)
+    box_shape.getPropertyValue.side_effect = lambda prop: True if prop == "TextBox" else box_content if prop == "TextBoxContent" else None
 
     draw_page = MagicMock()
     shapes = [frame_shape, box_shape]

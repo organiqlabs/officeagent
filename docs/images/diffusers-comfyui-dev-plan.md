@@ -193,14 +193,10 @@ Diffusers' **[AutoPipeline](https://huggingface.co/docs/diffusers/tutorials/auto
 from diffusers import AutoPipelineForText2Image, AutoPipelineForImage2Image
 
 # Load once at worker startup; cache by diffusers_model_id
-txt2img_pipe = AutoPipelineForText2Image.from_pretrained(
-    model_id, torch_dtype=dtype, variant="fp16"
-).to(device)
+txt2img_pipe = AutoPipelineForText2Image.from_pretrained(model_id, torch_dtype=dtype, variant="fp16").to(device)
 
 # Img2img: separate load OR from_pipe() if memory allows only one pipe
-img2img_pipe = AutoPipelineForImage2Image.from_pretrained(
-    model_id, torch_dtype=dtype, variant="fp16"
-).to(device)
+img2img_pipe = AutoPipelineForImage2Image.from_pretrained(model_id, torch_dtype=dtype, variant="fp16").to(device)
 ```
 
 Per-call inference kwargs (override Settings when set): `num_inference_steps` ← `image_steps`, `guidance_scale` ← `image_cfg_scale`, `generator` ← `seed`, img2img `strength` ← tool `strength`. When `image_steps == -1`, omit and use each pipeline's documented defaults (typically 50 for SD1.5, model-specific for SDXL).

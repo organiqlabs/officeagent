@@ -776,7 +776,7 @@ def test_soffice_pids_win32_parses_tasklist(monkeypatch) -> None:
     import subprocess
 
     monkeypatch.setattr(tr.sys, "platform", "win32")
-    monkeypatch.setattr(subprocess, "check_output", lambda *_args, **_kwargs: ('"soffice.exe","99","Console","1","10 K"\r\n"soffice.bin","100","Console","1","12 K"\r\n"notepad.exe","1","Console","1","1 K"\r\n'))
+    monkeypatch.setattr(subprocess, "check_output", lambda *_args, **_kwargs: '"soffice.exe","99","Console","1","10 K"\r\n"soffice.bin","100","Console","1","12 K"\r\n"notepad.exe","1","Console","1","1 K"\r\n')
     assert tr.soffice_pids() == "99,100"
 
 

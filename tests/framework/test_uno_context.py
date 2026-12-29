@@ -63,7 +63,7 @@ def test_resolve_package_extension_id_prefers_librepy():
     from plugin.framework.uno_context import get_extension_url, resolve_package_extension_id
 
     pip = MagicMock()
-    pip.getPackageLocation.side_effect = lambda eid: ("file:///tmp/LibrePy.oxt" if eid == EXTENSION_ID_LIBREPY else "")
+    pip.getPackageLocation.side_effect = lambda eid: "file:///tmp/LibrePy.oxt" if eid == EXTENSION_ID_LIBREPY else ""
     with patch("plugin.framework.uno_context.get_package_info", return_value=pip):
         assert resolve_package_extension_id() == EXTENSION_ID_LIBREPY
         assert get_extension_url() == "file:///tmp/LibrePy.oxt"
@@ -416,7 +416,7 @@ def test_product_display_name_libreharper_auto_detect():
     from plugin.framework.uno_context import product_display_name
 
     pip = MagicMock()
-    pip.getPackageLocation.side_effect = lambda eid: ("file:///tmp/LibreHarper.oxt" if eid == EXTENSION_ID_LIBREHARPER else "")
+    pip.getPackageLocation.side_effect = lambda eid: "file:///tmp/LibreHarper.oxt" if eid == EXTENSION_ID_LIBREHARPER else ""
     with patch("plugin.framework.uno_context.get_package_info", return_value=pip), patch.dict("sys.modules", {"plugin._manifest": None}):
         assert product_display_name() == "LibreHarper"
 

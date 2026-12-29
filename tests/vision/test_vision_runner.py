@@ -546,9 +546,9 @@ def test_calc_anchor_cell_locale_beats_graphic_locale():
     doc = _doc_for_service("com.sun.star.sheet.SpreadsheetDocument")
     cell = MagicMock()
     cell.getString.return_value = "繁體中文表格"
-    cell.getPropertyValue.side_effect = lambda prop: (_locale("zh", "TW") if prop == "CharLocaleAsian" else _locale("en", "US") if prop == "CharLocale" else None)
+    cell.getPropertyValue.side_effect = lambda prop: _locale("zh", "TW") if prop == "CharLocaleAsian" else _locale("en", "US") if prop == "CharLocale" else None
     graphic = MagicMock()
-    graphic.getPropertyValue.side_effect = lambda prop: (cell if prop == "Anchor" else _locale("en", "US") if prop == "CharLocale" else None)
+    graphic.getPropertyValue.side_effect = lambda prop: cell if prop == "Anchor" else _locale("en", "US") if prop == "CharLocale" else None
     assert _resolved_locale(MagicMock(), doc, graphic) == "zh-TW"
 
 

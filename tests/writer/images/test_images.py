@@ -1911,7 +1911,7 @@ def test_image_insert_vector_proportional_fallback_from_100th_mm():
         return fn(*args, **kwargs)
 
     provider_graphic = MagicMock()
-    provider_graphic.getPropertyValue.side_effect = lambda prop: (SimpleNamespace(Width=0, Height=0) if prop == "SizePixel" else SimpleNamespace(Width=2540, Height=5080) if prop == "Size100thMM" else None)
+    provider_graphic.getPropertyValue.side_effect = lambda prop: SimpleNamespace(Width=0, Height=0) if prop == "SizePixel" else SimpleNamespace(Width=2540, Height=5080) if prop == "Size100thMM" else None
     gp_mock = MagicMock()
     gp_mock.queryGraphic.return_value = provider_graphic
     ctx.ctx.ServiceManager = MagicMock()

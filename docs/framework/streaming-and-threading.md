@@ -533,6 +533,7 @@ def actionPerformed(self, evt):
     def _worker():
         # Executes EVERYTHING on a background thread
         self._listener.send(...)
+
     threading.Thread(target=_worker, daemon=True).start()
 ```
 

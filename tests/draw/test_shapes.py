@@ -1563,7 +1563,7 @@ def test_shape_upsert_edit_refuses_non_center_rotation_origin_when_unflipping():
     shape.getShapeType.return_value = "com.sun.star.drawing.CustomShape"
     shape.getPosition.return_value = SimpleNamespace(X=100, Y=200)
     shape.getSize.return_value = SimpleNamespace(Width=500, Height=600)
-    shape.getPropertyValue.side_effect = lambda k: ([SimpleNamespace(Name="MirroredX", Value=True)] if k == "CustomShapeGeometry" else (0 if k == "RotateAngle" else None))
+    shape.getPropertyValue.side_effect = lambda k: [SimpleNamespace(Name="MirroredX", Value=True)] if k == "CustomShapeGeometry" else (0 if k == "RotateAngle" else None)
     page = MagicMock()
     page.getCount.return_value = 1
     page.getByIndex.return_value = shape
@@ -2020,7 +2020,7 @@ def _make_upsert_many_mock_doc(*, writer: bool, events: list[str], page_count_si
         s.getShapeType.return_value = "com.sun.star.drawing.RectangleShape"
         s.getPosition.return_value = _Pos(100, 100)
         s.getSize.return_value = _Size(200, 200)
-        s.getPropertyValue.side_effect = lambda prop, _s=s: ((SimpleNamespace(Name="ViewBox", Value=object()),) if prop == "CustomShapeGeometry" else (shapes_on_page.index(_s) if prop == "ZOrder" else 0))
+        s.getPropertyValue.side_effect = lambda prop, _s=s: (SimpleNamespace(Name="ViewBox", Value=object()),) if prop == "CustomShapeGeometry" else (shapes_on_page.index(_s) if prop == "ZOrder" else 0)
         return s
 
     doc.createInstance.side_effect = _make_shape
@@ -2162,7 +2162,7 @@ def test_single_create_skips_extra_walks_and_zero_rotation():
         s.getShapeType.return_value = "com.sun.star.drawing.CustomShape"
         s.getPosition.return_value = _Pos(100, 100)
         s.getSize.return_value = _Size(200, 200)
-        s.getPropertyValue.side_effect = lambda prop, _s=s: ((SimpleNamespace(Name="ViewBox", Value=object()),) if prop == "CustomShapeGeometry" else (shapes_on_page.index(_s) if prop == "ZOrder" else 0))
+        s.getPropertyValue.side_effect = lambda prop, _s=s: (SimpleNamespace(Name="ViewBox", Value=object()),) if prop == "CustomShapeGeometry" else (shapes_on_page.index(_s) if prop == "ZOrder" else 0)
         created_mocks.append(s)
         return s
 
@@ -2229,7 +2229,7 @@ def test_upsert_many_unnamed_draw_reuses_name_cache_without_per_item_walks():
         s.getShapeType.return_value = "com.sun.star.drawing.CustomShape"
         s.getPosition.return_value = _Pos(100, 100)
         s.getSize.return_value = _Size(200, 200)
-        s.getPropertyValue.side_effect = lambda prop, _s=s: ((SimpleNamespace(Name="ViewBox", Value=object()),) if prop == "CustomShapeGeometry" else (shapes_on_page.index(_s) if prop == "ZOrder" else 0))
+        s.getPropertyValue.side_effect = lambda prop, _s=s: (SimpleNamespace(Name="ViewBox", Value=object()),) if prop == "CustomShapeGeometry" else (shapes_on_page.index(_s) if prop == "ZOrder" else 0)
         return s
 
     doc.createInstance.side_effect = _make_shape

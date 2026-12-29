@@ -221,7 +221,7 @@ def test_iter_text_frames_in_para_sees_frame_inside_content_control() -> None:
 
     frame = _Frame([])
     inner = MagicMock()
-    inner.getPropertyValue.side_effect = lambda k: ("Frame" if k == "TextPortionType" else (frame if k == "TextFrame" else None))
+    inner.getPropertyValue.side_effect = lambda k: "Frame" if k == "TextPortionType" else (frame if k == "TextFrame" else None)
     cc = FakeUnoPortion("ContentControl", inner=[inner])
     para = FakeUnoPara([cc])
 
