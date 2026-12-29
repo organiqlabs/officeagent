@@ -24,6 +24,8 @@ from plugin.doc.text_helpers import TrackedDeletions, iter_elements, iter_xtext_
 from plugin.framework.errors import uno_read
 from plugin.framework.uno_context import uno_same
 
+from .math_mml_convert import MathConversionResult, convert_latex_to_starmath, insert_writer_math_formula
+
 _ARG_SEP = "§"
 _TEXMATHS_TITLE = "TexMaths"
 _UDA_KEYS = (("TexMathsArgs", "texmaths"), ("OOoLatexArgs", "ooolatex"))
@@ -156,4 +158,23 @@ def iter_legacy_tex_graphics(doc: Any) -> list[LegacyGraphicHit]:
     return hits
 
 
-__all__ = ["LegacyGraphicHit", "LegacyTexMath", "iter_legacy_tex_graphics", "parse_texmaths_args", "read_legacy_tex"]
+def convert_legacy_graphic(model: Any, ctx: Any, hit: LegacyGraphicHit) -> MathConversionResult:
+    """Replace one legacy graphic with a native Math embed at its anchor.
+
+    The formula is inserted inline at the graphic's anchor (its paragraph —
+    centered for display equations — is preserved, so placement does not
+    change) with the recovered LaTeX as preserved source TeX; the graphic is
+    then removed. On conversion failure the graphic is left untouched.
+    """
+    res = convert_latex_to_starmath(ctx, hit.tex.latex, display_block=hit.tex.display_block)
+    if not (res.ok and res.starmath):
+        return res
+    anchor = hit.graphic.getAnchor()
+    text = anchor.getText()
+    cursor = text.createTextCursorByRange(anchor.getStart())
+    insert_writer_math_formula(model, cursor, res.starmath, display_block=False, source_tex=hit.tex.latex)
+    text.removeTextContent(hit.graphic)
+    return res
+
+
+__all__ = ["LegacyGraphicHit", "LegacyTexMath", "convert_legacy_graphic", "iter_legacy_tex_graphics", "parse_texmaths_args", "read_legacy_tex"]
