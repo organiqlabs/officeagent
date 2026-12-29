@@ -12,7 +12,7 @@ from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer import html_replace
-from plugin.writer.math.tools import MathConvertSelection, MathDocumentGet, MathDocumentSet, MathHintsGet, MathHintsSet, MathInsertNumbered, MathLatexToImage, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace
+from plugin.writer.math.tools import MathConvertSelection, MathDocumentGet, MathDocumentPropertiesGet, MathDocumentPropertiesSet, MathDocumentSet, MathHintsGet, MathHintsSet, MathInsertNumbered, MathLatexToImage, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace
 
 
 @native_test
@@ -365,5 +365,46 @@ def test_math_document_get_set_round_trip_uno(ctx: Any) -> None:
 
         both = MathDocumentSet().execute(tctx, formula="y", latex="y")
         assert both["code"] == "INVALID_PARAM" and doc.Formula == "a^2 + b^2 = c^2", both
+    finally:
+        close_scratch_document(doc)
+
+
+@native_test
+def test_math_document_properties_get_set_uno(ctx: Any) -> None:
+    """Standalone Math typography/layout properties round-trip through the tools."""
+    from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
+    from plugin.framework.uno_context import get_desktop
+
+    desktop = get_desktop(ctx)
+    assert desktop is not None
+    doc = load_scratch_document(desktop, "private:factory/smath")
+    assert doc is not None
+    try:
+        doc.Formula = "x + 1"
+        tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="math")
+
+        got = MathDocumentPropertiesGet().execute(tctx)
+        assert got["status"] == "ok", got
+        props = got["properties"]
+        assert props["alignment"] == "center", props
+        assert props["base_font_height"] == 12, props
+        assert props["syntax_version"] == 5, props
+        assert props["relative_spacing"] == 10, props
+        assert isinstance(props["font_name_math"], str) and props["font_name_math"], props
+
+        bad = MathDocumentPropertiesSet().execute(tctx, properties={"base_font_height": 20, "alignment": "diagonal"})
+        assert bad["code"] == "INVALID_PARAM", bad
+        reread = MathDocumentPropertiesGet().execute(tctx)
+        assert reread["properties"]["base_font_height"] == 12, reread
+
+        changed = MathDocumentPropertiesSet().execute(tctx, properties={"alignment": "left", "greek_char_style": "italic", "base_font_height": 14, "relative_spacing": 25, "is_text_mode": True, "left_margin": 250})
+        assert changed["status"] == "ok", changed
+
+        after = MathDocumentPropertiesGet().execute(tctx)
+        p2 = after["properties"]
+        assert p2["alignment"] == "left" and p2["greek_char_style"] == "italic", p2
+        assert p2["base_font_height"] == 14 and p2["relative_spacing"] == 25, p2
+        assert p2["is_text_mode"] is True and p2["left_margin"] == 250, p2
+        assert doc.getPropertyValue("Alignment") == 0
     finally:
         close_scratch_document(doc)
