@@ -1292,18 +1292,24 @@ def _shape_with_get_string(return_value: Any = None, side_effect: Any = None) ->
 
 
 @pytest.mark.parametrize(
-    "shape, expected_has_text, expected_text",
-    [
-        pytest.param(None, False, None, id="none"),
-        pytest.param(object(), False, None, id="plain-object"),
-        pytest.param(_shape_with_get_string("hello"), True, "hello", id="text"),
-        pytest.param(_shape_with_get_string(""), True, "", id="empty"),
-        pytest.param(_shape_with_get_string(side_effect=RuntimeError("read failed")), True, None, id="runtime-error"),
-    ],
+    "shape, expected_has_text, expected_text", [pytest.param(None, False, None, id="none"), pytest.param(object(), False, None, id="plain-object"), pytest.param(_shape_with_get_string("hello"), True, "hello", id="text"), pytest.param(_shape_with_get_string(""), True, "", id="empty")]
 )
 def test_shape_has_text_and_shape_text(shape: Any, expected_has_text: bool, expected_text: str | None) -> None:
     assert shape_has_text(shape) is expected_has_text
     assert shape_text(shape) == expected_text
+
+
+def test_shape_text_logs_unexpected_read_failure(caplog: pytest.LogCaptureFixture) -> None:
+    """A non-disposal read failure returns None but is logged, never silently swallowed."""
+    import logging
+
+    shape = _shape_with_get_string(side_effect=RuntimeError("read failed"))
+    with caplog.at_level(logging.WARNING, logger="plugin.draw.bridge"):
+        assert shape_text(shape) is None
+    assert shape_has_text(shape) is True
+    warnings = [r for r in caplog.records if "getString failed" in r.getMessage()]
+    assert len(warnings) == 1, caplog.text
+    assert "read failed" in warnings[0].getMessage()
 
 
 def test_shape_text_reraises_disposed_as_document_disposed_error() -> None:

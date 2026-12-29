@@ -1303,14 +1303,21 @@ def shape_has_text(shape: Any) -> bool:
 
 
 def shape_text(shape: Any) -> str | None:
-    """Text of *shape*: "" when empty, None when it has no text interface or the read fails.
+    """Text of *shape*: "" when empty, None when it has no text interface.
 
-    A closed document reads "" (SvxUnoTextRangeBase::getString, editeng/source/uno/unotext.cxx).
-    Disposal raises DocumentDisposedError.
+    A failed read is logged as a warning and returns None — never silently
+    swallowed, so callers can distinguish it in diagnostics from a shape that
+    simply has no text. A closed document reads "" (SvxUnoTextRangeBase::getString,
+    editeng/source/uno/unotext.cxx). Disposal raises DocumentDisposedError.
     """
     if not shape_has_text(shape):
         return None
-    return uno_read(lambda: shape.getString(), None)
+    try:
+        return shape.getString()
+    except Exception as exc:
+        reraise_if_disposed(exc)
+        log.warning("shape_text: getString failed: %s", exc)
+        return None
 
 
 _NOTES_SHAPE_TYPE = "com.sun.star.presentation.NotesShape"
