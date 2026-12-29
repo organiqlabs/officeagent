@@ -12,9 +12,12 @@ def _tag(identifier="Version1", author="Alice", comment="first", stamp=(2026, 12
     return SimpleNamespace(Identifier=identifier, Author=author, Comment=comment, TimeStamp=SimpleNamespace(Year=year, Month=month, Day=day, Hours=hour, Minutes=minute, Seconds=second))
 
 
-def _ctx_with_versions(tags, *, has_location=True, readonly=False):
+def _ctx_with_versions(tags, *, has_location=True, readonly=False, impress=False):
     doc = MagicMock()
-    doc.supportsService.return_value = True
+    if impress:
+        doc.supportsService.side_effect = lambda s: s == "com.sun.star.presentation.PresentationDocument"
+    else:
+        doc.supportsService.return_value = True
     doc.hasLocation.return_value = has_location
     doc.isReadonly.return_value = readonly
     doc.getURL.return_value = "file:///tmp/book.odt" if has_location else ""
@@ -23,7 +26,7 @@ def _ctx_with_versions(tags, *, has_location=True, readonly=False):
     svc.load.return_value = list(tags)
     smgr = MagicMock()
     smgr.createInstanceWithContext.return_value = svc
-    tctx = TestingFactory.create_context(doc=doc, doc_type="writer")
+    tctx = TestingFactory.create_context(doc=doc, doc_type="impress" if impress else "writer")
     tctx.ctx = SimpleNamespace(getServiceManager=lambda: smgr)
     return tctx, doc, svc
 
@@ -44,6 +47,23 @@ def test_version_list_empty_and_no_location():
     assert res["status"] == "ok"
     assert res["versions"] == []
     assert res["has_location"] is False
+
+
+def test_version_tools_accept_impress_documents():
+    """Storage versions work on Impress too (probed LO 26.8.4.1); gates must not refuse it."""
+    from plugin.framework.doc_type import IMPRESS_DOCUMENT_SERVICE
+
+    for tool_cls in (DocumentVersionList, DocumentVersionCreate, DocumentVersionOpen):
+        assert IMPRESS_DOCUMENT_SERVICE in (tool_cls.uno_services or [])
+
+    created = _tag("Version1", author="", comment="deck snapshot")
+    ctx, doc, _svc = _ctx_with_versions([created], impress=True)
+    listed = DocumentVersionList().execute(ctx)
+    assert listed["status"] == "ok" and listed["versions"][0]["comment"] == "deck snapshot", listed
+
+    created_res = DocumentVersionCreate().execute(ctx, comment="deck snapshot")
+    assert created_res["status"] == "ok" and created_res["version"]["comment"] == "deck snapshot", created_res
+    doc.storeSelf.assert_called()
 
 
 def test_version_create_stores_comment_and_rereads():

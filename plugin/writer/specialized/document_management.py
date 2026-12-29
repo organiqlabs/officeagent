@@ -36,7 +36,7 @@ from plugin.doc.document_file_tools import AbortPrompts
 from plugin.doc.document_research import document_entry, resolve_file_target
 from plugin.doc.text_helpers import held_redlines, iter_elements, redline_endpoints
 from plugin.framework.constants import HTML_WRITER_FILTER
-from plugin.framework.doc_type import is_writer
+from plugin.framework.doc_type import IMPRESS_DOCUMENT_SERVICE, TEXT_DOCUMENT_SERVICE, is_impress, is_writer
 from plugin.framework.errors import is_disposal, make_tool_error, uno_read
 from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
 from plugin.framework.uno_context import create_property_value, execute_dispatch, get_desktop, resolve_document_by_url, uno_same
@@ -79,6 +79,18 @@ def _check_writer(tool: ToolWriterDocumentManagementBase, ctx: ToolContext) -> d
     return tool._tool_error("Document management tools need a Writer document.", code="UNSUPPORTED_DOC_TYPE")
 
 
+def _check_writer_or_impress(tool: ToolWriterDocumentManagementBase, ctx: ToolContext) -> dict[str, Any] | None:
+    """Error payload unless the target is a Writer or Impress document.
+
+    Local versions ride the document storage (DocumentRevisionListPersistence +
+    storeSelf VersionComment), which works identically on Writer and Impress
+    (probed on LibreOffice 26.8.4.1); compare/merge/master stay Writer-only.
+    """
+    if is_writer(ctx.doc) or is_impress(ctx.doc):
+        return None
+    return tool._tool_error("Document version tools need a Writer or Impress document.", code="UNSUPPORTED_DOC_TYPE")
+
+
 def _version_index_error(tool: ToolWriterDocumentManagementBase, index: Any, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Validate a 1-based version index against *rows*; never let LibreOffice see a bad one."""
     if isinstance(index, bool) or not isinstance(index, int) or index < 1:
@@ -92,12 +104,13 @@ class DocumentVersionList(ToolWriterDocumentManagementBase):
     """List the document's stored local versions."""
 
     name: str | None = "document_version_list"
-    description: str = "List the current Writer document's local versions (File > Versions snapshots stored in the file): 1-based index, timestamp, author, and comment. A document that was never saved, or saved in a format without versions, returns an empty list."
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE]
+    description: str = "List the current document's local versions (File > Versions snapshots stored in the file): 1-based index, timestamp, author, and comment. A document that was never saved, or saved in a format without versions, returns an empty list."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
     is_mutation: bool | None = False
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
-        err = _check_writer(self, ctx)
+        err = _check_writer_or_impress(self, ctx)
         if err is not None:
             return err
         try:
@@ -114,14 +127,13 @@ class DocumentVersionCreate(ToolWriterDocumentManagementBase):
     """Save the document and store a local version snapshot."""
 
     name: str | None = "document_version_create"
-    description: str = (
-        "Save the current Writer document in place and store a local version snapshot (File > Versions > Save) with the given comment. The document must already have a file location (save it first); versions only exist in LibreOffice's own storage formats. Returns the new version row."
-    )
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE]
+    description: str = "Save the current document in place and store a local version snapshot (File > Versions > Save) with the given comment. The document must already have a file location (save it first); versions only exist in LibreOffice's own storage formats. Returns the new version row."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"comment": {"type": "string", "default": "", "description": "Version comment stored with the snapshot."}}, "required": []}
     is_mutation: bool | None = True
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
-        err = _check_writer(self, ctx)
+        err = _check_writer_or_impress(self, ctx)
         if err is not None:
             return err
         comment = kwargs.get("comment") or ""
@@ -157,12 +169,13 @@ class DocumentVersionOpen(ToolWriterDocumentManagementBase):
     """Open a stored local version read-only."""
 
     name: str | None = "document_version_open"
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE]
     description: str = "Open one of the current document's local versions (1-based index from document_version_list) as a new read-only window. The current document is unchanged. Returns the opened document's url and uid for targeting it by document_url."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {"version_index": {"type": "integer", "description": "1-based version index from document_version_list."}}, "required": ["version_index"]}
     is_mutation: bool | None = False
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
-        err = _check_writer(self, ctx)
+        err = _check_writer_or_impress(self, ctx)
         if err is not None:
             return err
         doc = ctx.doc

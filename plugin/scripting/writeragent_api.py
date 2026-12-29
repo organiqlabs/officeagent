@@ -1474,7 +1474,7 @@ class _DocumentProxy:
         return _result(call_host_tool("document_undo", steps=steps))
 
     def version_create(self, *, comment: str = "") -> _Item:
-        """Save the current Writer document in place and store a local version snapshot (File > Versions > Save) with the given comment. The document must already have a file location (save it first); versions only exist in LibreOffice's own storage formats. Returns the new version row.
+        """Save the current document in place and store a local version snapshot (File > Versions > Save) with the given comment. The document must already have a file location (save it first); versions only exist in LibreOffice's own storage formats. Returns the new version row.
 
         Args:
             comment (optional): Version comment stored with the snapshot.
@@ -1482,7 +1482,7 @@ class _DocumentProxy:
         return _result(call_host_tool("document_version_create", comment=comment))
 
     def version_list(self) -> _Item:
-        """List the current Writer document's local versions (File > Versions snapshots stored in the file): 1-based index, timestamp, author, and comment. A document that was never saved, or saved in a format without versions, returns an empty list."""
+        """List the current document's local versions (File > Versions snapshots stored in the file): 1-based index, timestamp, author, and comment. A document that was never saved, or saved in a format without versions, returns an empty list."""
         return _result(call_host_tool("document_version_list"))
 
     def version_open(self, version_index: int) -> _Item:
