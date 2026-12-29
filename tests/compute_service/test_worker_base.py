@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import logging
 import pickle
 import struct
 import sys
@@ -149,8 +150,14 @@ def test_recycle_kill_exception_drops_lease(caplog: pytest.LogCaptureFixture) ->
     worker = _FailingRecycleSlot()
     pool.workers.append(worker)  # type: ignore[arg-type]
     pool._leased.add(worker)  # type: ignore[arg-type]
-    pool.release_worker(worker)  # type: ignore[arg-type]
+    with caplog.at_level(logging.ERROR, logger="compute_service.worker"):
+        pool.release_worker(worker)  # type: ignore[arg-type]
 
+    # The lease/idle cleanup must not swallow the kill failure silently: _reap logs it.
+    reap_records = [r for r in caplog.records if "Failed to reap" in r.getMessage()]
+    assert len(reap_records) == 1, caplog.text
+    assert reap_records[0].exc_info is not None and reap_records[0].exc_info[0] is RuntimeError
+    assert "reap failed" in caplog.text
     assert worker not in pool._leased
     assert worker not in pool._idle
 
