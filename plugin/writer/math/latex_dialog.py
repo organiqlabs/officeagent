@@ -272,6 +272,8 @@ def insert_latex_math_dialog(ctx: Any) -> None:
                 "close_label": _("Close"),
                 "show_plain_text": not bool(target_name),
                 "show_data_binding": False,
+                "latex_history": [str(h) for h in (get_config("latex_history") or [])],
+                "latex_symbols": [{"label": label, "snippet": snippet} for label, snippet in LATEX_SYMBOLS],
                 "resource": target_name or "insert",
                 "doc_uid": get_runtime_uid(doc),
             }

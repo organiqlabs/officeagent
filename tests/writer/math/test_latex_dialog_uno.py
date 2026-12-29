@@ -101,6 +101,8 @@ def test_insert_latex_math_dialog_monaco_success(ctx: Any, doc: Any) -> None:
         assert load_msg["mode"] == "latex"
         assert load_msg["language"] == "latex"
         assert load_msg["show_data_binding"] is False
+        assert isinstance(load_msg["latex_history"], list)
+        assert load_msg["latex_symbols"] and load_msg["latex_symbols"][0]["snippet"] == r"\alpha"
 
         # Test the on_save callback defined in insert_latex_math_dialog
         on_save = kwargs["on_save"]
@@ -110,8 +112,9 @@ def test_insert_latex_math_dialog_monaco_success(ctx: Any, doc: Any) -> None:
         assert res["type"] == "saved"
         assert res["ok"] is True
 
-        # Verify the on_save closure attempted to persist via save
-        mock_set_config.assert_any_call({"last_latex_input": latex_input, "last_latex_display_block": True})
+        # Save records the input plus its LRU history head.
+        saved = [c.args[0] for c in mock_set_config.call_args_list if isinstance(c.args[0], dict) and c.args[0].get("last_latex_input") == latex_input]
+        assert saved and saved[-1].get("latex_history", [])[:1] == [latex_input], saved
 
 
 @native_test

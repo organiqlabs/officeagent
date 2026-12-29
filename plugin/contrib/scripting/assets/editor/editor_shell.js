@@ -240,6 +240,12 @@
     setToolbarVisible("plain-text-save-label", showPlainText);
     setToolbarVisible("data-binding-label", showDataBinding);
     setToolbarVisible("data-binding-input", showDataBinding);
+    var isLatexMode = currentMode === "latex";
+    setToolbarVisible("latex-history-container", isLatexMode);
+    setToolbarVisible("latex-symbol-container", isLatexMode);
+    if (isLatexMode) {
+      populateLatexPickers(msg);
+    }
 
     applyUiChrome();
 
@@ -483,6 +489,71 @@
     }
   }
 
+  // LaTeX palette/history pickers: populated from the load message in latex mode.
+  function populateLatexPickers(msg) {
+    var historySel = document.getElementById("latex-history-select");
+    if (historySel) {
+      while (historySel.options.length > 1) {
+        historySel.remove(1);
+      }
+      (msg.latex_history || []).forEach(function (entry) {
+        var opt = document.createElement("option");
+        opt.value = entry;
+        opt.textContent = entry;
+        historySel.appendChild(opt);
+      });
+    }
+    var symbolSel = document.getElementById("latex-symbol-select");
+    if (symbolSel) {
+      while (symbolSel.options.length > 1) {
+        symbolSel.remove(1);
+      }
+      (msg.latex_symbols || []).forEach(function (item) {
+        var opt = document.createElement("option");
+        opt.value = item.snippet;
+        opt.textContent = item.label;
+        symbolSel.appendChild(opt);
+      });
+    }
+  }
+
+  function insertLatexSnippet(snippet) {
+    if (!editor || !snippet) {
+      return;
+    }
+    if (typeof editor.executeEdits === "function") {
+      var sel = editor.getSelection();
+      var startOffset = sel
+        ? editor.getModel().getOffsetAt(sel.getStartPosition())
+        : 0;
+      editor.executeEdits("latex-palette", [
+        { range: sel, text: snippet, forceMoveMarkers: true },
+      ]);
+      var brace = snippet.indexOf("{}");
+      if (brace >= 0 && typeof monaco !== "undefined") {
+        var pos = editor.getModel().getPositionAt(startOffset + brace + 1);
+        editor.setSelection(
+          new monaco.Selection(
+            pos.lineNumber,
+            pos.column,
+            pos.lineNumber,
+            pos.column,
+          ),
+        );
+      }
+      suppressDirty = true;
+      editor.focus();
+      suppressDirty = false;
+      markDirty(true);
+      return;
+    }
+    // CM6 facade has only getValue/setValue: append at the end.
+    suppressDirty = true;
+    editor.setValue(getEditorCode() + snippet);
+    suppressDirty = false;
+    markDirty(true);
+  }
+
   function applyReplyMarkers(msg) {
     if (!editor || !Array.isArray(msg.markers)) {
       return;
@@ -573,6 +644,28 @@
       setStatus(t("running", "Running…"), "");
     }
   });
+
+  var latexHistorySel = document.getElementById("latex-history-select");
+  if (latexHistorySel) {
+    latexHistorySel.addEventListener("change", function () {
+      var picked = latexHistorySel.value;
+      latexHistorySel.value = "";
+      if (picked && editor) {
+        suppressDirty = true;
+        editor.setValue(picked);
+        suppressDirty = false;
+        markDirty(true);
+      }
+    });
+  }
+  var latexSymbolSel = document.getElementById("latex-symbol-select");
+  if (latexSymbolSel) {
+    latexSymbolSel.addEventListener("change", function () {
+      var snippet = latexSymbolSel.value;
+      latexSymbolSel.value = "";
+      insertLatexSnippet(snippet);
+    });
+  }
 
   document.getElementById("btn-save").addEventListener("click", function () {
     var code = getEditorCode();

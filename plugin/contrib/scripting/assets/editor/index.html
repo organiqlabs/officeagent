@@ -49,6 +49,19 @@
         <input type="checkbox" id="chk-plain-text" />
         <span id="plain-text-save-text">Save without =PY()</span>
       </label>
+      <!-- LaTeX mode only: equation history + symbol palette (editor_shell.js) -->
+      <div id="latex-history-container" class="toolbar-hidden">
+        <label for="latex-history-select">History:</label>
+        <select id="latex-history-select">
+          <option value="">Select…</option>
+        </select>
+      </div>
+      <div id="latex-symbol-container" class="toolbar-hidden">
+        <label for="latex-symbol-select">Symbols:</label>
+        <select id="latex-symbol-select">
+          <option value="">Insert…</option>
+        </select>
+      </div>
       <label
         id="data-binding-label"
         class="data-binding-label toolbar-hidden"
