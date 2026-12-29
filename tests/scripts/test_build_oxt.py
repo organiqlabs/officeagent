@@ -58,15 +58,33 @@ def _png_size(path):
 
 def test_hugeicons_glyph_pngs_match_filename_sizes():
     """Generic menu glyphs render from Hugeicons masters at their named sizes."""
+    from PIL import Image
+
     assert should_exclude("extension/assets/hugeicons/settings-01.svg") is True
     assert should_exclude("extension/assets/hugeicons/hugeicons.NOTICE") is True
-    expected = {"gear_32": 32, **{f"running_{n}": n for n in (16, 24, 32, 40)}, **{f"stopped_{n}": n for n in (16, 24, 32, 40)}}
+    stems = {
+        "gear": (32,),
+        "running": (16, 24, 32, 40),
+        "stopped": (16, 24, 32, 40),
+        "python": (16, 24, 32, 40, 48),
+        "python_cell": (16, 24, 32, 40),
+    }
+    expected = {}
+    for stem, sizes in stems.items():
+        for px in sizes:
+            expected[f"{stem}_{px}"] = px
+            expected[f"{stem}_{px}_dark"] = px
     for stem, px in expected.items():
         rel = f"extension/assets/{stem}.png"
         assert should_exclude(rel) is False
         assert _png_size(os.path.join(PROJECT_ROOT, rel)) == (px, px), rel
         assert _png_size(os.path.join(PROJECT_ROOT, "website/assets/icons", os.path.basename(rel))) == (px, px), rel
-    for svg in ("settings-01.svg", "play.svg", "stop.svg"):
+        # Transparent by default: corners carry no ink on either tree.
+        for base in ("extension/assets", "website/assets/icons"):
+            im = Image.open(os.path.join(PROJECT_ROOT, base, os.path.basename(rel))).convert("RGBA")
+            w, h = im.size
+            assert [im.getpixel(xy)[3] for xy in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))] == [0, 0, 0, 0], rel
+    for svg in ("settings-01.svg", "play.svg", "stop.svg", "python.svg"):
         assert os.path.isfile(os.path.join(PROJECT_ROOT, "extension/assets/hugeicons", svg))
         assert os.path.isfile(os.path.join(PROJECT_ROOT, "website/assets/icons", svg))
 

@@ -66,7 +66,7 @@ _DPI_BUCKETS = ((216, 40), (168, 32), (120, 24))
 class _State:
     px: int | None
     logged_strong: bool
-    filename_cache: dict[tuple[str, int], str]
+    filename_cache: dict[tuple[str, int, bool], str]
     graphic_cache: dict[tuple[str, str], Any]
 
     def __init__(self) -> None:
@@ -338,12 +338,26 @@ def menu_icon_filesystem_paths(icon_filename: str) -> tuple[str, ...]:
     return (os.path.join(root, "assets", clean), os.path.join(root, "extension", "assets", clean))
 
 
-def pick_shipped_icon(prefix: str, wanted_px: int, candidates: tuple[int, ...], fallback_px: int) -> str:
-    """Pick closest existing icon matching *wanted_px* among *candidates*, or fallback."""
+def _icon_file_exists(name: str) -> bool:
+    return any(os.path.isfile(path) for path in menu_icon_filesystem_paths(name))
+
+
+def pick_shipped_icon(prefix: str, wanted_px: int, candidates: tuple[int, ...], fallback_px: int, dark: bool = False) -> str:
+    """Pick closest existing icon matching *wanted_px* among *candidates*, or fallback.
+
+    With *dark*, ``{prefix}_{px}_dark.png`` variants win when shipped (the
+    lightened renders for dark themes); sizes without a dark file fall back
+    to the light name.
+    """
+    if dark:
+        existing_dark = [cand for cand in candidates if _icon_file_exists(f"{prefix}_{cand}_dark.png")]
+        if existing_dark:
+            best_dark = min(existing_dark, key=lambda a: (abs(a - wanted_px), -a))
+            return f"{prefix}_{best_dark}_dark.png"
     existing: list[int] = []
     for cand in candidates:
         name = f"{prefix}_{cand}.png"
-        if any(os.path.isfile(path) for path in menu_icon_filesystem_paths(name)):
+        if _icon_file_exists(name):
             existing.append(cand)
     if not existing:
         return f"{prefix}_{fallback_px}.png"
@@ -360,12 +374,13 @@ def menu_icon_filename(prefix: str, px: int | None = None, ctx: Any = None) -> s
         return prefix
     if px is None:
         px = resolve_menu_icon_pixel_size(ctx)
-    cache_key = (prefix, px)
+    dark = appearance.is_dark_theme(ctx=ctx)
+    cache_key = (prefix, px, dark)
     cached = _state.filename_cache.get(cache_key)
     if cached is not None:
         return cached
 
-    res = pick_shipped_icon(prefix, px, _AVAILABLE_PX, fallback_px=_ONE_X_PX)
+    res = pick_shipped_icon(prefix, px, _AVAILABLE_PX, fallback_px=_ONE_X_PX, dark=dark)
     _state.filename_cache[cache_key] = res
     return res
 
@@ -452,11 +467,17 @@ def apply_deck_icons(ctx: Any) -> None:
             return
         prov = smgr.createInstanceWithContext("com.sun.star.configuration.ConfigurationProvider", ctx)
         access = prov.createInstanceWithArguments("com.sun.star.configuration.ConfigurationUpdateAccess", (create_property_value("nodepath", _DECK_LIST_PATH),))
+        dark = appearance.is_dark_theme(ctx=ctx)
         changed = False
         for deck, assets in _DECK_ICONS.items():
             if not access.hasByName(deck):
                 continue
-            url = f"vnd.sun.star.extension://{extension_id}/assets/{assets[deck_px]}"
+            filename = assets[deck_px]
+            if dark:
+                dark_name = filename.removesuffix(".png") + "_dark.png"
+                if _icon_file_exists(dark_name):
+                    filename = dark_name
+            url = f"vnd.sun.star.extension://{extension_id}/assets/{filename}"
             node = access.getByName(deck)
             if node.getPropertyValue("IconURL") != url:
                 node.setPropertyValue("IconURL", url)
