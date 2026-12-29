@@ -20,6 +20,8 @@ from plugin.writer.math.tools import (
     MathHintsSet,
     MathInsertNumbered,
     MathDocumentGet,
+    MathDocumentPropertiesGet,
+    MathDocumentPropertiesSet,
     MathDocumentSet,
     MathLatexToImage,
     MathLegacyConvert,
@@ -31,6 +33,7 @@ from plugin.writer.math.tools import (
     _page_text_width_hmm,
     _plot_points,
     _sequence_master,
+    _MATH_PROPERTY_SPEC,
     _strip_tex_delimiters,
 )
 
@@ -485,3 +488,67 @@ def test_math_document_set_refuses_readonly():
     res = MathDocumentSet().execute(ctx, formula="y")
     assert res["code"] == "READ_ONLY", res
     assert doc.Formula == "x + 1"
+
+
+def _math_props_ctx(*, readonly=False):
+    from unittest.mock import MagicMock
+
+    defaults = {"bool": False, "short": 10, "positive": 12, "font": "Liberation Serif", "alignment": 1, "greek": 2}
+    values = {uno_name: defaults[kind] for uno_name, kind in _MATH_PROPERTY_SPEC.values()}
+    values["SyntaxVersion"] = 5
+    doc = MagicMock()
+    doc.supportsService.side_effect = lambda s: s == "com.sun.star.formula.FormulaProperties"
+    doc.isReadonly.return_value = readonly
+    doc.getPropertyValue.side_effect = lambda n: values[n]
+    doc.setPropertyValue.side_effect = lambda n, v: values.__setitem__(n, v)
+    return SimpleNamespace(doc=doc, ctx=object()), doc, values
+
+
+def test_math_document_properties_get_labels_enums():
+    ctx, _doc, _values = _math_props_ctx()
+    res = MathDocumentPropertiesGet().execute(ctx)
+    assert res["status"] == "ok", res
+    assert res["properties"]["alignment"] == "center"
+    assert res["properties"]["greek_char_style"] == "mixed"
+    assert res["properties"]["base_font_height"] == 12
+    assert res["properties"]["syntax_version"] == 5
+
+
+def test_math_document_properties_set_maps_and_applies():
+    ctx, doc, values = _math_props_ctx()
+    with patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()):
+        res = MathDocumentPropertiesSet().execute(ctx, properties={"alignment": "left", "greek_char_style": "italic", "base_font_height": 14, "relative_spacing": 25, "font_variables_is_bold": True, "font_name_math": "Liberation Serif"})
+    assert res["status"] == "ok", res
+    assert res["updated"] == sorted(["alignment", "greek_char_style", "base_font_height", "relative_spacing", "font_variables_is_bold", "font_name_math"])
+    assert values["Alignment"] == 0 and values["GreekCharStyle"] == 1 and values["BaseFontHeight"] == 14
+    assert values["RelativeSpacing"] == 25 and values["FontVariablesIsBold"] is True and values["FontNameMath"] == "Liberation Serif"
+    doc.setPropertyValue.assert_called()
+
+
+def test_math_document_properties_set_validates_all_before_writing():
+    ctx, doc, values = _math_props_ctx()
+    before = dict(values)
+    res = MathDocumentPropertiesSet().execute(ctx, properties={"alignment": "left", "bogus_key": 1})
+    assert res["code"] == "INVALID_PARAM", res
+    res2 = MathDocumentPropertiesSet().execute(ctx, properties={"alignment": "left", "relative_spacing": -1})
+    assert res2["code"] == "INVALID_PARAM", res2
+    doc.setPropertyValue.assert_not_called()
+    assert values == before
+
+
+@pytest.mark.parametrize("props", [{"alignment": "diagonal"}, {"greek_char_style": 1}, {"base_font_height": 0}, {"relative_spacing": -1}, {"relative_spacing": True}, {"is_text_mode": "yes"}, {"font_name_math": "  "}, {"syntax_version": 6}])
+def test_math_document_properties_set_rejects_bad_values(props):
+    ctx, doc, _values = _math_props_ctx()
+    res = MathDocumentPropertiesSet().execute(ctx, properties=props)
+    assert res["code"] == "INVALID_PARAM", res
+    doc.setPropertyValue.assert_not_called()
+
+
+def test_math_document_properties_set_refuses_readonly_and_writer_docs():
+    ctx, doc, _values = _math_props_ctx(readonly=True)
+    assert MathDocumentPropertiesSet().execute(ctx, properties={"alignment": "left"})["code"] == "READ_ONLY"
+    doc.setPropertyValue.assert_not_called()
+
+    wctx, _wdoc = _math_doc_ctx(math=False)
+    assert MathDocumentPropertiesGet().execute(wctx)["code"] == "UNSUPPORTED_DOC_TYPE"
+    assert MathDocumentPropertiesSet().execute(wctx, properties={"alignment": "left"})["code"] == "UNSUPPORTED_DOC_TYPE"

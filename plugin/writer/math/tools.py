@@ -26,7 +26,7 @@ from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.doc.math_hints import MAX_MATH_HINTS_CHARS, read_math_hints, write_math_hints
 from plugin.framework.config import get_config
 from plugin.framework.doc_type import MATH_DOCUMENT_SERVICE, TEXT_DOCUMENT_SERVICE, is_math
-from plugin.framework.errors import ToolExecutionError, uno_read
+from plugin.framework.errors import ToolExecutionError, is_disposal, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import create_property_value, get_service_manager
 from plugin.framework.url_utils import path_to_file_url
@@ -185,6 +185,174 @@ class MathDocumentSet(ToolWriterMathBase):
         with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Set Math formula")):
             ctx.doc.Formula = starmath
         return {"status": "ok", "starmath": starmath}
+
+
+# Standalone Math document properties (com.sun.star.formula.FormulaProperties, probed on
+# LibreOffice 26.8.4.1: 73 model properties; the scalar typography/layout subset below is
+# get/set here). Snake-case keys are the tool-facing names; values map to the UNO names.
+_MATH_PROP_ALIGNMENT = {"left": 0, "center": 1, "right": 2}
+_MATH_PROP_GREEK = {"literal": 0, "italic": 1, "mixed": 2}
+_MATH_PROP_BOOL: dict[str, str] = {"is_text_mode": "IsTextMode", "is_right_to_left": "IsRightToLeft", "is_scale_all_brackets": "IsScaleAllBrackets"}
+for _cat, _uno_cat in (("text", "Text"), ("variables", "Variables"), ("numbers", "Numbers"), ("functions", "Functions"), ("math", "Math"), ("serif", "Serif"), ("sans", "Sans"), ("fixed", "Fixed")):
+    _MATH_PROP_BOOL[f"font_{_cat}_is_bold"] = f"Font{_uno_cat}IsBold"
+    _MATH_PROP_BOOL[f"font_{_cat}_is_italic"] = f"Font{_uno_cat}IsItalic"
+_MATH_PROP_SHORT: dict[str, str] = {
+    "left_margin": "LeftMargin",
+    "right_margin": "RightMargin",
+    "top_margin": "TopMargin",
+    "bottom_margin": "BottomMargin",
+    "relative_spacing": "RelativeSpacing",
+    "relative_line_spacing": "RelativeLineSpacing",
+    "relative_operator_spacing": "RelativeOperatorSpacing",
+    "relative_operator_excess_size": "RelativeOperatorExcessSize",
+    "relative_index_superscript": "RelativeIndexSuperscript",
+    "relative_index_subscript": "RelativeIndexSubscript",
+    "relative_fraction_bar_excess_length": "RelativeFractionBarExcessLength",
+    "relative_fraction_bar_line_weight": "RelativeFractionBarLineWeight",
+    "relative_fraction_numerator_height": "RelativeFractionNumeratorHeight",
+    "relative_fraction_denominator_depth": "RelativeFractionDenominatorDepth",
+    "relative_bracket_excess_size": "RelativeBracketExcessSize",
+    "relative_bracket_distance": "RelativeBracketDistance",
+    "relative_scale_bracket_excess_size": "RelativeScaleBracketExcessSize",
+    "relative_matrix_line_spacing": "RelativeMatrixLineSpacing",
+    "relative_matrix_column_spacing": "RelativeMatrixColumnSpacing",
+    "relative_root_spacing": "RelativeRootSpacing",
+    "relative_symbol_minimum_height": "RelativeSymbolMinimumHeight",
+    "relative_symbol_primary_height": "RelativeSymbolPrimaryHeight",
+    "relative_lower_limit_distance": "RelativeLowerLimitDistance",
+    "relative_upper_limit_distance": "RelativeUpperLimitDistance",
+    "relative_font_height_text": "RelativeFontHeightText",
+    "relative_font_height_functions": "RelativeFontHeightFunctions",
+    "relative_font_height_operators": "RelativeFontHeightOperators",
+    "relative_font_height_limits": "RelativeFontHeightLimits",
+    "relative_font_height_indices": "RelativeFontHeightIndices",
+}
+_MATH_PROP_FONT: dict[str, str] = {
+    "font_name_text": "FontNameText",
+    "font_name_variables": "FontNameVariables",
+    "font_name_numbers": "FontNameNumbers",
+    "font_name_functions": "FontNameFunctions",
+    "font_name_math": "FontNameMath",
+    "custom_font_name_serif": "CustomFontNameSerif",
+    "custom_font_name_sans": "CustomFontNameSans",
+    "custom_font_name_fixed": "CustomFontNameFixed",
+}
+# snake key -> (UNO property name, kind); kind drives validation/conversion in _math_property_value.
+_MATH_PROPERTY_SPEC: dict[str, tuple[str, str]] = {
+    "alignment": ("Alignment", "alignment"),
+    "greek_char_style": ("GreekCharStyle", "greek"),
+    "base_font_height": ("BaseFontHeight", "positive"),
+    **{k: (v, "bool") for k, v in _MATH_PROP_BOOL.items()},
+    **{k: (v, "short") for k, v in _MATH_PROP_SHORT.items()},
+    **{k: (v, "font") for k, v in _MATH_PROP_FONT.items()},
+}
+_MATH_ALIGNMENT_LABELS = {v: k for k, v in _MATH_PROP_ALIGNMENT.items()}
+_MATH_GREEK_LABELS = {v: k for k, v in _MATH_PROP_GREEK.items()}
+
+
+def _math_property_value(key: str, value: Any) -> int | bool | str:
+    """Validate/convert one tool-facing property value to its UNO value; raise ValueError with the reason."""
+    _uno_name, kind = _MATH_PROPERTY_SPEC[key]
+    if kind == "alignment":
+        if isinstance(value, str) and value in _MATH_PROP_ALIGNMENT:
+            return _MATH_PROP_ALIGNMENT[value]
+        raise ValueError("%s must be one of %s." % (key, sorted(_MATH_PROP_ALIGNMENT)))
+    if kind == "greek":
+        if isinstance(value, str) and value in _MATH_PROP_GREEK:
+            return _MATH_PROP_GREEK[value]
+        raise ValueError("%s must be one of %s." % (key, sorted(_MATH_PROP_GREEK)))
+    if kind == "bool":
+        if isinstance(value, bool):
+            return value
+        raise ValueError("%s must be true or false." % key)
+    if kind == "font":
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        raise ValueError("%s must be a non-empty font name." % key)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("%s must be an integer." % key)
+    if kind == "positive" and value <= 0:
+        raise ValueError("%s must be > 0." % key)
+    if kind == "short" and value < 0:
+        raise ValueError("%s must be >= 0." % key)
+    if not -32768 <= value <= 32767:
+        raise ValueError("%s is out of range." % key)
+    return value
+
+
+def _math_properties_snapshot(doc: Any) -> dict[str, Any]:
+    """Current values of every supported property, tool labels for the two enums."""
+    out: dict[str, Any] = {}
+    for key, (uno_name, kind) in _MATH_PROPERTY_SPEC.items():
+        value = doc.getPropertyValue(uno_name)
+        if kind == "alignment":
+            value = _MATH_ALIGNMENT_LABELS.get(value, value)
+        elif kind == "greek":
+            value = _MATH_GREEK_LABELS.get(value, value)
+        out[key] = value
+    out["syntax_version"] = doc.getPropertyValue("SyntaxVersion")
+    return out
+
+
+class MathDocumentPropertiesGet(ToolWriterMathBase):
+    """Read a standalone Math document's typography/layout properties."""
+
+    name: str | None = "math_document_properties_get"
+    is_mutation: bool | None = False
+    description: str = "Read the current standalone Math document's FormulaProperties: alignment, Greek char style, base font height, text/RTL/bracket modes, margins, the relative spacing/height/matrix/bracket values, font names and per-category bold/italic flags, plus the read-only syntax_version. Read-only; use math_document_properties_set to change values."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+    uno_services: list[str] | None = [MATH_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        err = _check_math_document(self, ctx)
+        if err is not None:
+            return err
+        return {"status": "ok", "properties": uno_read(lambda: _math_properties_snapshot(ctx.doc), {})}
+
+
+class MathDocumentPropertiesSet(ToolWriterMathBase):
+    """Set a subset of a standalone Math document's typography/layout properties."""
+
+    name: str | None = "math_document_properties_set"
+    is_mutation: bool | None = True
+    description: str = (
+        "Set properties of the current standalone Math document from a properties object (snake_case keys from math_document_properties_get): "
+        "alignment (left/center/right), greek_char_style (literal/italic/mixed), base_font_height (points, > 0), is_text_mode, is_right_to_left, is_scale_all_brackets, "
+        "font_<text|variables|numbers|functions|math|serif|sans|fixed>_is_bold/is_italic (booleans), "
+        "font_name_text/variables/numbers/functions/math and custom_font_name_serif/sans/fixed (font name strings), "
+        "left/right/top/bottom_margin and the relative_* spacing, fraction, bracket, matrix, root, symbol, limit and font-height values (integers >= 0). "
+        "All values validate before anything is written; save with document_save to persist."
+    )
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"properties": {"type": "object", "description": "Property subset to set, snake_case keys as returned by math_document_properties_get (syntax_version is read-only)."}}, "required": ["properties"]}
+    uno_services: list[str] | None = [MATH_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        err = _check_math_document(self, ctx)
+        if err is not None:
+            return err
+        props = kwargs.get("properties")
+        if not isinstance(props, dict) or not props:
+            return self._tool_error("properties must be a non-empty object.", code="INVALID_PARAM", parameter="properties")
+        unknown = sorted(set(props) - set(_MATH_PROPERTY_SPEC))
+        if unknown:
+            return self._tool_error("Unknown Math document properties: %s. Use math_document_properties_get for the supported keys." % ", ".join(unknown), code="INVALID_PARAM", parameter="properties")
+        converted: dict[str, int | bool | str] = {}
+        for key, value in props.items():
+            try:
+                converted[key] = _math_property_value(key, value)
+            except ValueError as exc:
+                return self._tool_error(str(exc), code="INVALID_PARAM", parameter="properties")
+        if uno_read(lambda: ctx.doc.isReadonly(), False):
+            return self._tool_error("This Math document is read-only; its properties cannot be changed.", code="READ_ONLY")
+        try:
+            with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Set Math properties")):
+                for key, value in converted.items():
+                    ctx.doc.setPropertyValue(_MATH_PROPERTY_SPEC[key][0], value)
+        except Exception as exc:
+            if is_disposal(exc):
+                raise
+            return self._tool_error("Could not set Math document properties: %s" % exc, code="MATH_PROPERTY_FAILED")
+        return {"status": "ok", "updated": sorted(converted), "properties": {k: props[k] for k in converted}}
 
 
 class MathLegacyList(ToolWriterMathBase):
