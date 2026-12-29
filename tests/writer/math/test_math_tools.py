@@ -14,7 +14,7 @@ import pytest
 from plugin.writer.math.legacy_texmaths import LegacyGraphicHit, LegacyTexMath
 from plugin.writer.math.math_mml_convert import MathConversionResult
 from plugin.writer.math.math_mml_export import MathExportResult, WriterMathHit
-from plugin.writer.math.tools import MathConvertSelection, MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace, _page_text_width_hmm, _plot_points, _sequence_master, _strip_tex_delimiters
+from plugin.writer.math.tools import MathConvertSelection, MathHintsGet, MathHintsSet, MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace, _page_text_width_hmm, _plot_points, _sequence_master, _strip_tex_delimiters
 
 
 def _ctx():
@@ -251,6 +251,26 @@ def test_math_recompile_all_force_rewrites_unchanged_and_skips_missing_embed():
     assert (res["recompiled"], res["failed"]) == (1, 1), res
     assert replaced == [(hits[0].embed, "b", "b")]
     assert res["results"][1]["error"] == "missing embedded object"
+
+
+def test_math_hints_get_and_set():
+    ctx = _ctx()
+    with patch("plugin.writer.math.tools.read_math_hints", return_value="use \\bm{}") as mock_read:
+        got = MathHintsGet().execute(ctx)
+    assert got == {"status": "ok", "hints": "use \\bm{}"}
+    mock_read.assert_called_once_with(ctx.doc)
+
+    with patch("plugin.writer.math.tools.write_math_hints", return_value="stored") as mock_write:
+        set_res = MathHintsSet().execute(ctx, hints="  stored  ")
+    assert set_res == {"status": "ok", "hints": "stored"}
+    mock_write.assert_called_once_with(ctx.doc, "  stored  ")
+
+
+def test_math_hints_set_rejects_overlong():
+    with patch("plugin.writer.math.tools.write_math_hints") as mock_write:
+        res = MathHintsSet().execute(_ctx(), hints="x" * 501)
+    assert res["code"] == "INVALID_PARAM"
+    mock_write.assert_not_called()
 
 
 def test_math_replace_requires_exactly_one_selector():

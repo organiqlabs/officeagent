@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 import uno
 
 from plugin.doc.compound_undo import WriterCompoundUndo
+from plugin.doc.math_hints import MAX_MATH_HINTS_CHARS, read_math_hints, write_math_hints
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
 from plugin.framework.errors import ToolExecutionError, uno_read
 from plugin.framework.i18n import _
@@ -428,6 +429,41 @@ class MathRecompileAll(ToolWriterMathBase):
                 entry.update(ok=True, changed=changed)
                 results.append(entry)
         return {"status": "ok", "total": len(hits), "recompiled": recompiled, "unchanged": unchanged, "skipped_no_provenance": skipped, "failed": failed, "results": results}
+
+
+class MathHintsGet(ToolWriterMathBase):
+    """Read the document's stored math hints."""
+
+    name: str | None = "math_hints_get"
+    is_mutation: bool | None = False
+    description: str = "Read this document's stored math hints (per-document formula guidance such as notation conventions, included in the chat document context). Returns hints=null when none are set. Read-only."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        return {"status": "ok", "hints": read_math_hints(ctx.doc)}
+
+
+class MathHintsSet(ToolWriterMathBase):
+    """Store (or clear) the document's math hints."""
+
+    name: str | None = "math_hints_set"
+    is_mutation: bool | None = True
+    description: str = "Store per-document math hints in document properties (persisted in the file, included in the chat document context for later turns). Hints are guidance for formula authoring in this document, e.g. notation conventions; they are not executed as a LaTeX preamble. Pass empty hints to clear."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "hints": {"type": "string", "description": f"Math hints text (max {MAX_MATH_HINTS_CHARS} characters); empty string clears stored hints."},
+        },
+        "required": ["hints"],
+    }
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        hints = str(kwargs.get("hints") or "")
+        if len(hints.strip()) > MAX_MATH_HINTS_CHARS:
+            return self._tool_error("hints exceeds %d characters." % MAX_MATH_HINTS_CHARS, code="INVALID_PARAM", parameter="hints")
+        return {"status": "ok", "hints": write_math_hints(ctx.doc, hints)}
 
 
 _PLOT_FUNCS: dict[str, Any] = {"sqrt": math.sqrt, "abs": abs, "exp": math.exp, "log": math.log, "sin": math.sin, "cos": math.cos, "tan": math.tan}
