@@ -87,14 +87,7 @@ def test_show_latex_input_dialog_history_and_symbol_picks():
     display_check = MagicMock()
     display_check.getModel.return_value.State = 0
     display_check.getState.return_value = 0
-    controls = {
-        "LatexEdit": edit,
-        "DisplayBlockCheck": display_check,
-        "HistoryList": history_list,
-        "SymbolList": symbol_list,
-        "BtnInsert": _button("insert"),
-        "BtnCancel": _button("cancel"),
-    }
+    controls = {"LatexEdit": edit, "DisplayBlockCheck": display_check, "HistoryList": history_list, "SymbolList": symbol_list, "BtnInsert": _button("insert"), "BtnCancel": _button("cancel")}
     dlg = MagicMock()
     dlg.getControl.side_effect = lambda name: controls[name]
 

@@ -456,14 +456,10 @@ class MathHintsSet(ToolWriterMathBase):
 
     name: str | None = "math_hints_set"
     is_mutation: bool | None = True
-    description: str = "Store per-document math hints in document properties (persisted in the file, included in the chat document context for later turns). Hints are guidance for formula authoring in this document, e.g. notation conventions; they are not executed as a LaTeX preamble. Pass empty hints to clear."
-    parameters: dict[str, Any] | None = {
-        "type": "object",
-        "properties": {
-            "hints": {"type": "string", "description": f"Math hints text (max {MAX_MATH_HINTS_CHARS} characters); empty string clears stored hints."},
-        },
-        "required": ["hints"],
-    }
+    description: str = (
+        "Store per-document math hints in document properties (persisted in the file, included in the chat document context for later turns). Hints are guidance for formula authoring in this document, e.g. notation conventions; they are not executed as a LaTeX preamble. Pass empty hints to clear."
+    )
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {"hints": {"type": "string", "description": f"Math hints text (max {MAX_MATH_HINTS_CHARS} characters); empty string clears stored hints."}}, "required": ["hints"]}
     uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
 
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
@@ -477,15 +473,7 @@ def _latex_image_document(latex: str, *, display_block: bool, for_svg: bool) -> 
     """Minimal standalone document wrapping *latex* for the external toolchain."""
     preview = "\\usepackage[active,tightpage]{preview}\n" if for_svg else ""
     body = f"\\[{latex}\\]" if display_block else f"${latex}$"
-    return (
-        "\\documentclass[12pt]{article}\n"
-        f"{preview}"
-        "\\usepackage{amsmath,amssymb}\n"
-        "\\pagestyle{empty}\n"
-        "\\begin{document}\n"
-        f"{body}\n"
-        "\\end{document}\n"
-    )
+    return f"\\documentclass[12pt]{{article}}\n{preview}\\usepackage{{amsmath,amssymb}}\n\\pagestyle{{empty}}\n\\begin{{document}}\n{body}\n\\end{{document}}\n"
 
 
 def _run_toolchain(cmd: list[str], workdir: Path) -> tuple[bool, str]:

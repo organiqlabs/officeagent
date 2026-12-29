@@ -307,7 +307,7 @@ def test_math_latex_to_image_svg_fake_toolchain_uno(ctx: Any, doc: Any) -> None:
     with open(latex_fake, "w", encoding="utf-8") as fh:
         fh.write("#!/bin/sh\nprintf x > doc.dvi\n")
     with open(dvisvgm_fake, "w", encoding="utf-8") as fh:
-        fh.write("#!/bin/sh\nwhile [ $# -gt 0 ]; do case \"$1\" in -o) shift; printf '<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\"><rect x=\"5\" y=\"5\" width=\"90\" height=\"40\" fill=\"blue\"/></svg>' > \"$1\";; esac; shift; done\n")
+        fh.write('#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in -o) shift; printf \'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50"><rect x="5" y="5" width="90" height="40" fill="blue"/></svg>\' > "$1";; esac; shift; done\n')
     os.chmod(latex_fake, 0o755)
     os.chmod(dvisvgm_fake, 0o755)
 

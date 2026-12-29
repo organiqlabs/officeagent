@@ -972,4 +972,4 @@ See also: [Math extraction and edit loops](#math-extraction-and-edit-loops-roadm
 - Have `_place_formulas` report the paragraphs it centered and let the restore use that set [4003].
 - Formulas flattened on recorded block writes were not checked by #4452 [4364].
 - Math XHTML ids: two strategies for the same lookup [4700]; the `sanitize-id` citation in `encode_xhtml_id` could not be confirmed in the local LibreOffice tree [4701]; exact-name match first in the wrapper lookup [4717]; `iter_writer_math_objects` walks only body paragraphs [4718]; `math_mml_export._xhtml_id` misses OLE names with `-` or non-ASCII (`FU-CONTENT-CONTROL-3`).
-- `[idea L few]` Bring HTML-in-chat document context back using a windowed export of a temporary copy that keeps Math objects and hides tracked deletions. (§ Chat `[DOCUMENT CONTENT]` does not inline Math OLE (on purpose))
+- `[idea L few]` Bring HTML-in-chat document context back using a windowed export of a temporary copy that keeps Math objects and hides tracked deletions. (§ Chat `[DOCUMENT CONTENT]` lists Math formulas after the excerpt (no HTML in chat))
