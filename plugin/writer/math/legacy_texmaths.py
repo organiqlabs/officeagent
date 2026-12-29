@@ -20,7 +20,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from plugin.doc.text_helpers import TrackedDeletions, iter_elements, iter_xtext_paragraphs, visible_portions
 from plugin.framework.errors import uno_read
+from plugin.framework.uno_context import uno_same
 
 _ARG_SEP = "§"
 _TEXMATHS_TITLE = "TexMaths"
@@ -98,20 +100,59 @@ def read_legacy_tex(shape: Any) -> LegacyTexMath | None:
     return None
 
 
-def iter_legacy_tex_graphics(doc: Any) -> list[LegacyGraphicHit]:
-    """Every graphic in *doc* carrying TexMaths/OOoLatex metadata, in name order."""
-    container = uno_read(lambda: doc.getGraphicObjects(), None)
-    if container is None:
+def _graphic_in_portion(portion: Any) -> Any | None:
+    """The TextGraphicObject in a Frame portion's content, or None (same walk as math embeds)."""
+    if uno_read(lambda: str(portion.getPropertyValue("TextPortionType") or ""), "") != "Frame":
+        return None
+    enum = uno_read(lambda: portion.createContentEnumeration("com.sun.star.text.TextContent"), None)
+    for obj in iter_elements(enum):
+        if obj is not None and uno_read(lambda o=obj: o.supportsService("com.sun.star.text.TextGraphicObject"), False):
+            return obj
+    return None
+
+
+def _graphics_in_document_order(doc: Any) -> list[Any]:
+    """Graphic objects in body document order, walked over visible portions.
+
+    Anchor-range comparison cannot order same-paragraph graphics (their
+    collapsed anchors compare equal), so order comes from the portion walk.
+    """
+    text = uno_read(lambda: doc.getText(), None)
+    if text is None:
         return []
-    names: list[Any] = uno_read(lambda: list(container.getElementNames()), [])
+    ordered: list[Any] = []
+    for para, state in iter_xtext_paragraphs(text, TrackedDeletions(doc).state_at(text)):
+        _opened, merged = state.begin_paragraph()
+        for portion, _chunk in visible_portions(para, state=state):
+            graphic = _graphic_in_portion(portion)
+            if graphic is not None and not any(uno_same(graphic, seen) for seen in ordered):
+                ordered.append(graphic)
+        state.end_paragraph(merged)
+    return ordered
+
+
+def iter_legacy_tex_graphics(doc: Any) -> list[LegacyGraphicHit]:
+    """Every graphic in *doc* carrying TexMaths/OOoLatex metadata, in document order.
+
+    Body graphics come from the portion walk; graphics the walk cannot reach
+    (headers, frames) follow in container order from ``getGraphicObjects()``.
+    """
     hits: list[LegacyGraphicHit] = []
-    for name in names:
-        graphic = uno_read(lambda n=name: container.getByName(n), None)
-        if graphic is None:
-            continue
+    seen: list[Any] = []
+    for graphic in _graphics_in_document_order(doc):
         tex = read_legacy_tex(graphic)
+        seen.append(graphic)
         if tex is not None:
-            hits.append(LegacyGraphicHit(name=str(name), graphic=graphic, tex=tex))
+            hits.append(LegacyGraphicHit(name=uno_read(lambda g=graphic: str(g.getName() or ""), "") or None, graphic=graphic, tex=tex))
+    container = uno_read(lambda: doc.getGraphicObjects(), None)
+    if container is not None:
+        for name in uno_read(lambda: list(container.getElementNames()), []):
+            graphic = uno_read(lambda n=name: container.getByName(n), None)
+            if graphic is None or any(uno_same(graphic, s) for s in seen):
+                continue
+            tex = read_legacy_tex(graphic)
+            if tex is not None:
+                hits.append(LegacyGraphicHit(name=str(name), graphic=graphic, tex=tex))
     return hits
 
 
