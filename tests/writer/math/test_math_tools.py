@@ -203,8 +203,11 @@ def test_math_convert_selection_rejections_preserve_selection():
     assert res["code"] == "NO_SELECTION", res
 
 
-def _recompile_hit(starmath, source_tex, embed=None, name="Object1"):
-    return WriterMathHit(starmath=starmath, display_block=False, embed_name=name, source_tex=source_tex, embed=embed if embed is not None else SimpleNamespace())
+_EMBED_DEFAULT = object()
+
+
+def _recompile_hit(starmath, source_tex, embed=_EMBED_DEFAULT, name="Object1"):
+    return WriterMathHit(starmath=starmath, display_block=False, embed_name=name, source_tex=source_tex, embed=SimpleNamespace() if embed is _EMBED_DEFAULT else embed)
 
 
 def test_math_recompile_all_mixed_outcomes():
