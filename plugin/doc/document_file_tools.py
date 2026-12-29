@@ -300,7 +300,7 @@ class DocumentOpen(ToolBase):
                 # as UNKNOWN so save-as and export fail; use HTML__StarWriter_.xcu instead.
                 props.append(create_property_value("FilterName", HTML_WRITER_FILTER))
             elif service and service not in DOCUMENT_SERVICES:
-                return self._tool_error(f"{path} is not a supported document type (only Writer, Calc, Impress, and Draw are supported).", code="UNSUPPORTED_DOCUMENT")
+                return self._tool_error(f"{path} is not a supported document type (only Writer, Calc, Impress, Draw, and Math are supported).", code="UNSUPPORTED_DOCUMENT")
             desktop = get_desktop(ctx.ctx)
             model = desktop.loadComponentFromURL(url, "_default", 0, tuple(props))
         except Exception as exc:
