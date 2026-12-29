@@ -15,6 +15,7 @@ from plugin.writer.math.legacy_texmaths import LegacyGraphicHit, LegacyTexMath
 from plugin.writer.math.math_mml_convert import MathConversionResult
 from plugin.writer.math.math_mml_export import MathExportResult, WriterMathHit
 from plugin.writer.math.tools import (
+    GetMathInRange,
     MathConvertSelection,
     MathHintsGet,
     MathHintsSet,
@@ -577,3 +578,124 @@ def test_math_replace_requires_exactly_one_of_latex_or_starmath():
         assert MathReplace().execute(_ctx(), index=0)["code"] == "INVALID_PARAM"
         assert MathReplace().execute(_ctx(), index=0, latex="y", starmath="y")["code"] == "INVALID_PARAM"
     replace.assert_not_called()
+
+
+class _Pos:
+    def __init__(self, pos):
+        self.pos = pos
+
+
+class _FakeRangeText:
+    def compareRegionStarts(self, a, b):
+        return (b.pos > a.pos) - (b.pos < a.pos)
+
+
+class _FakeEmbed:
+    def __init__(self, pos):
+        self._anchor = SimpleNamespace(getStart=lambda: _Pos(pos))
+
+    def getAnchor(self):
+        return self._anchor
+
+
+class _FakeRange:
+    def __init__(self, lo, hi):
+        self._lo, self._hi = lo, hi
+
+    def getText(self):
+        return _FakeRangeText()
+
+    def getStart(self):
+        return _Pos(self._lo)
+
+    def getEnd(self):
+        return _Pos(self._hi)
+
+
+def _pos_hits():
+    return [
+        WriterMathHit(starmath="a", display_block=False, embed_name="Object1", source_tex="a_tex", embed=_FakeEmbed(10)),
+        WriterMathHit(starmath="b", display_block=True, embed_name="Object2", source_tex="b_tex", embed=_FakeEmbed(50)),
+        WriterMathHit(starmath="c", display_block=False, embed_name="Object3", embed=_FakeEmbed(90)),
+    ]
+
+
+def _range_ctx(rng=None, *, bookmarks=None):
+    doc = SimpleNamespace(getBookmarks=lambda: bookmarks)
+    return SimpleNamespace(doc=doc, ctx=object())
+
+
+def _fake_bookmarks(rng):
+    return SimpleNamespace(hasByName=lambda n: n == "Eq1", getByName=lambda n: SimpleNamespace(getAnchor=lambda: rng))
+
+
+def test_get_math_in_range_selection():
+    hits = _pos_hits()
+    ctx = _range_ctx()
+    with patch("plugin.writer.target_resolver.require_selection_range", return_value=_FakeRange(0, 60)), patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits), patch("plugin.writer.math.tools.MathExportBatch", return_value=_FakeBatch()):
+        res = GetMathInRange().execute(ctx, selection=True)
+    assert res["status"] == "ok" and res["count"] == 2, res
+    assert [f["index"] for f in res["formulas"]] == [0, 1]
+    assert res["formulas"][0]["latex"] == "a_tex"
+
+
+def test_get_math_in_range_bookmark():
+    hits = _pos_hits()
+    ctx = _range_ctx(bookmarks=_fake_bookmarks(_FakeRange(40, 100)))
+    with patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits), patch("plugin.writer.math.tools.MathExportBatch", return_value=_FakeBatch()):
+        res = GetMathInRange().execute(ctx, bookmark="bookmark:Eq1")
+    assert res["status"] == "ok" and [f["index"] for f in res["formulas"]] == [1, 2], res
+
+
+def test_get_math_in_range_selector_errors():
+    ctx = _range_ctx(bookmarks=_fake_bookmarks(_FakeRange(0, 10)))
+    assert GetMathInRange().execute(ctx)["code"] == "INVALID_PARAM"
+    assert GetMathInRange().execute(ctx, selection=True, bookmark="Eq1")["code"] == "INVALID_PARAM"
+    assert GetMathInRange().execute(ctx, bookmark="Nope")["code"] == "BOOKMARK_NOT_FOUND"
+
+
+def test_math_replace_by_bookmark_unique():
+    hits = _pos_hits()
+    replaced = []
+    ctx = _range_ctx(bookmarks=_fake_bookmarks(_FakeRange(40, 60)))
+    with (
+        patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits),
+        patch("plugin.writer.math.tools.replace_writer_math_formula", side_effect=lambda e, s, *, source_tex=None: replaced.append((e, s))),
+        patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()),
+    ):
+        res = MathReplace().execute(ctx, bookmark="Eq1", starmath="z")
+    assert res["status"] == "ok" and res["index"] == 1 and res["name"] == "Object2", res
+    assert replaced == [(hits[1].embed, "z")]
+
+
+def test_math_replace_by_bookmark_ambiguous_or_empty():
+    hits = _pos_hits()
+    ctx = _range_ctx(bookmarks=_fake_bookmarks(_FakeRange(0, 100)))
+    with patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits), patch("plugin.writer.math.tools.replace_writer_math_formula") as replace:
+        res = MathReplace().execute(ctx, bookmark="Eq1", starmath="z")
+    assert res["code"] == "INVALID_PARAM" and "3 formulas" in res["message"], res
+    replace.assert_not_called()
+
+    ctx2 = _range_ctx(bookmarks=_fake_bookmarks(_FakeRange(200, 300)))
+    with patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits):
+        res2 = MathReplace().execute(ctx2, bookmark="Eq1", starmath="z")
+    assert res2["code"] == "MATH_NOT_FOUND", res2
+
+
+def test_math_replace_by_signature():
+    hits = _pos_hits()
+    replaced = []
+    with (
+        patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits),
+        patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=MathConversionResult(True, "newstar", None)),
+        patch("plugin.writer.math.tools.replace_writer_math_formula", side_effect=lambda e, s, *, source_tex=None: replaced.append((e, s, source_tex))),
+        patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()),
+    ):
+        res = MathReplace().execute(_ctx(), signature="b_tex", latex="new")
+    assert res["status"] == "ok" and res["index"] == 1, res
+    assert replaced == [(hits[1].embed, "newstar", "new")]
+
+    dup = [WriterMathHit(starmath="same", display_block=False, embed=SimpleNamespace()), WriterMathHit(starmath="same", display_block=False, embed=SimpleNamespace())]
+    with patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=dup):
+        assert MathReplace().execute(_ctx(), signature="same", latex="y")["code"] == "INVALID_PARAM"
+        assert MathReplace().execute(_ctx(), signature="missing", latex="y")["code"] == "MATH_NOT_FOUND"

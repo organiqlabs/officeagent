@@ -257,6 +257,7 @@ DOMAIN_TOOLS = {
     "layers": ["layer_create", "layer_delete", "layer_list", "layer_update"],
     "mail_merge": ["mail_merge_insert_field", "mail_merge_list_fields", "mail_merge_list_sources", "mail_merge_register_source", "mail_merge_run"],
     "math": [
+        "get_math_in_range",
         "math_cell_get",
         "math_cell_insert",
         "math_cell_list",
@@ -458,6 +459,7 @@ TOOL_METHODS = {
     "frame_set_properties": ("frame", "set_properties"),
     "get_content": ("writer", "get_content"),
     "get_deck_info": ("draw", "get_deck_info"),
+    "get_math_in_range": ("writer", "get_math_in_range"),
     "get_sheet_summary": ("calc", "get_sheet_summary"),
     "get_tree": ("writer", "get_tree"),
     "graphic_style_apply": ("draw", "graphic_style_apply"),
@@ -3229,16 +3231,18 @@ class _MathProxy:
         """
         return _result(call_host_tool("math_recompile_all", force=force))
 
-    def replace(self, *, index: int | None = None, name: str | None = None, latex: str | None = None, starmath: str | None = None) -> _Item:
-        """Replace the content of ONE existing Math formula object in place. Identify it by index (from math_list) or by embed name — exactly one. Pass exactly one of latex (new TeX, delimiters optional; mhchem \\ce{...} expands automatically) or starmath (raw StarMath command string used as-is, e.g. a value returned by math_list). The object, its paragraph and inline/display placement stay; only its Formula changes.
+    def replace(self, *, index: int | None = None, name: str | None = None, bookmark: str | None = None, signature: str | None = None, latex: str | None = None, starmath: str | None = None) -> _Item:
+        """Replace the content of ONE existing Math formula object in place. Identify it by exactly one of: index (from math_list), embed name, bookmark (range must contain exactly one formula), or signature (exact StarMath or preserved TeX of exactly one formula). Pass exactly one of latex (new TeX, delimiters optional; mhchem \\ce{...} expands automatically) or starmath (raw StarMath command string used as-is, e.g. a value returned by math_list). The object, its paragraph and inline/display placement stay; only its Formula changes.
 
         Args:
             index (optional): 0-based formula index from math_list.
             name (optional): Embedded-object name from math_list (alternative to index).
+            bookmark (optional): Bookmark whose range contains exactly one formula (alternative to index/name).
+            signature (optional): Exact StarMath or preserved TeX matching exactly one formula (alternative to index/name).
             latex (optional): New formula as LaTeX, e.g. 'x^2 + y^2' or '\\ce{H2O}'. No $ delimiters needed. Exactly one of latex/starmath.
             starmath (optional): New formula as raw StarMath command string, e.g. '{ frac { 1 } { 2 } }' (a value returned by math_list). Exactly one of latex/starmath.
         """
-        return _result(call_host_tool("math_replace", index=index, name=name, latex=latex, starmath=starmath))
+        return _result(call_host_tool("math_replace", index=index, name=name, bookmark=bookmark, signature=signature, latex=latex, starmath=starmath))
 
     def run_symbolic(self, helper: str, *, params: dict[str, Any] | None = None, task_hint: str | None = None, display_block: bool | None = None) -> _Item:
         """Run a trusted SymPy symbolic math helper. Helpers: differentiate, integrate, latex_to_math_object, solve_equation, symbolic_simplify. On Writer, the result inserts as a Math object when LaTeX conversion succeeds. On Calc, results write to the active sheet.
@@ -5526,6 +5530,15 @@ class _WriterProxy:
             include_images (optional): Include embedded image data (base64) in export. When false, an image comes back as its wrapper with the picture's name (<div|span ... id="Name"><img src=""/></...>); keep that wrapper in apply_content content to keep the picture there, drop it to delete the picture.
         """
         return _result(call_host_tool("get_content", scope=scope, max_chars=max_chars, start=start, end=end, include_images=include_images))
+
+    def get_math_in_range(self, *, selection: bool | None = None, bookmark: str | None = None) -> _Item:
+        """List the LibreOffice Math formula objects inside a Writer range: the current selection (selection=true) or a named bookmark (bookmark=<name>, optionally 'bookmark:<name>'). Entries match math_list (document-global index, name, display_block, StarMath, LaTeX form or latex_error) so an index can feed math_replace. Read-only.
+
+        Args:
+            selection (optional): Target the current selection (pinned at Send in the sidebar, live otherwise).
+            bookmark (optional): Target a named bookmark's range (alternative to selection).
+        """
+        return _result(call_host_tool("get_math_in_range", selection=selection, bookmark=bookmark))
 
     def get_tree(self, *, strategy: str = "first_lines", depth: int = 1) -> _Item:
         """Get the document heading tree with bookmarks and content previews, plus document statistics. The stats object includes character_count, word_count, paragraph_count, page_count, and heading_count. Use strategy="heading_only" for a simple outline (headings hierarchy). Creates session-only _mcp_ bookmarks on headings for stable addressing (omitted from saved files). When Tools → Chapter Numbering is on, each heading includes chapter_number (the paint label, e.g. '3.1'); the key is omitted when numbering is off. Use that field — never invent numbers from outline depth, sibling order, or literal titles like 'DOCUMENT 7'. heading:1.2 is a sibling-ordinal path, not the chapter label. depth=0 for unlimited, depth=1 for top-level only.

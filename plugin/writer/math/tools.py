@@ -35,7 +35,7 @@ from plugin.writer.specialized_base import ToolWriterMathBase, enum_param
 
 from .legacy_texmaths import convert_legacy_graphic, iter_legacy_tex_graphics
 from .math_mml_convert import AS_CHARACTER, convert_latex_to_starmath, insert_writer_math_formula, replace_writer_math_formula, set_math_source_tex
-from .math_mml_export import OBJECT_REPLACEMENT, MathExportBatch, MathExportResult, iter_writer_math_objects, lookup_math_embed
+from .math_mml_export import OBJECT_REPLACEMENT, MathExportBatch, MathExportResult, WriterMathHit, iter_writer_math_objects, lookup_math_embed
 
 if TYPE_CHECKING:
     from plugin.framework.tool import ToolContext
@@ -74,12 +74,14 @@ class MathReplace(ToolWriterMathBase):
 
     name: str | None = "math_replace"
     is_mutation: bool | None = True
-    description: str = "Replace the content of ONE existing Math formula object in place. Identify it by index (from math_list) or by embed name — exactly one. Pass exactly one of latex (new TeX, delimiters optional; mhchem \\ce{...} expands automatically) or starmath (raw StarMath command string used as-is, e.g. a value returned by math_list). The object, its paragraph and inline/display placement stay; only its Formula changes."
+    description: str = "Replace the content of ONE existing Math formula object in place. Identify it by exactly one of: index (from math_list), embed name, bookmark (range must contain exactly one formula), or signature (exact StarMath or preserved TeX of exactly one formula). Pass exactly one of latex (new TeX, delimiters optional; mhchem \\ce{...} expands automatically) or starmath (raw StarMath command string used as-is, e.g. a value returned by math_list). The object, its paragraph and inline/display placement stay; only its Formula changes."
     parameters: dict[str, Any] | None = {
         "type": "object",
         "properties": {
             "index": {"type": "integer", "minimum": 0, "description": "0-based formula index from math_list."},
             "name": {"type": "string", "description": "Embedded-object name from math_list (alternative to index)."},
+            "bookmark": {"type": "string", "description": "Bookmark whose range contains exactly one formula (alternative to index/name)."},
+            "signature": {"type": "string", "description": "Exact StarMath or preserved TeX matching exactly one formula (alternative to index/name)."},
             "latex": {"type": "string", "description": "New formula as LaTeX, e.g. 'x^2 + y^2' or '\\ce{H2O}'. No $ delimiters needed. Exactly one of latex/starmath."},
             "starmath": {"type": "string", "description": "New formula as raw StarMath command string, e.g. '{ frac { 1 } { 2 } }' (a value returned by math_list). Exactly one of latex/starmath."},
         },
@@ -94,11 +96,14 @@ class MathReplace(ToolWriterMathBase):
             return self._tool_error("Pass exactly one of latex or starmath.", code="INVALID_PARAM", parameter="latex")
         index = kwargs.get("index")
         name = kwargs.get("name")
-        if (index is None) == (name is None):
-            return self._tool_error("Pass exactly one of index or name (from math_list).", code="INVALID_PARAM")
+        bookmark = kwargs.get("bookmark")
+        signature = kwargs.get("signature")
+        if sum(x is not None for x in (index, name, bookmark, signature)) != 1:
+            return self._tool_error("Pass exactly one of index, name, bookmark or signature (from math_list / get_math_in_range).", code="INVALID_PARAM")
         hits = iter_writer_math_objects(ctx.doc)
         display_block = False
         embed_name: str | None = None
+        embed: Any = None
         if name is not None:
             embed = lookup_math_embed(ctx.doc, str(name))
             if embed is None:
@@ -107,6 +112,37 @@ class MathReplace(ToolWriterMathBase):
             if index is not None:
                 display_block = hits[index].display_block
             embed_name = str(name)
+        elif bookmark is not None:
+            rng, range_err = _resolve_math_range(self, ctx, selection=False, bookmark=bookmark)
+            if range_err is not None:
+                return range_err
+            assert rng is not None
+            found = _math_hit_indexes_in_range(ctx.doc, rng, hits)
+            if not found:
+                return self._tool_error("No Math formula inside bookmark '%s'." % str(bookmark).removeprefix("bookmark:"), code="MATH_NOT_FOUND")
+            if len(found) > 1:
+                return self._tool_error("Bookmark '%s' contains %d formulas (indexes %s); target one by index or name instead." % (str(bookmark).removeprefix("bookmark:"), len(found), ", ".join(str(i) for i, _h in found)), code="INVALID_PARAM", parameter="bookmark")
+            index, hit = found[0]
+            embed = hit.embed
+            display_block = hit.display_block
+            embed_name = hit.embed_name
+            if embed is None:
+                return self._tool_error("Formula %d has no embedded object to replace." % index, code="MATH_NOT_FOUND")
+        elif signature is not None:
+            sig = str(signature).strip()
+            if not sig:
+                return self._tool_error("signature is required.", code="INVALID_PARAM", parameter="signature")
+            matches = [(i, h) for i, h in enumerate(hits) if h.starmath == sig or h.source_tex == sig]
+            if not matches:
+                return self._tool_error("No formula whose StarMath or preserved TeX equals the signature. Use math_list to see signatures.", code="MATH_NOT_FOUND")
+            if len(matches) > 1:
+                return self._tool_error("Signature matches %d formulas (indexes %s); target one by index or name instead." % (len(matches), ", ".join(str(i) for i, _h in matches)), code="INVALID_PARAM", parameter="signature")
+            index, hit = matches[0]
+            embed = hit.embed
+            display_block = hit.display_block
+            embed_name = hit.embed_name
+            if embed is None:
+                return self._tool_error("Formula %d has no embedded object to replace." % index, code="MATH_NOT_FOUND")
         else:
             if isinstance(index, bool) or not isinstance(index, int):
                 return self._tool_error("index must be an integer.", code="INVALID_PARAM", parameter="index")
@@ -566,28 +602,74 @@ class MathInsertNumbered(ToolWriterMathBase):
         return {"status": "ok", "name": seq_name, "number": number, "starmath": converted.starmath}
 
 
-def _range_has_embedded_object(doc: Any, rng: Any) -> bool:
-    """True when a math embed or graphic is anchored inside *rng* (range strings omit them)."""
+def _anchor_start_inside(obj: Any, text: Any, sel_start: Any, sel_end: Any) -> bool:
+    """True when *obj*'s anchor starts inside [sel_start, sel_end] (range strings omit embeds, so anchors decide)."""
+    anchor_start = uno_read(lambda: obj.getAnchor().getStart(), None)
+    if anchor_start is None:
+        return False
+    return uno_read(lambda: text.compareRegionStarts(sel_start, anchor_start) >= 0 and text.compareRegionStarts(anchor_start, sel_end) >= 0, False)
+
+
+def _range_bounds(rng: Any) -> tuple[Any, Any, Any] | None:
+    """(text, start, end) of *rng*, or None when any part is unreadable."""
     text = uno_read(lambda: rng.getText(), None)
     sel_start = uno_read(lambda: rng.getStart(), None)
     sel_end = uno_read(lambda: rng.getEnd(), None)
     if text is None or sel_start is None or sel_end is None:
+        return None
+    return text, sel_start, sel_end
+
+
+def _math_hit_indexes_in_range(doc: Any, rng: Any, hits: list[WriterMathHit]) -> list[tuple[int, WriterMathHit]]:
+    """(document-global index, hit) pairs whose embed anchor starts inside *rng*."""
+    bounds = _range_bounds(rng)
+    if bounds is None:
+        return []
+    text, sel_start, sel_end = bounds
+    return [(i, hit) for i, hit in enumerate(hits) if hit.embed is not None and _anchor_start_inside(hit.embed, text, sel_start, sel_end)]
+
+
+def _resolve_math_range(tool: Any, ctx: ToolContext, *, selection: Any, bookmark: Any) -> tuple[Any | None, dict[str, Any] | None]:
+    """(range, error) for get_math_in_range / math_replace range targeting: selection or bookmark, not both."""
+    if selection and bookmark:
+        return None, tool._tool_error("Pass either selection or bookmark, not both.", code="INVALID_PARAM")
+    if bookmark:
+        name = str(bookmark).strip()
+        if name.startswith("bookmark:"):
+            name = name[len("bookmark:") :].strip()
+        if not name:
+            return None, tool._tool_error("bookmark is required.", code="INVALID_PARAM", parameter="bookmark")
+        bookmarks = uno_read(lambda: ctx.doc.getBookmarks(), None)
+        if bookmarks is None or not uno_read(lambda: bookmarks.hasByName(name), False):
+            return None, tool._tool_error("Bookmark '%s' not found. Use bookmark_list to see bookmark names." % name, code="BOOKMARK_NOT_FOUND", parameter="bookmark")
+        rng = uno_read(lambda: bookmarks.getByName(name).getAnchor(), None)
+        if rng is None:
+            return None, tool._tool_error("Bookmark '%s' has no anchor range." % name, code="BOOKMARK_NOT_FOUND", parameter="bookmark")
+        return rng, None
+    if selection:
+        from plugin.writer.target_resolver import require_selection_range
+
+        try:
+            return require_selection_range(ctx), None
+        except ToolExecutionError as exc:
+            return None, tool._tool_error(str(exc), code="NO_SELECTION")
+    return None, tool._tool_error("Pass selection=true or bookmark=<name>.", code="INVALID_PARAM", parameter="bookmark")
+
+
+def _range_has_embedded_object(doc: Any, rng: Any) -> bool:
+    """True when a math embed or graphic is anchored inside *rng* (range strings omit them)."""
+    bounds = _range_bounds(rng)
+    if bounds is None:
         return False
-
-    def _inside(obj: Any) -> bool:
-        anchor_start = uno_read(lambda: obj.getAnchor().getStart(), None)
-        if anchor_start is None:
-            return False
-        return uno_read(lambda: text.compareRegionStarts(sel_start, anchor_start) >= 0 and text.compareRegionStarts(anchor_start, sel_end) >= 0, False)
-
-    if any(hit.embed is not None and _inside(hit.embed) for hit in iter_writer_math_objects(doc)):
+    text, sel_start, sel_end = bounds
+    if _math_hit_indexes_in_range(doc, rng, iter_writer_math_objects(doc)):
         return True
     container = uno_read(lambda: doc.getGraphicObjects(), None)
     if container is None:
         return False
     for name in uno_read(lambda: list(container.getElementNames()), []):
         graphic = uno_read(lambda n=name: container.getByName(n), None)
-        if graphic is not None and _inside(graphic):
+        if graphic is not None and _anchor_start_inside(graphic, text, sel_start, sel_end):
             return True
     return False
 
@@ -599,6 +681,37 @@ def _strip_tex_delimiters(text: str) -> tuple[str, bool | None]:
         if stripped.startswith(opener) and stripped.endswith(closer) and len(stripped) > len(opener) + len(closer):
             return stripped[len(opener) : len(stripped) - len(closer)].strip(), display
     return stripped, None
+
+
+class GetMathInRange(ToolWriterMathBase):
+    """List the Math formulas inside a Writer selection or bookmark range."""
+
+    name: str | None = "get_math_in_range"
+    is_mutation: bool | None = False
+    description: str = "List the LibreOffice Math formula objects inside a Writer range: the current selection (selection=true) or a named bookmark (bookmark=<name>, optionally 'bookmark:<name>'). Entries match math_list (document-global index, name, display_block, StarMath, LaTeX form or latex_error) so an index can feed math_replace. Read-only."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {"selection": {"type": "boolean", "description": "Target the current selection (pinned at Send in the sidebar, live otherwise)."}, "bookmark": {"type": "string", "description": "Target a named bookmark's range (alternative to selection)."}},
+        "required": [],
+    }
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        rng, err = _resolve_math_range(self, ctx, selection=kwargs.get("selection"), bookmark=kwargs.get("bookmark"))
+        if err is not None:
+            return err
+        assert rng is not None
+        hits = iter_writer_math_objects(ctx.doc)
+        found = _math_hit_indexes_in_range(ctx.doc, rng, hits)
+        formulas: list[dict[str, Any]] = []
+        with MathExportBatch(_uno_ctx(ctx)) as batch:
+            for index, hit in found:
+                converted = MathExportResult(True, hit.source_tex, None) if hit.source_tex else batch.convert_starmath_to_latex(hit.starmath)
+                entry: dict[str, Any] = {"index": index, "name": hit.embed_name, "display_block": hit.display_block, "starmath": hit.starmath, "latex": converted.latex if converted.ok else None}
+                if not converted.ok:
+                    entry["latex_error"] = converted.error_message
+                formulas.append(entry)
+        return {"status": "ok", "count": len(formulas), "formulas": formulas}
 
 
 class MathConvertSelection(ToolWriterMathBase):
