@@ -165,11 +165,20 @@ class _FakePyProvider:
 
 
 def _script_doc(provider: Any = None) -> tuple[Any, Any]:
+    import zipfile
+
     prov = provider or _FakePyProvider()
-    pyscripts = _FakeStorage({"probe.py": b"def hello(a):\n    return 'got:' + str(a)\n\ndef boom():\n    pass\n", "notes.txt": b"ignore me"})
+    source = b"def hello(a):\n    return 'got:' + str(a)\n\ndef boom():\n    pass\n"
+    pyscripts = _FakeStorage({"probe.py": source, "notes.txt": b"ignore me"})
     scripts = _FakeStorage({"python": pyscripts})
     root = _FakeStorage({"Scripts": scripts})
-    doc = SimpleNamespace(getDocumentStorage=lambda: root, getScriptProvider=lambda: prov)
+
+    def _store_to_url(url: str, _props: Any) -> None:
+        path = url[len("file://") :] if url.startswith("file://") else url
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr("Scripts/python/probe.py", source)
+
+    doc = SimpleNamespace(getDocumentStorage=lambda: root, getScriptProvider=lambda: prov, storeToURL=_store_to_url)
     return doc, prov
 
 
