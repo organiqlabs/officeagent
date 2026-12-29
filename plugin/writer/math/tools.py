@@ -13,15 +13,20 @@ from __future__ import annotations
 
 import ast
 import math
+import re
 from typing import TYPE_CHECKING, Any
+
+import uno
 
 from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
+from plugin.framework.errors import uno_read
 from plugin.framework.i18n import _
+from plugin.writer.host_para_props import set_para_props
 from plugin.writer.specialized_base import ToolWriterMathBase, enum_param
 
 from .legacy_texmaths import convert_legacy_graphic, iter_legacy_tex_graphics
-from .math_mml_convert import convert_latex_to_starmath, replace_writer_math_formula
+from .math_mml_convert import convert_latex_to_starmath, insert_writer_math_formula, replace_writer_math_formula
 from .math_mml_export import MathExportBatch, MathExportResult, iter_writer_math_objects, lookup_math_embed
 
 if TYPE_CHECKING:
@@ -178,6 +183,128 @@ class MathLegacyConvert(ToolWriterMathBase):
         if not res.ok or not res.starmath:
             return self._tool_error("Could not convert legacy equation to a Writer formula: %s" % (res.error_message or "conversion_failed"), code="MATH_CONVERSION_FAILED")
         return {"status": "ok", "index": hit_index, "name": hit.name, "starmath": res.starmath}
+
+
+_SEQUENCE_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _sequence_master(doc: Any, name: str) -> Any:
+    """Existing or newly created number-range field master for *name* (created once per document)."""
+    masters = doc.getTextFieldMasters()
+    key = f"com.sun.star.text.fieldmaster.SetExpression.{name}"
+    if uno_read(lambda: masters.hasByName(key), False):
+        return masters.getByName(key)
+    master = doc.createInstance("com.sun.star.text.fieldmaster.SetExpression")
+    master.Name = name
+    master.SubType = 1  # com.sun.star.text.SetVariableType.SEQUENCE
+    return master
+
+
+def _insert_sequence_field(doc: Any, cursor: Any, name: str) -> Any:
+    """Insert one auto-numbering field (1, 2, 3, ... per name) at *cursor*; returns the field."""
+    field = doc.createInstance("com.sun.star.text.textfield.SetExpression")
+    field.NumberingType = 4  # com.sun.star.style.NumberingType.ARABIC
+    field.attachTextFieldMaster(_sequence_master(doc, name))
+    field.Content = f"{name} + 1"
+    cursor.getText().insertTextContent(cursor, field, False)
+    return field
+
+
+def _page_text_width_hmm(doc: Any, cursor: Any) -> int | None:
+    """Text-column width (1/100 mm) of the page style at *cursor*, or None if undeterminable."""
+    styles = uno_read(lambda: doc.getStyleFamilies().getByName("PageStyles"), None)
+    if styles is None:
+        return None
+    style = None
+    style_name = uno_read(lambda: str(cursor.getPropertyValue("PageStyleName") or ""), "")
+    if style_name and uno_read(lambda: styles.hasByName(style_name), False):
+        style = styles.getByName(style_name)
+    else:
+        for i in range(uno_read(lambda: styles.getCount(), 0)):
+            candidate = uno_read(lambda i=i: styles.getByIndex(i), None)
+            if candidate is not None and uno_read(lambda c=candidate: c.isInUse(), False):
+                style = candidate
+                break
+    if style is None:
+        return None
+    width = uno_read(lambda: int(style.getPropertyValue("Width")), 0)
+    margins = uno_read(lambda: int(style.getPropertyValue("LeftMargin")) + int(style.getPropertyValue("RightMargin")), 0)
+    return width - margins if width > margins > 0 else None
+
+
+# com.sun.star.style.TabAlign values (LEFT=0, RIGHT=1, CENTER=2); imported as
+# ints because the enum submodule is not importable outside a LibreOffice runtime.
+_TAB_RIGHT = 1
+_TAB_CENTER = 2
+
+
+def _tab_stop(position: int, alignment: int) -> Any:
+    return uno.createUnoStruct("com.sun.star.style.TabStop", Position=position, Alignment=alignment, DecimalChar=",", FillChar=" ")
+
+
+class MathInsertNumbered(ToolWriterMathBase):
+    """Insert a display formula at the cursor with an auto-numbered caption."""
+
+    name: str | None = "math_insert_numbered"
+    is_mutation: bool | None = True
+    description: str = "Insert a display equation at the cursor with automatic sequence numbering, TexMaths-style: the formula sits at a centered tab stop and its number appears in parentheses at the right margin (or left with side='left'), renumbering automatically as equations are added or removed. The cursor's paragraph gets center/right tab stops at the page text width."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "latex": {"type": "string", "description": "Equation as LaTeX, e.g. 'E = mc^2' or '\\frac{1}{2}'. No $ delimiters needed."},
+            "name": {"type": "string", "description": "Number-range variable name shared by a series (default 'Equation'); each name numbers independently."},
+            "side": enum_param(["right", "left"], "Which margin the parenthesized number sits at (default 'right')."),
+        },
+        "required": ["latex"],
+    }
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        from plugin.framework.errors import reraise_if_disposed
+
+        latex = str(kwargs.get("latex") or "").strip()
+        if not latex:
+            return self._tool_error("latex is required.", code="INVALID_PARAM", parameter="latex")
+        seq_name = str(kwargs.get("name") or "Equation").strip()
+        if not _SEQUENCE_NAME_RE.match(seq_name):
+            return self._tool_error("name must be a variable name (letters, digits, underscore; not starting with a digit).", code="INVALID_PARAM", parameter="name")
+        side = str(kwargs.get("side") or "right").strip().lower()
+        doc = ctx.doc
+        controller = uno_read(lambda: doc.getCurrentController(), None)
+        cursor = uno_read(lambda: controller.getViewCursor(), None) if controller is not None else None
+        if cursor is None:
+            return self._tool_error("No active view cursor; click in the document first, then insert the numbered equation.", code="NO_CONTROLLER")
+        text_width = _page_text_width_hmm(doc, cursor)
+        if not text_width:
+            return self._tool_error("Could not determine the page text width for the tab stops.", code="PAGE_STYLE_NOT_FOUND")
+        converted = convert_latex_to_starmath(_uno_ctx(ctx), latex, display_block=True)
+        if not converted.ok or not converted.starmath:
+            return self._tool_error("Could not convert LaTeX to a Writer formula: %s" % (converted.error_message or "conversion_failed"), code="MATH_CONVERSION_FAILED")
+        text = cursor.getText()
+        stops = [_tab_stop(text_width // 2, _TAB_CENTER)]
+        if side == "right":
+            stops.append(_tab_stop(text_width, _TAB_RIGHT))
+        field: Any = None
+        try:
+            with WriterCompoundUndo(doc, _("OfficeAgent: Insert numbered equation")):
+                set_para_props(cursor, {"ParaTabStops": tuple(stops)})
+                if side == "left":
+                    text.insertString(cursor, "(", False)
+                    field = _insert_sequence_field(doc, cursor, seq_name)
+                    text.insertString(cursor, ")\t", False)
+                else:
+                    text.insertString(cursor, "\t", False)
+                insert_writer_math_formula(doc, cursor, converted.starmath, display_block=False, source_tex=latex)
+                if side == "right":
+                    text.insertString(cursor, "\t(", False)
+                    field = _insert_sequence_field(doc, cursor, seq_name)
+                    text.insertString(cursor, ")", False)
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            detail = getattr(exc, "Message", None) or str(exc)
+            return self._tool_error("Could not insert the numbered equation: %s" % detail, code="MATH_INSERT_FAILED")
+        number = uno_read(lambda: field.SequenceValue, None) if field is not None else None
+        return {"status": "ok", "name": seq_name, "number": number, "starmath": converted.starmath}
 
 
 _PLOT_FUNCS: dict[str, Any] = {"sqrt": math.sqrt, "abs": abs, "exp": math.exp, "log": math.log, "sin": math.sin, "cos": math.cos, "tan": math.tan}

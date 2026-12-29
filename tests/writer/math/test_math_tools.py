@@ -14,7 +14,7 @@ import pytest
 from plugin.writer.math.legacy_texmaths import LegacyGraphicHit, LegacyTexMath
 from plugin.writer.math.math_mml_convert import MathConversionResult
 from plugin.writer.math.math_mml_export import MathExportResult, WriterMathHit
-from plugin.writer.math.tools import MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathReplace, _plot_points
+from plugin.writer.math.tools import MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathReplace, _page_text_width_hmm, _plot_points, _sequence_master
 
 
 def _ctx():
@@ -100,6 +100,34 @@ def test_math_legacy_convert_all_continues_after_failure():
     assert res["status"] == "ok" and res["converted"] == 1 and res["failed"] == 1, res
     assert res["results"][0] == {"index": 0, "name": "Image1", "ok": True, "starmath": "x + 1"}
     assert res["results"][1]["ok"] is False and res["results"][1]["error"] == "bad tex"
+
+
+def test_math_insert_numbered_rejects_bad_params():
+    assert MathInsertNumbered().execute(_ctx())["code"] == "INVALID_PARAM"
+    assert MathInsertNumbered().execute(_ctx(), latex="x+1", name="1bad")["code"] == "INVALID_PARAM"
+    assert MathInsertNumbered().execute(_ctx(), latex="x+1", name="has space")["code"] == "INVALID_PARAM"
+
+
+def test_sequence_master_reuses_existing_master():
+    existing = object()
+    masters = SimpleNamespace(hasByName=lambda key: True, getByName=lambda key: existing)
+    created = []
+
+    def _create(_svc):
+        created.append(_svc)
+        return SimpleNamespace()
+
+    doc = SimpleNamespace(getTextFieldMasters=lambda: masters, createInstance=_create)
+    assert _sequence_master(doc, "Equation") is existing
+    assert created == []
+
+
+def test_page_text_width_from_cursor_page_style():
+    style = SimpleNamespace(getPropertyValue=lambda key: {"Width": 21590, "LeftMargin": 2000, "RightMargin": 2000}[key], isInUse=lambda: True)
+    styles = SimpleNamespace(hasByName=lambda name: True, getByName=lambda name: style, getCount=lambda: 1, getByIndex=lambda i: style)
+    doc = SimpleNamespace(getStyleFamilies=lambda: SimpleNamespace(getByName=lambda name: styles))
+    cursor = SimpleNamespace(getPropertyValue=lambda key: "Standard")
+    assert _page_text_width_hmm(doc, cursor) == 17590
 
 
 def test_math_replace_requires_exactly_one_selector():
