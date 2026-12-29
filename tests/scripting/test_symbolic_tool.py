@@ -291,7 +291,7 @@ def test_symbolic_math_accepted_keys_match_child_signatures(mock_run, writer_ctx
     mock_run.assert_not_called()
 
 
-@pytest.mark.parametrize("mode", ["off", "record"])
+@pytest.mark.parametrize("mode", ["off", "record", "wait"])
 @patch("plugin.calc.symbolic_math.insert_symbolic_result_into_writer", return_value=True)
 @patch("plugin.framework.queue_executor.main.call")
 @patch("plugin.calc.symbolic_math.run_domain")
@@ -308,7 +308,7 @@ def test_symbolic_math_writer_flags_recorded_insert(mock_run, mock_main_thread, 
     if mode == "off":
         assert "review_mode" not in result
     else:
-        assert result["review_mode"] == "record"
+        assert result["review_mode"] == mode
 
 
 @patch("plugin.calc.symbolic_math.insert_symbolic_result_into_writer", return_value=False)
