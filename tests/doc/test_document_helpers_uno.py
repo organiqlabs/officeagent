@@ -197,3 +197,40 @@ def test_chat_context_objects_leave_out_struck_text_uno(ctx, doc):
     objects = get_document_context_for_chat(doc, ctx=ctx).split("Objects (index, kind, name, anchor):", 1)[1]
     assert 'text: "Frame keeps word."' in objects, objects
     assert 'in "Intro keeps word here."' in objects, objects
+
+
+@native_test
+@with_native_doc("writer", reuse=False)
+def test_chat_context_lists_math_formulas_as_tex_uno(ctx, doc):
+    """Plain-text chat excerpts carry no Math OLE characters, so the snapshot lists the formulas after the excerpt."""
+    from plugin.doc.document_helpers import get_document_context_for_chat
+    from plugin.tests.testing_utils import mark_windows_math_ole_doc
+    from plugin.writer.math.math_mml_convert import convert_latex_to_starmath, insert_writer_math_formula
+    from tests.writer.doc_builders import reset_body
+
+    reset_body(doc, ctx, "Energy is ")
+    text = doc.getText()
+    cursor = text.createTextCursor()
+    cursor.gotoEnd(False)
+
+    first = convert_latex_to_starmath(ctx, "E = mc^2", display_block=False)
+    assert first.ok, first.error_message
+    insert_writer_math_formula(doc, cursor, first.starmath, display_block=False, source_tex="E = mc^2")
+    text.insertString(cursor, " and half of one is ", False)
+
+    second = convert_latex_to_starmath(ctx, r"\frac{1}{2}", display_block=False)
+    assert second.ok, second.error_message
+    insert_writer_math_formula(doc, cursor, second.starmath, display_block=False)
+
+    snap = get_document_context_for_chat(doc, ctx=ctx)
+    mark_windows_math_ole_doc(doc)
+    cursor = None
+
+    assert "Energy is" in snap, snap
+    assert "Math formulas in this document" in snap, snap
+    # Preserved source TeX is listed verbatim, inline-delimited.
+    assert "$E = mc^2$" in snap, snap
+    # Without provenance the StarMath converts to TeX for the appendix.
+    assert "frac" in snap, snap
+    # The appendix replaces the old pointer-only hint when it lists formulas.
+    assert "Call get_content to read them as TeX." not in snap, snap
