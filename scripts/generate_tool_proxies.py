@@ -1110,14 +1110,7 @@ def _ruff_format(code: str) -> str:
     ruff is unavailable so generation never hard-depends on it.
     """
     try:
-        proc = subprocess.run(
-            [sys.executable, "-m", "ruff", "format", "-"],
-            input=code,
-            capture_output=True,
-            text=True,
-            check=False,
-            cwd=root_dir,
-        )
+        proc = subprocess.run([sys.executable, "-m", "ruff", "format", "-"], input=code, capture_output=True, text=True, check=False, cwd=root_dir)
     except OSError:
         return code
     return proc.stdout if proc.returncode == 0 and proc.stdout else code

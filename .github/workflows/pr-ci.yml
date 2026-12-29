@@ -163,6 +163,12 @@ jobs:
           make clean
           make release-build
 
+      # Formatting SSOT (docs/framework/formatting.md): bun fmt side of make format-check.
+      - name: Install Bun (format-check)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
       - name: Run typecheck and unit tests (Pytest)
         if: ${{ inputs.test_mock_sidebar != true }}
         # Ubuntu/macOS 25; Windows 40 (see the job timeout comment above).

@@ -175,7 +175,7 @@ endif
         lo-start-log opengrep-lint opengrep-lint-incr opengrep-lint-advisory opengrep-rules-sync opengrep-rules-audit uno-thread-lint uno-thread-lint-advisory opengrep-install \
         writer calc draw impress \
         set-config vendor docker-build compile-translations compile-translations-core extract-strings merge-translations refresh-pot auto-translate reset-lang preview-translations check ty mypy pyright pyrefly bandit bandit-incr pyspector pyspector-incr pyspector-report ty-run mypy-run mypy-incr-run pyright-run basedpyright basedpyright-run basedpyright-incr-run basedpyright-full-run pyrefly-run \
-        ruff ruff-fix ruff-for-build bare-underscore-check ruff-format-check ruff-format-grammar vulture \
+        ruff ruff-fix ruff-for-build bare-underscore-check ruff-format-check ruff-format-grammar format format-check vulture \
         eval-deps eval-ab run_eval run_eval-smoke run_eval-lo-scripted schema-docs mock-llm
 
 # ── Help ─────────────────────────────────────────────────────────────────────
@@ -292,7 +292,8 @@ help:
 	@echo "  make pyspector              PySpector AI/taint SAST on plugin/ (--ai; part of make typecheck-full; skipped on Windows if not installed)"
 	@echo "  make pyspector-report       Same scan, write build/pyspector-report.json (optional report; skipped on Windows if not installed)"
 	@echo "  make ruff                   Ruff lint (plugin tests scripts compute_service; excludes contrib/lib/demos; see pyproject.toml)"
-	@echo "  make ruff-fix               Ruff with --fix; make ruff-format-check = ruff format --check plugin/"
+	@echo "  make ruff-fix               Ruff with --fix; make ruff-format-check = ruff format --check $(RUFF_PATHS)"
+	@echo "  make format / format-check  Canonical formatting SSOT (docs/framework/formatting.md): ruff format + bun fmt"
 	@echo "  make ruff-for-build         Ruff --fix then check (used by make build)"
 	@echo "  make ruff-format-grammar    Ruff format ai_grammar_proofreader.py only (project line-length 320)"
 	@echo "  make vulture                Dead code check with vulture and vulture_whitelist.py"
@@ -915,6 +916,7 @@ endif
 test-full: proxy-stubs
 	@echo "=== make test-full: typecheck ==="
 	@$(MAKE) typecheck
+	@$(MAKE) format-check
 	@echo "=== make test-full: pytest + LibreOffice ==="
 	@$(MAKE) pytest PYTEST_WORKERS=6
 ifneq ($(SKIP_UNO),1)
@@ -1158,8 +1160,22 @@ bare-underscore-check:
 ruff-for-build: ruff-fix ruff
 
 ruff-format-check:
-	$(NICE) "$(PYTHON)" -m ruff format --check plugin
+	$(NICE) "$(PYTHON)" -m ruff format --check $(RUFF_PATHS)
 
 # Grammar proofreader: formatting this file only is faster than `ruff format plugin`.
 ruff-format-grammar:
 	$(NICE) "$(PYTHON)" -m ruff format plugin/writer/locale/ai_grammar_proofreader.py
+
+# Single formatting entry points (docs/framework/formatting.md): Python is ruff
+# format ([tool.ruff] in pyproject.toml); JS/TS/CSS/HTML/JSON/YAML/Markdown is
+# bun fmt ([fmt] in bunfig.toml). Generated tracked files must already come out
+# formatted (see scripts/generate_tool_proxies.py) so builds never dirty the tree.
+FORMAT_BUN_PATHS := docs .github extension extension-core extension-harper compute_service plugin/contrib/scripting/assets scripts/cm6 plugin/audio/data plugin/uno_shard_durations.json extension/metadata .coderabbit.yaml
+
+format:
+	"$(PYTHON)" -m ruff format $(RUFF_PATHS)
+	@command -v bun >/dev/null 2>&1 && bun fmt $(FORMAT_BUN_PATHS) || echo "bun not found; skipped Bun-track formatting (install Bun: https://bun.com/docs/installation)"
+
+format-check:
+	$(NICE) "$(PYTHON)" -m ruff format --check $(RUFF_PATHS)
+	@command -v bun >/dev/null 2>&1 && bun fmt --check $(FORMAT_BUN_PATHS) || echo "bun not found; skipped Bun-track format check (install Bun: https://bun.com/docs/installation)"

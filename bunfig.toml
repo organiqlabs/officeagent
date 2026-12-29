@@ -1,0 +1,5 @@
+# Bun formatter pins — the single source of truth for JS/TS/CSS/HTML/JSON/YAML/Markdown
+# formatting (docs/framework/formatting.md). Values are pinned explicitly so
+# `bun fmt` output is stable across Bun versions and machines.
+[fmt]
+printWidth = 80
