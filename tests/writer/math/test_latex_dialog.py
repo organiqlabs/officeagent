@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 
@@ -25,6 +26,95 @@ def test_show_latex_input_dialog_failure_disposes_and_reports() -> None:
     assert res is None
     dlg.dispose.assert_called_once()
     mock_msgbox.assert_called_once()
+
+
+class _FakeEdit:
+    def __init__(self, text=""):
+        self._text = text
+        self.cursor = len(text)
+        self.focused = 0
+
+    def getText(self):
+        return self._text
+
+    def setText(self, text):
+        self._text = text
+
+    def getCursorPosition(self):
+        return self.cursor
+
+    def setCursorPosition(self, pos):
+        self.cursor = pos
+
+    def setFocus(self):
+        self.focused += 1
+
+    def getModel(self):
+        return MagicMock()
+
+
+class _FakeListBox:
+    def __init__(self):
+        self.items: list[str] = []
+        self.listener = None
+        self.selected = -1
+
+    def addItem(self, item, _pos):
+        self.items.append(item)
+
+    def addItemListener(self, listener):
+        self.listener = listener
+
+    def getSelectedItemPos(self):
+        return self.selected
+
+
+def test_show_latex_input_dialog_history_and_symbol_picks():
+    edit = _FakeEdit("x+")
+    history_list = _FakeListBox()
+    symbol_list = _FakeListBox()
+    insert_listener: dict[str, Any] = {}
+
+    def _button(name):
+        btn = MagicMock()
+
+        def _add(listener):
+            insert_listener[name] = listener
+
+        btn.addActionListener.side_effect = _add
+        return btn
+
+    display_check = MagicMock()
+    display_check.getModel.return_value.State = 0
+    display_check.getState.return_value = 0
+    controls = {
+        "LatexEdit": edit,
+        "DisplayBlockCheck": display_check,
+        "HistoryList": history_list,
+        "SymbolList": symbol_list,
+        "BtnInsert": _button("insert"),
+        "BtnCancel": _button("cancel"),
+    }
+    dlg = MagicMock()
+    dlg.getControl.side_effect = lambda name: controls[name]
+
+    def _execute():
+        history_list.selected = 1
+        history_list.listener.on_item_state_changed(None)
+        assert edit.getText() == "previous latex"
+        edit.setText("y+")
+        edit.cursor = 2
+        symbol_list.selected = 0  # alpha
+        symbol_list.listener.on_item_state_changed(None)
+        assert edit.getText() == r"y+\alpha"
+        insert_listener["insert"].actionPerformed(None)
+
+    dlg.execute.side_effect = _execute
+    with patch("plugin.writer.math.latex_dialog.load_writeragent_dialog", return_value=dlg):
+        res = show_latex_input_dialog(object(), history=["oldest", "previous latex"])
+    assert history_list.items == ["oldest", "previous latex"]
+    assert symbol_list.items and symbol_list.items[0].startswith("α")
+    assert res == (r"y+\alpha", False)
 
 
 def test_show_latex_input_dialog_missing_dialog_reports() -> None:

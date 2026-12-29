@@ -10,12 +10,12 @@ import logging
 from typing import Any, Callable, cast
 import uno
 
-from plugin.framework.uno_listeners import BaseActionListener
+from plugin.framework.uno_listeners import BaseActionListener, BaseItemListener
 from plugin.framework.uno_context import get_active_document, get_runtime_uid
 from plugin.doc.compound_undo import undo_unavailable_user_text
 from plugin.framework.config import get_config, save
 from plugin.framework.model_lru import next_model_lru_list
-from plugin.framework.errors import ToolExecutionError, best_effort, resolve_exception_message
+from plugin.framework.errors import ToolExecutionError, best_effort, resolve_exception_message, uno_read
 from plugin.chatbot.dialogs import get_checkbox_state, get_control_text, load_writeragent_dialog, msgbox, msgbox_with_report
 from plugin.framework.i18n import _
 from plugin.framework.doc_type import is_writer
@@ -29,6 +29,44 @@ from plugin.scripting.editor_host import launch_monaco_editor, monaco_editor_ava
 
 log = logging.getLogger("writeragent.writer")
 
+# Curated symbol palette for the native dialog (label shown, snippet inserted).
+LATEX_SYMBOLS: tuple[tuple[str, str], ...] = (
+    ("α \\alpha", r"\alpha"), ("β \\beta", r"\beta"), ("γ \\gamma", r"\gamma"), ("δ \\delta", r"\delta"),
+    ("θ \\theta", r"\theta"), ("λ \\lambda", r"\lambda"), ("μ \\mu", r"\mu"), ("π \\pi", r"\pi"),
+    ("σ \\sigma", r"\sigma"), ("φ \\varphi", r"\varphi"), ("ω \\omega", r"\omega"), ("Ω \\Omega", r"\Omega"),
+    ("± \\pm", r"\pm"), ("× \\times", r"\times"), ("÷ \\div", r"\div"), ("· \\cdot", r"\cdot"),
+    ("≤ \\le", r"\le"), ("≥ \\ge", r"\ge"), ("≠ \\ne", r"\ne"), ("≈ \\approx", r"\approx"),
+    ("∞ \\infty", r"\infty"), ("∂ \\partial", r"\partial"), ("∇ \\nabla", r"\nabla"), ("∈ \\in", r"\in"),
+    ("→ \\to", r"\to"), ("∑ \\sum", r"\sum"), ("∏ \\prod", r"\prod"), ("∫ \\int", r"\int"),
+    ("frac \\frac{}{}", r"\frac{}{}"), ("sqrt \\sqrt{}", r"\sqrt{}"), ("sup ^{}", r"^{}"), ("sub _{}", r"_{}"),
+    ("left( \\left(\\right)", r"\left(\right)"), ("mathbf{}", r"\mathbf{}"), ("mathrm{}", r"\mathrm{}"), ("hat{}", r"\hat{}"),
+)
+
+
+class _ListPickListener(BaseItemListener):
+    _callback: Callable[[], None]
+
+    def __init__(self, callback: Callable[[], None]) -> None:
+        self._callback = callback
+
+    def on_item_state_changed(self, rEvent: Any) -> None:
+        self._callback()
+
+
+def _insert_into_edit(edit: Any, snippet: str) -> None:
+    """Insert *snippet* at the edit cursor (or append), landing inside the first {} of a template."""
+    text = get_control_text(edit)
+    pos = len(text)
+    if hasattr(edit, "getCursorPosition"):
+        reported = uno_read(lambda: int(edit.getCursorPosition()), -1)
+        if 0 <= reported <= len(text):
+            pos = reported
+    edit.setText(text[:pos] + snippet + text[pos:])
+    cursor = pos + (snippet.index("{}") + 1 if "{}" in snippet else len(snippet))
+    if hasattr(edit, "setCursorPosition"):
+        uno_read(lambda: edit.setCursorPosition(cursor), None)
+    edit.setFocus()
+
 
 class _ClickListener(BaseActionListener):
     _callback: Callable[[], None]
@@ -41,7 +79,7 @@ class _ClickListener(BaseActionListener):
         self._callback()
 
 
-def show_latex_input_dialog(ctx: Any, initial_text: str = "", initial_display: bool = False, *, update: bool = False) -> tuple[str, bool] | None:
+def show_latex_input_dialog(ctx: Any, initial_text: str = "", initial_display: bool = False, *, update: bool = False, history: list[str] | None = None) -> tuple[str, bool] | None:
     """Show a modal multiline dialog for entering LaTeX code and checkbox choice.
 
     Returns tuple (latex_string, display_block) if Insert/Update is clicked, else None.
@@ -62,6 +100,30 @@ def show_latex_input_dialog(ctx: Any, initial_text: str = "", initial_display: b
         if update:
             cbc.getModel().Enabled = False
             best_effort(lambda: cbc.setEnable(False), "Latex dialog: DisplayBlockCheck.setEnable(False) failed")
+
+        history_items = [str(h) for h in history] if history is not None else [str(h) for h in (get_config("latex_history") or [])]
+        history_list = dlg.getControl("HistoryList")
+        for pos, item in enumerate(history_items):
+            history_list.addItem(item, pos)
+
+        def _pick_history() -> None:
+            picked = uno_read(lambda: int(history_list.getSelectedItemPos()), -1)
+            if 0 <= picked < len(history_items):
+                edit.setText(history_items[picked])
+                edit.setFocus()
+
+        history_list.addItemListener(_ListPickListener(_pick_history))
+
+        symbol_list = dlg.getControl("SymbolList")
+        for pos, (label, _snippet) in enumerate(LATEX_SYMBOLS):
+            symbol_list.addItem(label, pos)
+
+        def _pick_symbol() -> None:
+            picked = uno_read(lambda: int(symbol_list.getSelectedItemPos()), -1)
+            if 0 <= picked < len(LATEX_SYMBOLS):
+                _insert_into_edit(edit, LATEX_SYMBOLS[picked][1])
+
+        symbol_list.addItemListener(_ListPickListener(_pick_symbol))
 
         outcome: tuple[str, bool] | None = None
 
