@@ -432,6 +432,36 @@ def test_multiline_mathml_renders_multiline_embed_uno(ctx: Any, doc: Any) -> Non
 
 @native_test
 @with_native_doc("writer")
+def test_latex_aligned_family_becomes_matrix_uno(ctx: Any, doc: Any) -> None:
+    """aligned/align/gathered TeX converts as matrix rows instead of failing."""
+    from plugin.writer.math.math_mml_convert import convert_latex_to_starmath
+
+    expected_aligned = "matrix{ x # { = a + b } ## y # { = c } }"
+    for tex in (
+        r"\begin{aligned} x &= a+b \\ y &= c \end{aligned}",
+        r"\begin{align} x &= a+b \\ y &= c \end{align}",
+        r"\begin{aligned} x &= a+b \\[4pt] y &= c \end{aligned}",
+    ):
+        res = convert_latex_to_starmath(ctx, tex)
+        assert res.ok, (tex, res.error_message)
+        assert res.starmath == expected_aligned, (tex, res.starmath)
+        assert "newline" not in res.starmath
+
+    res = convert_latex_to_starmath(ctx, r"\begin{gathered} x = a+b \\ y = c \end{gathered}")
+    assert res.ok, res.error_message
+    assert res.starmath.startswith("matrix{"), res.starmath
+    assert "##" in res.starmath and "newline" not in res.starmath, res.starmath
+
+    # End-to-end: display TeX aligned block in a document.
+    html = r"<p>Before \[ \begin{aligned} x &= a+b \\ y &= c \end{aligned} \] after</p>"
+    html_replace.replace_full_document(doc, ctx, html)
+    assert _embed_count(doc) == 1
+    assert _first_math_formula(doc) == expected_aligned, _first_math_formula(doc)
+    assert "[Math import failed]" not in doc.getText().getString()
+
+
+@native_test
+@with_native_doc("writer")
 def test_mixed_math_import_paragraphs_styles_lists_cells_and_inline_uno(ctx: Any, doc: Any) -> None:
     from unittest.mock import patch
 
