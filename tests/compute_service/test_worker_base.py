@@ -264,12 +264,11 @@ def test_singleton_discards_pool_built_during_shutdown() -> None:
 
     stopper = threading.Thread(target=_stop, daemon=True)
     stopper.start()
-    deadline = time.monotonic() + 2.0
-    while time.monotonic() < deadline and not singleton._closed:
-        time.sleep(0.01)
-    assert singleton._closed
+    # shutdown() sets _closed under the condition lock before returning, so a
+    # finished stopper proves _closed is set; release the factory only after that.
     stopper.join(timeout=2.0)
     assert not stopper.is_alive()
+    assert singleton._closed
     release.set()
     getter.join(timeout=2.0)
     assert not getter.is_alive()
