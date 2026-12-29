@@ -2230,8 +2230,19 @@ class _FormProxy:
         command: str | None = None,
         command_type: str | None = None,
         data_field: str | None = None,
+        filter: str | None = None,
+        order: str | None = None,
+        apply_filter: bool | None = None,
+        escape_processing: bool | None = None,
+        master_fields: list[str] | None = None,
+        detail_fields: list[str] | None = None,
+        input_required: bool | None = None,
+        convert_empty_to_null: bool | None = None,
+        list_source: list[str] | None = None,
+        list_source_type: str | None = None,
+        bound_column: int | None = None,
     ) -> _Item:
-        """Create one live LibreOffice form widget (checkbox, text field, radio, date, combobox, list box, or button) because the user asked for an interactive ControlShape. Writer: anchored As Character at the cursor. Optional database binding via data_source_name/command/command_type (parent form DataForm) and data_field (control column), on Writer, Calc, and Draw/Impress. Calc: stacked on the active sheet draw page. Draw/Impress: stacked on the active page (or page=). Do not use this to fill paper-form blanks (empty TextShapes) — those are shape_fill_fields / shape_upsert targets.
+        """Create one live LibreOffice form widget (checkbox, text field, radio, date, combobox, list box, or button) because the user asked for an interactive ControlShape. Writer: anchored As Character at the cursor. Optional database binding via data_source_name/command/command_type (parent form DataForm) and data_field (control column), plus form query options (filter/order/apply_filter/escape_processing/master_fields/detail_fields), data-aware flags (input_required, convert_empty_to_null), and list-box binding (list_source/list_source_type/bound_column), on Writer, Calc, and Draw/Impress. Calc: stacked on the active sheet draw page. Draw/Impress: stacked on the active page (or page=). Do not use this to fill paper-form blanks (empty TextShapes) — those are shape_fill_fields / shape_upsert targets.
 
         Args:
             control (required): The type of form control to create. One of: checkbox, text, radio, date, combobox, button, listbox.
@@ -2248,6 +2259,17 @@ class _FormProxy:
             command (optional): Table, query, or SQL command name (UNO form Command) for the bound data source.
             command_type (optional): How command is interpreted: 'table' (0), 'query' (1), or 'command' (2). One of: table, query, command.
             data_field (optional): Database column bound to this control (UNO DataField). BoundField is read-only and cannot be set; empty clears it.
+            filter (optional): Form query filter clause (UNO form Filter; applies when apply_filter is true).
+            order (optional): Form query ORDER BY clause (UNO form Order).
+            apply_filter (optional): Apply the form Filter (UNO ApplyFilter, default true).
+            escape_processing (optional): Escape Processing for the form query (UNO EscapeProcessing, default true).
+            master_fields (optional): Master (link) fields for a master-detail form (UNO MasterFields, parent DataForm).
+            detail_fields (optional): Detail fields paired with master_fields (UNO DetailFields, parent DataForm).
+            input_required (optional): Require a value before the form accepts the record (UNO InputRequired).
+            convert_empty_to_null (optional): Store empty input as NULL (UNO ConvertEmptyToNull, where the control exposes it).
+            list_source (optional): Bound list entries for a list/combo box (UNO ListSource).
+            list_source_type (optional): How list_source/command is interpreted for list boxes (UNO ListSourceType). One of: valuelist, table, query, sql, sqlpassthrough, tablefields.
+            bound_column (optional): Bound column index for a list box whose source has multiple columns (UNO BoundColumn, default 1).
         """
         return _result(
             call_host_tool(
@@ -2266,6 +2288,17 @@ class _FormProxy:
                 command=command,
                 command_type=command_type,
                 data_field=data_field,
+                filter=filter,
+                order=order,
+                apply_filter=apply_filter,
+                escape_processing=escape_processing,
+                master_fields=master_fields,
+                detail_fields=detail_fields,
+                input_required=input_required,
+                convert_empty_to_null=convert_empty_to_null,
+                list_source=list_source,
+                list_source_type=list_source_type,
+                bound_column=bound_column,
             )
         )
 
@@ -2299,8 +2332,19 @@ class _FormProxy:
         command: str | None = None,
         command_type: str | None = None,
         data_field: str | None = None,
+        filter: str | None = None,
+        order: str | None = None,
+        apply_filter: bool | None = None,
+        escape_processing: bool | None = None,
+        master_fields: list[str] | None = None,
+        detail_fields: list[str] | None = None,
+        input_required: bool | None = None,
+        convert_empty_to_null: bool | None = None,
+        list_source: list[str] | None = None,
+        list_source_type: str | None = None,
+        bound_column: int | None = None,
     ) -> _Item:
-        """Edit a live form widget by name (preferred) or draw-page index from form_list_controls. Set checkbox/radio State (0/1/2 or yes/no) and text-field Text. For a date field, text is the date (YYYY-MM-DD or DD.MM.YYYY). For a list box, text is the label of the one item to select, or its 0-based index. Blank text clears either. Writer/Calc/Draw/Impress. When index is omitted, name looks up the control; use new_name to rename. When index is passed, name still renames (older callers). Writer database binding: set data_source_name/command/command_type (shared parent form) and data_field (this control); empty strings clear (empty data_source_name also clears command/command_type and data_field unless passed).
+        """Edit a live form widget by name (preferred) or draw-page index from form_list_controls. Set checkbox/radio State (0/1/2 or yes/no) and text-field Text. For a date field, text is the date (YYYY-MM-DD or DD.MM.YYYY). For a list box, text is the label of the one item to select, or its 0-based index. Blank text clears either. Writer/Calc/Draw/Impress. When index is omitted, name looks up the control; use new_name to rename. When index is passed, name still renames (older callers). Database binding: data_source_name/command/command_type (shared parent form), data_field (this control), form query options (filter/order/apply_filter/escape_processing/master_fields/detail_fields), data-aware flags (input_required, convert_empty_to_null), and list-box binding (list_source/list_source_type/bound_column). Empty strings/empty lists clear (empty data_source_name also clears command/command_type, data_field, filter, order, master/detail fields, and list_source unless passed).
 
         Args:
             index (optional): Draw-page shape index from form_list_controls (optional if name is set).
@@ -2320,6 +2364,17 @@ class _FormProxy:
             command (optional): Table, query, or SQL command name (UNO form Command) for the bound data source.
             command_type (optional): How command is interpreted: 'table' (0), 'query' (1), or 'command' (2). One of: table, query, command.
             data_field (optional): Database column bound to this control (UNO DataField). BoundField is read-only and cannot be set; empty clears it.
+            filter (optional): Form query filter clause (UNO form Filter; applies when apply_filter is true).
+            order (optional): Form query ORDER BY clause (UNO form Order).
+            apply_filter (optional): Apply the form Filter (UNO ApplyFilter, default true).
+            escape_processing (optional): Escape Processing for the form query (UNO EscapeProcessing, default true).
+            master_fields (optional): Master (link) fields for a master-detail form (UNO MasterFields, parent DataForm).
+            detail_fields (optional): Detail fields paired with master_fields (UNO DetailFields, parent DataForm).
+            input_required (optional): Require a value before the form accepts the record (UNO InputRequired).
+            convert_empty_to_null (optional): Store empty input as NULL (UNO ConvertEmptyToNull, where the control exposes it).
+            list_source (optional): Bound list entries for a list/combo box (UNO ListSource).
+            list_source_type (optional): How list_source/command is interpreted for list boxes (UNO ListSourceType). One of: valuelist, table, query, sql, sqlpassthrough, tablefields.
+            bound_column (optional): Bound column index for a list box whose source has multiple columns (UNO BoundColumn, default 1).
         """
         return _result(
             call_host_tool(
@@ -2341,6 +2396,17 @@ class _FormProxy:
                 command=command,
                 command_type=command_type,
                 data_field=data_field,
+                filter=filter,
+                order=order,
+                apply_filter=apply_filter,
+                escape_processing=escape_processing,
+                master_fields=master_fields,
+                detail_fields=detail_fields,
+                input_required=input_required,
+                convert_empty_to_null=convert_empty_to_null,
+                list_source=list_source,
+                list_source_type=list_source_type,
+                bound_column=bound_column,
             )
         )
 
@@ -2353,7 +2419,7 @@ class _FormProxy:
         return _result(call_host_tool("form_generate", description=description))
 
     def list_controls(self, *, page: int | None = None) -> _Item:
-        """List live form widgets (ControlShapes) with name, type, current text/date/State, and draw-page index so you can edit or delete by name. A database-bound control includes a binding dict (data_source_name, command, command_type, data_field). Writer: document draw page. Calc: active sheet only. Draw/Impress: active page, or page= for a specific slide. Index is the draw-page shape index — it shifts when non-controls sit between widgets; prefer name.
+        """List live form widgets (ControlShapes) with name, type, current text/date/State, and draw-page index so you can edit or delete by name. A database-bound control includes a binding dict (data_source_name, command, command_type, data_field, plus any non-default query/master-detail, data-aware, or list-box binding keys). Writer: document draw page. Calc: active sheet only. Draw/Impress: active page, or page= for a specific slide. Index is the draw-page shape index — it shifts when non-controls sit between widgets; prefer name.
 
         Args:
             page (optional): 0-based page/slide index (the user's page 2 is page=1). Draw/Impress only; the active page if omitted. Ignored in Writer/Calc.

@@ -1210,7 +1210,7 @@ def test_form_edit_control_database_binding_and_clear():
     res3 = _run_on_control(FormEditControl(), model, name="ctrl", data_source_name="")
     assert res3["status"] == "ok", res3
     assert "binding" not in res3
-    assert form_props == {"DataSourceName": "", "Command": "", "CommandType": 0}
+    assert form_props == {"DataSourceName": "", "Command": "", "CommandType": 0, "Filter": "", "Order": "", "ApplyFilter": True, "EscapeProcessing": True}
     assert model.DataField == ""
 
 
@@ -1265,6 +1265,70 @@ def test_form_list_controls_reports_database_binding():
 
     unbound = _run_on_control(FormListControls(), _FakeControl("TextField"))["controls"][0]
     assert "binding" not in unbound
+
+
+def test_form_list_controls_reports_extended_binding():
+    form = MagicMock()
+    form_values = {"DataSourceName": "Bibliography", "Command": "biblio", "CommandType": 0, "Filter": "id > 3", "Order": "id ASC", "ApplyFilter": False, "EscapeProcessing": True, "MasterFields": ("mid",), "DetailFields": ("did",)}
+    form.getPropertyValue.side_effect = lambda name: form_values.get(name)
+    model = _FakeControl("ListBox", DataField="Identifier", InputRequired=True, ListSource=("a", "b"), ListSourceType=3, BoundColumn=2, DataFieldProperty="SelectedItems")
+    model.getParent = lambda: form
+    binding = _run_on_control(FormListControls(), model)["controls"][0]["binding"]
+    assert binding["filter"] == "id > 3" and binding["order"] == "id ASC", binding
+    assert binding["apply_filter"] is False and "escape_processing" not in binding, binding
+    assert binding["master_fields"] == ["mid"] and binding["detail_fields"] == ["did"], binding
+    assert binding["input_required"] is True and binding["list_source"] == ["a", "b"], binding
+    assert binding["list_source_type"] == "sql" and binding["bound_column"] == 2, binding
+    assert binding["data_field_property"] == "SelectedItems", binding
+
+
+def test_form_create_control_applies_extended_binding():
+    ctx, doc, model, _shape, form_props, _instances = _writer_create_ctx()
+    typed_writes = {}
+
+    def fake_invoke(obj, _method, args):
+        typed_writes[args[0]] = args[1]
+        obj.setPropertyValue(args[0], args[1])
+
+    with patch("plugin.writer.specialized.forms.uno.invoke", side_effect=fake_invoke), patch("plugin.writer.specialized.forms.uno_any", side_effect=lambda _t, v: tuple(v)):
+        res = _create_control(
+            ctx,
+            control="listbox",
+            name="boundlist",
+            data_source_name="Bibliography",
+            command="biblio",
+            command_type="table",
+            data_field="Identifier",
+            filter="id > 3",
+            apply_filter=False,
+            master_fields=["mid"],
+            detail_fields=["did"],
+            input_required=True,
+            list_source=["a", "b"],
+            list_source_type="sql",
+            bound_column=2,
+        )
+    assert res["status"] == "ok", res
+    assert form_props["Filter"] == "id > 3" and form_props["ApplyFilter"] is False, form_props
+    assert typed_writes == {"MasterFields": ("mid",), "DetailFields": ("did",), "ListSource": ("a", "b")}, typed_writes
+    assert model.InputRequired is True and model.ListSourceType == 3 and model.BoundColumn == 2, vars(model)
+    assert res["binding"]["list_source_type"] == "sql" and res["binding"]["master_fields"] == ["mid"], res
+
+
+def test_form_binding_extended_validation():
+    ctx, doc, _model, _shape, _form_props, _instances = _writer_create_ctx()
+    cases = [
+        ({"filter": "id > 3"}, "data_source_name"),
+        ({"data_source_name": "Bibliography", "apply_filter": "yes"}, "apply_filter"),
+        ({"data_source_name": "Bibliography", "master_fields": "id"}, "master_fields"),
+        ({"data_source_name": "Bibliography", "list_source_type": "csv"}, "list_source_type"),
+        ({"data_source_name": "Bibliography", "bound_column": True}, "bound_column"),
+        ({"data_source_name": "Bibliography", "bound_column": -1}, "bound_column"),
+    ]
+    for binding, needle in cases:
+        res = _create_control(ctx, control="listbox", name="badext", **binding)
+        assert res["status"] == "error" and res["code"] == "INVALID_PARAM" and needle in res["message"], (binding, res)
+    doc.createInstance.assert_not_called()
 
 
 @pytest.mark.parametrize(("text", "stored"), [("Acme", "Acme"), (42, "42")])

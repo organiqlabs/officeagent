@@ -52,7 +52,7 @@ from plugin.framework.html_stripper import HTML_TAG_RE
 from plugin.framework.i18n import _
 from plugin.framework.queue_executor import main
 from plugin.framework.tool_schema import page_index_param
-from plugin.framework.uno_context import uno_same
+from plugin.framework.uno_context import uno_any, uno_same
 
 log = logging.getLogger("writeragent.writer.forms")
 
@@ -219,6 +219,14 @@ _STACK_MARGIN_X = 5000
 _STACK_GAP = 400
 _BINDING_COMMAND_TYPES: dict[str, int] = {"table": 0, "query": 1, "command": 2}
 _BINDING_COMMAND_TYPE_NAMES: dict[int, str] = {value: key for key, value in _BINDING_COMMAND_TYPES.items()}
+# ListSourceType enum ints probed on LO 26.8.4.1 (set/readback per value).
+_BINDING_LIST_SOURCE_TYPES: dict[str, int] = {"valuelist": 0, "table": 1, "query": 2, "sql": 3, "sqlpassthrough": 4, "tablefields": 5}
+_BINDING_LIST_SOURCE_TYPE_NAMES: dict[int, str] = {value: key for key, value in _BINDING_LIST_SOURCE_TYPES.items()}
+_BINDING_FORM_STRING_KEYS: dict[str, str] = {"filter": "Filter", "order": "Order"}
+_BINDING_FORM_BOOL_KEYS: dict[str, str] = {"apply_filter": "ApplyFilter", "escape_processing": "EscapeProcessing"}
+_BINDING_FORM_LIST_KEYS: dict[str, str] = {"master_fields": "MasterFields", "detail_fields": "DetailFields"}
+_BINDING_CONTROL_BOOL_KEYS: dict[str, str] = {"input_required": "InputRequired", "convert_empty_to_null": "ConvertEmptyToNull"}
+_BINDING_CONTROL_LIST_KEYS: dict[str, str] = {"list_source": "ListSource"}
 
 
 def _read_prop_scalar(obj: Any, name: str, expected: type) -> Any:
@@ -256,18 +264,75 @@ def _binding_command_label(raw: Any) -> Any:
     return _BINDING_COMMAND_TYPE_NAMES.get(raw, raw)
 
 
+def _read_prop_sequence(obj: Any, name: str) -> list[str]:
+    """String-sequence property *name* as a list; [] when absent or not a string sequence."""
+    if obj is None:
+        return []
+    try:
+        getter = getattr(obj, "getPropertyValue", None)
+        value = getter(name) if callable(getter) else getattr(obj, name, None)
+    except Exception as exc:
+        if is_disposal(exc):
+            raise
+        return []
+    if isinstance(value, (list, tuple)):
+        return [str(v) for v in value]
+    return []
+
+
 def _binding_readback(model: Any) -> dict[str, Any]:
-    """Current form-level database binding plus control column (UNO DataField)."""
+    """Current form-level database binding plus control column (UNO DataField).
+
+    Query options, master/detail links, data-aware flags, and list-box binding appear
+    only at non-default values; ``data_field_property`` is informational (read-only UNO
+    property naming the control's bound property) and appears whenever a binding dict
+    is emitted for a control that exposes it.
+    """
     form = _control_parent_form(model)
     raw_type = _read_prop_scalar(form, "CommandType", int)
-    return {"data_source_name": _read_prop_scalar(form, "DataSourceName", str) or "", "command": _read_prop_scalar(form, "Command", str) or "", "command_type": _binding_command_label(raw_type), "data_field": _read_prop_scalar(model, "DataField", str) or ""}
+    info: dict[str, Any] = {"data_source_name": _read_prop_scalar(form, "DataSourceName", str) or "", "command": _read_prop_scalar(form, "Command", str) or "", "command_type": _binding_command_label(raw_type), "data_field": _read_prop_scalar(model, "DataField", str) or ""}
+    for key, uno_name in _BINDING_FORM_STRING_KEYS.items():
+        value = _read_prop_scalar(form, uno_name, str) or ""
+        if value:
+            info[key] = value
+    for key, uno_name in _BINDING_FORM_BOOL_KEYS.items():
+        if _read_prop_scalar(form, uno_name, bool) is False:
+            info[key] = False
+    for key, uno_name in _BINDING_FORM_LIST_KEYS.items():
+        values = _read_prop_sequence(form, uno_name)
+        if values:
+            info[key] = values
+    if _read_prop_scalar(model, "InputRequired", bool) is True:
+        info["input_required"] = True
+    if _read_prop_scalar(model, "ConvertEmptyToNull", bool) is False:
+        info["convert_empty_to_null"] = False
+    list_source = _read_prop_sequence(model, "ListSource")
+    if list_source:
+        info["list_source"] = list_source
+    raw_list_type = _read_prop_scalar(model, "ListSourceType", object)
+    list_label = getattr(raw_list_type, "value", raw_list_type)
+    list_label = list_label.lower() if isinstance(list_label, str) else _BINDING_LIST_SOURCE_TYPE_NAMES.get(list_label, list_label) if isinstance(list_label, int) and not isinstance(list_label, bool) else list_label
+    if isinstance(list_label, str) and list_label != "valuelist":
+        info["list_source_type"] = list_label
+    bound_column = _read_prop_scalar(model, "BoundColumn", int)
+    if bound_column is not None and bound_column != 1:
+        info["bound_column"] = bound_column
+    data_field_property = _read_prop_scalar(model, "DataFieldProperty", str) or ""
+    if data_field_property:
+        info["data_field_property"] = data_field_property
+    return info
+
+
+_BINDING_EXTRA_KEYS = (*_BINDING_FORM_STRING_KEYS, *_BINDING_FORM_BOOL_KEYS, *_BINDING_FORM_LIST_KEYS, *_BINDING_CONTROL_BOOL_KEYS, *_BINDING_CONTROL_LIST_KEYS, "list_source_type", "bound_column")
 
 
 def _has_binding(info: dict[str, Any]) -> bool:
-    return bool(info["data_source_name"] or info["command"] or info["data_field"] or info["command_type"] != "table")
+    if info["data_source_name"] or info["command"] or info["data_field"] or info["command_type"] != "table":
+        return True
+    return any(key in info for key in _BINDING_EXTRA_KEYS)
 
 
-_BINDING_KEYS = ("data_source_name", "command", "command_type", "data_field")
+_BINDING_KEYS = ("data_source_name", "command", "command_type", "data_field", *_BINDING_FORM_STRING_KEYS, *_BINDING_FORM_BOOL_KEYS, *_BINDING_FORM_LIST_KEYS, *_BINDING_CONTROL_BOOL_KEYS, *_BINDING_CONTROL_LIST_KEYS, "list_source_type", "bound_column")
 
 
 def _parse_binding_args(doc: Any, kwargs: dict[str, Any], *, require_source: bool) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
@@ -278,9 +343,30 @@ def _parse_binding_args(doc: Any, kwargs: dict[str, Any], *, require_source: boo
     # Binding writes go to the control's parent DataForm, which Writer, Calc, and
     # Draw/Impress draw pages all provide (probed on 26.8.4.1); a control model
     # without DataField is refused later by _apply_control_binding / edit checks.
-    for key in ("data_source_name", "command", "data_field"):
+    for key in ("data_source_name", "command", "data_field", *_BINDING_FORM_STRING_KEYS):
         if key in binding and not isinstance(binding[key], str):
             return None, make_tool_error(f"{key} must be a string.", code="INVALID_PARAM", parameter=key)
+    for key in (*_BINDING_FORM_BOOL_KEYS, *_BINDING_CONTROL_BOOL_KEYS):
+        if key in binding and not isinstance(binding[key], bool):
+            return None, make_tool_error(f"{key} must be true or false.", code="INVALID_PARAM", parameter=key)
+    for key in (*_BINDING_FORM_LIST_KEYS, *_BINDING_CONTROL_LIST_KEYS):
+        if key in binding:
+            raw_list = binding[key]
+            if not isinstance(raw_list, (list, tuple)) or not all(isinstance(v, str) for v in raw_list):
+                return None, make_tool_error(f"{key} must be a list of strings.", code="INVALID_PARAM", parameter=key)
+            binding[key] = list(raw_list)
+    if "list_source_type" in binding:
+        raw = binding["list_source_type"]
+        if isinstance(raw, str) and raw in _BINDING_LIST_SOURCE_TYPES:
+            binding["list_source_type"] = raw
+        elif isinstance(raw, int) and not isinstance(raw, bool) and raw in _BINDING_LIST_SOURCE_TYPE_NAMES:
+            binding["list_source_type"] = _BINDING_LIST_SOURCE_TYPE_NAMES[raw]
+        else:
+            return None, make_tool_error("list_source_type must be one of %s." % ", ".join(sorted(_BINDING_LIST_SOURCE_TYPES)), code="INVALID_PARAM", parameter="list_source_type")
+    if "bound_column" in binding:
+        raw_bound = binding["bound_column"]
+        if isinstance(raw_bound, bool) or not isinstance(raw_bound, int) or not 0 <= raw_bound <= 32767:
+            return None, make_tool_error("bound_column must be an integer >= 0.", code="INVALID_PARAM", parameter="bound_column")
     if "command_type" in binding:
         raw = binding["command_type"]
         if isinstance(raw, str) and raw in _BINDING_COMMAND_TYPES:
@@ -290,7 +376,7 @@ def _parse_binding_args(doc: Any, kwargs: dict[str, Any], *, require_source: boo
         else:
             return None, make_tool_error("command_type must be 'table', 'query', or 'command'.", code="INVALID_PARAM", parameter="command_type")
     if require_source:
-        has_other = any(key in binding for key in ("command", "command_type", "data_field"))
+        has_other = any(key in binding for key in ("command", "command_type", "data_field", *_BINDING_FORM_STRING_KEYS, *_BINDING_FORM_LIST_KEYS))
         source = binding.get("data_source_name")
         if has_other and (not isinstance(source, str) or not source.strip()):
             return None, make_tool_error("data_source_name is required when binding command, command_type, or data_field.", code="INVALID_PARAM", parameter="data_source_name")
@@ -312,6 +398,24 @@ def _apply_control_binding(model: Any, binding: dict[str, Any]) -> None:
             form.setPropertyValue("CommandType", _BINDING_COMMAND_TYPES[binding.get("command_type", "table")])
         if "data_field" in binding or clearing_source:
             model.setPropertyValue("DataField", binding.get("data_field", ""))
+        for key, uno_name in _BINDING_FORM_STRING_KEYS.items():
+            if key in binding or clearing_source:
+                form.setPropertyValue(uno_name, binding.get(key, ""))
+        for key, uno_name in _BINDING_FORM_BOOL_KEYS.items():
+            if key in binding or clearing_source:
+                form.setPropertyValue(uno_name, binding.get(key, True))
+        for key, uno_name in _BINDING_FORM_LIST_KEYS.items():
+            if key in binding or clearing_source:
+                uno.invoke(form, "setPropertyValue", cast("Any", (uno_name, uno_any("[]string", tuple(binding.get(key, []))))))
+        for key, uno_name in _BINDING_CONTROL_BOOL_KEYS.items():
+            if key in binding:
+                model.setPropertyValue(uno_name, binding[key])
+        if "list_source_type" in binding:
+            model.setPropertyValue("ListSourceType", _BINDING_LIST_SOURCE_TYPES[binding["list_source_type"]])
+        if "bound_column" in binding:
+            model.setPropertyValue("BoundColumn", binding["bound_column"])
+        if "list_source" in binding or clearing_source:
+            uno.invoke(model, "setPropertyValue", cast("Any", ("ListSource", uno_any("[]string", tuple(binding.get("list_source", []))))))
     except Exception as exc:
         if is_disposal(exc):
             raise
@@ -505,6 +609,17 @@ _BINDING_PROPERTIES: dict[str, Any] = {
     "command": {"type": "string", "description": "Table, query, or SQL command name (UNO form Command) for the bound data source."},
     "command_type": enum_param(["table", "query", "command"], "How command is interpreted: 'table' (0), 'query' (1), or 'command' (2)."),
     "data_field": {"type": "string", "description": "Database column bound to this control (UNO DataField). BoundField is read-only and cannot be set; empty clears it."},
+    "filter": {"type": "string", "description": "Form query filter clause (UNO form Filter; applies when apply_filter is true)."},
+    "order": {"type": "string", "description": "Form query ORDER BY clause (UNO form Order)."},
+    "apply_filter": {"type": "boolean", "description": "Apply the form Filter (UNO ApplyFilter, default true)."},
+    "escape_processing": {"type": "boolean", "description": "Escape Processing for the form query (UNO EscapeProcessing, default true)."},
+    "master_fields": {"type": "array", "items": {"type": "string"}, "description": "Master (link) fields for a master-detail form (UNO MasterFields, parent DataForm)."},
+    "detail_fields": {"type": "array", "items": {"type": "string"}, "description": "Detail fields paired with master_fields (UNO DetailFields, parent DataForm)."},
+    "input_required": {"type": "boolean", "description": "Require a value before the form accepts the record (UNO InputRequired)."},
+    "convert_empty_to_null": {"type": "boolean", "description": "Store empty input as NULL (UNO ConvertEmptyToNull, where the control exposes it)."},
+    "list_source": {"type": "array", "items": {"type": "string"}, "description": "Bound list entries for a list/combo box (UNO ListSource)."},
+    "list_source_type": enum_param(list(_BINDING_LIST_SOURCE_TYPES), "How list_source/command is interpreted for list boxes (UNO ListSourceType)."),
+    "bound_column": {"type": "integer", "description": "Bound column index for a list box whose source has multiple columns (UNO BoundColumn, default 1)."},
 }
 
 _CONTROL_PROPERTIES: dict[str, Any] = {
@@ -529,7 +644,7 @@ class FormCreateControl(ToolWriterFormBase):
     description: str = (
         "Create one live LibreOffice form widget (checkbox, text field, radio, date, combobox, list box, or button) "
         "because the user asked for an interactive ControlShape. Writer: anchored As Character at the cursor. "
-        "Optional database binding via data_source_name/command/command_type (parent form DataForm) and data_field (control column), on Writer, Calc, and Draw/Impress. "
+        "Optional database binding via data_source_name/command/command_type (parent form DataForm) and data_field (control column), plus form query options (filter/order/apply_filter/escape_processing/master_fields/detail_fields), data-aware flags (input_required, convert_empty_to_null), and list-box binding (list_source/list_source_type/bound_column), on Writer, Calc, and Draw/Impress. "
         "Calc: stacked on the active sheet draw page. Draw/Impress: stacked on the active page (or page=). "
         "Do not use this to fill paper-form blanks (empty TextShapes) — those are shape_fill_fields / shape_upsert targets."
     )
@@ -934,7 +1049,7 @@ class FormListControls(ToolWriterFormBase):
     description: str = (
         "List live form widgets (ControlShapes) with name, type, current text/date/State, and draw-page index "
         "so you can edit or delete by name. A database-bound control includes a "
-        "binding dict (data_source_name, command, command_type, data_field). Writer: document draw page. Calc: active sheet only. "
+        "binding dict (data_source_name, command, command_type, data_field, plus any non-default query/master-detail, data-aware, or list-box binding keys). Writer: document draw page. Calc: active sheet only. "
         "Draw/Impress: active page, or page= for a specific slide. Index is the draw-page shape index — "
         "it shifts when non-controls sit between widgets; prefer name."
     )
@@ -997,8 +1112,10 @@ class FormEditControl(ToolWriterFormBase):
         "0-based index. Blank text clears either. Writer/Calc/Draw/Impress. "
         "When index is omitted, name looks up the control; use new_name to rename. "
         "When index is passed, name still renames (older callers). "
-        "Writer database binding: set data_source_name/command/command_type (shared parent form) and data_field (this control); "
-        "empty strings clear (empty data_source_name also clears command/command_type and data_field unless passed)."
+        "Database binding: data_source_name/command/command_type (shared parent form), data_field (this control), "
+        "form query options (filter/order/apply_filter/escape_processing/master_fields/detail_fields), data-aware flags "
+        "(input_required, convert_empty_to_null), and list-box binding (list_source/list_source_type/bound_column). "
+        "Empty strings/empty lists clear (empty data_source_name also clears command/command_type, data_field, filter, order, master/detail fields, and list_source unless passed)."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",
