@@ -1713,16 +1713,32 @@ def test_wait_for_result_shutting_down_raises():
             assert "outcome unknown" in str(e)
 
 
-def test_wait_for_result_claimed_item_keeps_waiting_past_slices():
+def test_wait_for_result_claimed_item_keeps_waiting_past_slices(monkeypatch: pytest.MonkeyPatch):
     """A claimed item is waited out across slices; the result is returned, not a timeout."""
     from plugin.framework.queue_executor import MainThread, _WorkItem
 
     qe = MainThread()
     item = _WorkItem(lambda: None, (), {}, blocking=True)
     item._claimed = True
+    assert item.event is not None
+
+    in_slice_loop = threading.Event()
+    real_wait = item.event.wait
+    wait_calls = {"n": 0}
+
+    def _spy_wait(timeout: float | None = None) -> bool:
+        wait_calls["n"] += 1
+        if wait_calls["n"] == 2:
+            # First slice-loop wait: signal the finisher, then return immediately
+            # so the loop body runs before the real result arrives.
+            in_slice_loop.set()
+            return real_wait(0)
+        return real_wait(timeout)
+
+    monkeypatch.setattr(item.event, "wait", _spy_wait)
 
     def finish_later():
-        time.sleep(0.2)
+        assert in_slice_loop.wait(timeout=10)
         item.result = "done"
         item.event.set()
 
@@ -1730,7 +1746,8 @@ def test_wait_for_result_claimed_item_keeps_waiting_past_slices():
     with patch("plugin.framework.queue_executor._UNTIMED_WAIT_SLICE_SEC", 0.01):
         t.start()
         assert qe._wait_for_result(item, timeout=0.01) == "done"
-    t.join()
+    t.join(timeout=10)
+    assert not t.is_alive()
 
 
 def test_is_marshal_ready():
