@@ -234,3 +234,30 @@ def test_chat_context_lists_math_formulas_as_tex_uno(ctx, doc):
     assert "frac" in snap, snap
     # The appendix replaces the old pointer-only hint when it lists formulas.
     assert "Call get_content to read them as TeX." not in snap, snap
+
+
+@native_test
+def test_smath_document_classifies_as_math_uno(ctx):
+    """A real private:factory/smath doc is MATH (FormulaProperties service) and yields chat context.
+
+    Regression: the service was probed as com.sun.star.formula.FormulaDocument,
+    which no smath document supports, so Math docs classified UNKNOWN and the
+    chat-context Math branch was unreachable.
+    """
+    from plugin.doc.document_helpers import get_document_context_for_chat
+    from plugin.framework.doc_type import DocumentType, doc_type_str_from_doc, get_document_type, is_math
+    from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
+    from plugin.framework.uno_context import get_desktop
+
+    desktop = get_desktop(ctx)
+    assert desktop is not None
+    doc = load_scratch_document(desktop, "private:factory/smath")
+    assert doc is not None
+    try:
+        doc.Formula = "a^2 + b^2 = c^2"
+        assert get_document_type(doc) == DocumentType.MATH
+        assert is_math(doc) is True
+        assert doc_type_str_from_doc(doc) == "math"
+        assert get_document_context_for_chat(doc, ctx=ctx) == "[Math formula]\na^2 + b^2 = c^2"
+    finally:
+        close_scratch_document(doc)
