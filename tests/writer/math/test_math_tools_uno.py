@@ -12,7 +12,7 @@ from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer import html_replace
-from plugin.writer.math.tools import MathConvertSelection, MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathReplace
+from plugin.writer.math.tools import MathConvertSelection, MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace
 
 
 @native_test
@@ -181,6 +181,42 @@ def test_math_convert_selection_rejections_uno(ctx: Any, doc: Any) -> None:
     refused = MathConvertSelection().execute(tctx)
     assert refused["status"] == "error" and refused["code"] == "SELECTION_HAS_OBJECT", refused
     assert len(iter_writer_math_objects(doc)) == 1
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_recompile_all_batch_uno(ctx: Any, doc: Any) -> None:
+    from unittest.mock import patch
+
+    from plugin.writer.math.math_mml_convert import MathConversionResult
+    from plugin.writer.math.math_mml_export import iter_writer_math_objects
+
+    html_replace.replace_full_document(doc, ctx, r"<p>a \(x+1\) and \(\frac{1}{2}\) and <math><mi>y</mi></math></p>")
+    hits_before = iter_writer_math_objects(doc)
+    assert [h.source_tex for h in hits_before] == ["x+1", r"\frac{1}{2}", None], hits_before
+    current = {h.source_tex: h.starmath for h in hits_before if h.source_tex}
+    converted_from = []
+
+    def fake_convert(_ctx, tex, *, display_block=False):
+        converted_from.append(tex)
+        upgraded = "z = 9" if tex == "x+1" else current[tex]
+        return MathConversionResult(True, upgraded, None)
+
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    with patch("plugin.writer.math.tools.convert_latex_to_starmath", side_effect=fake_convert):
+        res = MathRecompileAll().execute(tctx)
+    assert res["status"] == "ok", res
+    assert (res["recompiled"], res["unchanged"], res["skipped_no_provenance"], res["failed"]) == (1, 1, 1, 0), res
+    assert converted_from == ["x+1", r"\frac{1}{2}"], converted_from
+    hits_after = iter_writer_math_objects(doc)
+    assert hits_after[0].starmath == "z = 9" and hits_after[0].source_tex == "x+1", hits_after[0]
+    assert hits_after[1].starmath == current[r"\frac{1}{2}"]
+    assert hits_after[2].starmath == hits_before[2].starmath and hits_after[2].source_tex is None
+
+    # Force rewrites even when the reconversion is identical.
+    with patch("plugin.writer.math.tools.convert_latex_to_starmath", side_effect=lambda _c, tex, *, display_block=False: MathConversionResult(True, current[tex], None)):
+        forced = MathRecompileAll().execute(tctx, force=True)
+    assert (forced["recompiled"], forced["unchanged"]) == (2, 0), forced
 
 
 @native_test
