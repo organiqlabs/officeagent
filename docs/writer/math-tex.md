@@ -590,7 +590,6 @@ The implementation could become an open-ended parser project.
 - [ ] Optional: `"".join` for list `content` in `apply_content`
 - [ ] Phase 3: robustness (partial — aligned TeX + fallback readability done; broader coverage ongoing)
 - [ ] Trim DEBUG logging when stable
-- [ ] TexMaths-inspired legacy interop ([TexMaths feature review](#texmaths-feature-review-porting-candidates))
 
 ## Reviewer checklist
 
@@ -870,7 +869,7 @@ flowchart TB
 | **Persist LaTeX source on insert**         | `SetAttributes` stores `sEqCode` in shape metadata                         | **Done** — preserved in embed `Title` ([Preserving original model TeX](#preserving-original-model-tex-provenance))                                                  | On `insert_writer_math_formula`, write optional `UserDefinedAttributes` / doc property: original TeX + `display_block`. Enables edit rounds without StarMath→TeX guesswork.                     |
 | **Edit selected equation**                 | Select image → Equations macro loads LaTeX                                 | Menu **Insert LaTeX Math...**; one selected formula prefills TeX and **Update** sets `Formula` in place (no second OLE — that crashed LO). Multi-select is refused. | Done for single selection.                                                                                                                                                                      |
 | **Selection → equation** (“Text to LaTeX”) | Help §11: select plain LaTeX in Writer → one-click convert                 | Same conversion path, no selection shortcut                                                                                                                         | Writer menu/MCP: `getSelection()` string → `convert_latex_to_starmath` → insert/replace. Small UX win for power users.                                                                          |
-| **Read legacy TexMaths / OOoLatex**        | `ReadAttributes` supports `TexMathsArgs`, `OOoLatexArgs`, `Title=TexMaths` | No interop with existing academic `.odt`                                                                                                                            | UNO helper + optional tool: detect graphic with TexMaths metadata, return LaTeX to model, offer “convert to native math” (one-shot or batch). Critical for documents that already use TexMaths. |
+| **Read legacy TexMaths / OOoLatex**        | `ReadAttributes` supports `TexMathsArgs`, `OOoLatexArgs`, `Title=TexMaths` | **Done** — `math/legacy_texmaths.py` mirrors `ReadAttributes` (UDA `TexMathsArgs`/`OOoLatexArgs`, then `Title=TexMaths` + `§`-packed `Description`); `math_legacy_list` reports recovered LaTeX and `math_legacy_convert` replaces graphics with native formulas                                                                                                                            | UNO helper + optional tool: detect graphic with TexMaths metadata, return LaTeX to model, offer “convert to native math” (one-shot or batch). Critical for documents that already use TexMaths. |
 
 #### Medium — UX and document features
 
@@ -966,7 +965,6 @@ See also: [Math extraction and edit loops](#math-extraction-and-edit-loops-roadm
 - `[eng S few]` Optional `"".join` instead of `"\n".join` for list `content` in `apply_content`, and trim the DEBUG logging in the math import path. (§ Implementation notes (LibreOffice / Writer))
 - `[feature M few]` Dedicated `get_math_in_range` tool plus replace-in-place edit of an existing formula, targeted by index, bookmark or signature. (§ Math extraction and edit loops (roadmap))
 - `[feature S few]` Convert the current Writer text selection containing LaTeX into a native formula, as a menu action or MCP tool. (§ TexMaths feature review (porting candidates))
-- `[feature M few]` Read legacy TexMaths and OOoLatex images from existing documents and offer to convert them to native math. (§ TexMaths feature review (porting candidates))
 - `[feature M few]` Symbol palette tabs in the Insert LaTeX dialog. (§ TexMaths feature review (porting candidates))
 - `[feature S few]` Equation history list in the LaTeX dialog, stored as an LRU in config instead of the single `last_latex_input`. (§ TexMaths feature review (porting candidates))
 - `[feature M few]` Numbered display equations with automatic caption or sequence field. (§ TexMaths feature review (porting candidates))
