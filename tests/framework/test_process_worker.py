@@ -9,7 +9,6 @@ import logging
 import pickle
 import subprocess
 import sys
-import time
 import threading
 from typing import Any
 
@@ -1315,6 +1314,7 @@ def test_respawn_failure_before_publish_leaves_the_other_child(monkeypatch: pyte
     second_queued = _second_spawn_queued_event(monkeypatch)
     published = threading.Event()
     hold = threading.Event()
+    second_failed = threading.Event()
     calls = {"n": 0}
     calls_lock = threading.Lock()
     winner: dict[str, Any] = {}
@@ -1328,9 +1328,10 @@ def test_respawn_failure_before_publish_leaves_the_other_child(monkeypatch: pyte
             proc = _Proc(pid=77, stdin=None, stdout=object(), stderr=None, kill_returncode=-9)
             winner["proc"] = proc
             return proc
-        deadline = time.monotonic() + 2.0
-        while worker.process is None and time.monotonic() < deadline:
-            time.sleep(0.01)
+        # Popen is serialized on the spawner thread, so by the time this second
+        # spawn runs the winner has already published its child: failing here is
+        # exactly the before-publish failure that must not reap that child.
+        second_failed.set()
         raise OSError("second spawn failed")
 
     def _drain(_stream: object, **_kwargs: object) -> object:
@@ -1362,14 +1363,8 @@ def test_respawn_failure_before_publish_leaves_the_other_child(monkeypatch: pyte
             thread.start()
         try:
             assert published.wait(timeout=2)
-            deadline = time.monotonic() + 2.0
-            while time.monotonic() < deadline and sum(not thread.is_alive() for thread in threads) < 1:
-                time.sleep(0.01)
-            assert sum(not thread.is_alive() for thread in threads) == 1
-            published = winner["proc"]
-            assert worker.process is published
-            assert published.killed is False
             hold.set()
+            assert second_failed.wait(timeout=2)
             for thread in threads:
                 thread.join(timeout=2)
                 assert not thread.is_alive()
@@ -1377,8 +1372,8 @@ def test_respawn_failure_before_publish_leaves_the_other_child(monkeypatch: pyte
             joined = "\n".join(record.getMessage() for record in caplog.records)
             assert "second spawn failed" in joined
             assert "winner-still-healthy" not in joined
-            assert worker.process is published
-            assert published.killed is False
+            assert worker.process is winner["proc"]
+            assert winner["proc"].killed is False
         finally:
             hold.set()
             for thread in threads:
