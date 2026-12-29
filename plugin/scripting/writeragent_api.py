@@ -256,7 +256,7 @@ DOMAIN_TOOLS = {
     "indexes": ["index_add_mark", "index_create", "index_delete_toc_entry", "index_get", "index_insert_toc_entry", "index_list", "index_list_cites", "index_list_toc_entries", "index_refresh_toc_entry", "index_update", "index_update_all"],
     "layers": ["layer_create", "layer_delete", "layer_list", "layer_update"],
     "mail_merge": ["mail_merge_insert_field", "mail_merge_list_fields", "mail_merge_list_sources", "mail_merge_register_source", "mail_merge_run"],
-    "math": ["math_convert_selection", "math_insert", "math_insert_numbered", "math_legacy_convert", "math_legacy_list", "math_list", "math_plot", "math_recompile_all", "math_replace", "math_shape_get", "math_shape_list", "math_shape_update"],
+    "math": ["math_convert_selection", "math_hints_get", "math_hints_set", "math_insert", "math_insert_numbered", "math_legacy_convert", "math_legacy_list", "math_list", "math_plot", "math_recompile_all", "math_replace", "math_shape_get", "math_shape_list", "math_shape_update"],
     "page": [
         "page_get_columns",
         "page_get_header_footer_text",
@@ -484,6 +484,8 @@ TOOL_METHODS = {
     "mail_merge_run": ("mail_merge", "run"),
     "manual_read": ("manual", "read"),
     "math_convert_selection": ("math", "convert_selection"),
+    "math_hints_get": ("math", "hints_get"),
+    "math_hints_set": ("math", "hints_set"),
     "math_insert": ("math", "insert"),
     "math_insert_numbered": ("math", "insert_numbered"),
     "math_legacy_convert": ("math", "legacy_convert"),
@@ -3045,6 +3047,18 @@ class _MathProxy:
             display_block (optional): Force display (own centered paragraph) or inline placement; omitted follows the delimiter style, defaulting to inline.
         """
         return _result(call_host_tool("math_convert_selection", display_block=display_block))
+
+    def hints_get(self) -> _Item:
+        """Read this document's stored math hints (per-document formula guidance such as notation conventions, included in the chat document context). Returns hints=null when none are set. Read-only."""
+        return _result(call_host_tool("math_hints_get"))
+
+    def hints_set(self, hints: str) -> _Item:
+        """Store per-document math hints in document properties (persisted in the file, included in the chat document context for later turns). Hints are guidance for formula authoring in this document, e.g. notation conventions; they are not executed as a LaTeX preamble. Pass empty hints to clear.
+
+        Args:
+            hints (required): Math hints text (max 500 characters); empty string clears stored hints.
+        """
+        return _result(call_host_tool("math_hints_set", hints=hints))
 
     def insert(self, formula_type: str, formula: str, page: int, x: int, y: int) -> _Item:
         """Inserts an editable LibreOffice Math formula on a Draw or Impress page. Use formula_type 'latex' or 'mathml' with the corresponding formula string; position with page, x and y. Size is derived from the formula when possible.

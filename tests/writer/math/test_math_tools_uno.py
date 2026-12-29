@@ -251,7 +251,7 @@ def test_math_hints_persist_and_appear_in_chat_context_uno(ctx: Any, doc: Any) -
             assert cleared == {"status": "ok", "hints": None}, cleared
             assert MathHintsGet().execute(tctx2)["hints"] is None
         finally:
-            doc2.close(True)
+            TestingFactory.close_doc(doc2)
     finally:
         os.unlink(path)
 
