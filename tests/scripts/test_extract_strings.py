@@ -13,7 +13,24 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 
-from scripts.extract_strings import _find_py_files, auto_translate, generate_pot, merge_translations
+from scripts.extract_strings import _find_py_files, _preserve_pot_creation_date, auto_translate, generate_pot, merge_translations
+
+
+def test_preserve_pot_creation_date_when_only_date_changed(tmp_path: Path) -> None:
+    previous = 'msgid ""\nmsgstr ""\n"POT-Creation-Date: 2026-01-01 00:00+0000\\n"\n\nmsgid "Save"\nmsgstr ""\n'
+    pot = tmp_path / "writeragent.pot"
+    pot.write_text(previous.replace("2026-01-01", "2026-12-29"), encoding="utf-8")
+    _preserve_pot_creation_date(pot, previous)
+    assert pot.read_text(encoding="utf-8") == previous
+
+
+def test_preserve_pot_creation_date_skips_real_changes(tmp_path: Path) -> None:
+    previous = 'msgid ""\nmsgstr ""\n"POT-Creation-Date: 2026-01-01 00:00+0000\\n"\n\nmsgid "Save"\nmsgstr ""\n'
+    current = previous.replace("2026-01-01", "2026-12-29").replace('"Save"', '"Open"')
+    pot = tmp_path / "writeragent.pot"
+    pot.write_text(current, encoding="utf-8")
+    _preserve_pot_creation_date(pot, previous)
+    assert pot.read_text(encoding="utf-8") == current
 
 
 def test_find_py_files_includes_stub(tmp_path: Path) -> None:

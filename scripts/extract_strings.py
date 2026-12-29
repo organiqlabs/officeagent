@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -39,6 +40,26 @@ def _find_py_files(dir_path: str | Path, root_path: str | Path = PROJECT_ROOT) -
     return sorted(results)
 
 
+_POT_DATE_RE = re.compile(r'^"POT-Creation-Date:[^"\n]*\\n"$', re.MULTILINE)
+
+
+def _preserve_pot_creation_date(pot_path: Path, previous: str) -> None:
+    """Restore the previous POT-Creation-Date when regeneration changed nothing else.
+
+    xgettext stamps the current time on every run, so an unchanged catalog
+    would otherwise show as modified after every build (``make deploy`` runs
+    this via preview-translations). When the content really changed, the new
+    timestamp stands.
+    """
+    current = pot_path.read_text(encoding="utf-8")
+    if _POT_DATE_RE.sub("", current) != _POT_DATE_RE.sub("", previous):
+        return
+    previous_date = _POT_DATE_RE.search(previous)
+    if previous_date:
+        restored = _POT_DATE_RE.sub(lambda _m: previous_date.group(0), current, count=1)
+        pot_path.write_text(restored, encoding="utf-8")
+
+
 def generate_pot(pot_only: bool = False, root_path: Path = PROJECT_ROOT) -> int:
     """Generate writeragent.pot from Python files, XDL dialogs, and module.yaml."""
     if shutil.which("xgettext") is None:
@@ -52,6 +73,8 @@ def generate_pot(pot_only: bool = False, root_path: Path = PROJECT_ROOT) -> int:
         print("Regenerating translation templates (.pot) without updating .po...")
 
     stub_path = root_path / "plugin" / "xdl_strings.py"
+    pot_path = root_path / "locales" / "writeragent.pot"
+    previous_pot = pot_path.read_text(encoding="utf-8") if pot_path.exists() else None
     list_path: str | None = None
     try:
         extract_xdl_strings.main()
@@ -71,6 +94,8 @@ def generate_pot(pot_only: bool = False, root_path: Path = PROJECT_ROOT) -> int:
         yaml_ret = merge_yaml_into_pot(pot_file)
         if yaml_ret != 0:
             return yaml_ret
+        if previous_pot is not None:
+            _preserve_pot_creation_date(pot_path, previous_pot)
         return 0
     finally:
         if list_path and os.path.exists(list_path):
