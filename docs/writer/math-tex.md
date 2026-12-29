@@ -11,14 +11,14 @@ Canonical design and execution reference for **editable math** in OfficeAgent: H
 | **Phase 0** (spike)        | **Done**                      | MathML → temp `.mml` → LO Math `Formula` → Writer `TextEmbeddedObject`; proven in shipped code + UNO tests.                                                                                                                                                                                                                                              |
 | **Phase 1** (MathML MVP)   | **Done** (core)               | Segmentation, mixed HTML import, inline/display, tests, StarMath `newline` adaptation for Writer embeds (braced lines → `stack`, `<mtable>`/`<mstack>` → `matrix`). Gaps called out in [Phase 1](#phase-1-mathml-mvp) below.                                                                                                                                                                                          |
 | **Phase 2** (TeX fallback) | **Done** (core)               | Delimiters `$…$`, `$$…$$`, `\(...\)`, `\[...\]`; `latex2mathml` → same LO MathML path; mixed scan + precedence in `html_math_segment.py`; `convert_latex_to_starmath` in `math_mml_convert.py`; prompts in `prompts.py` / `apply_content` schema. KaTeX/MathJax `<annotation encoding="application/x-tex">` retry in `convert_mathml_to_starmath` when LibreOffice MathML import fails. |
-| **Phase 3** (robustness)   | **Not started**               | See [Phase 3](#phase-3-robustness-and-quality).                                                                                                                                                                                                                                                                                                          |
+| **Phase 3** (robustness)   | **Partial**                   | See [Phase 3](#phase-3-robustness-and-quality).                                                                                                                                                                                                                                                                                                          |
 | **MathML → LaTeX export**  | **Done** (core)               | StarMath → LO filter `MathML XML (Math)` → vendored **`mathml-to-latex`**; enumerator + splice into `document_to_content` / chat. Not a bit-identical TeX round-trip. In-place editing via `math_replace` (below).                                                                                                                                       |
 | **Chemistry notation**     | **Done** (core)               | mhchem `\ce{...}` subset (elements, digit subscripts, charges, `->`/`=>`/`<->` arrows, `(aq)` states) expanded to plain TeX in `convert_latex_to_starmath` (`expand_chemistry_notation`); unit + UNO covered.                                                                                                                                            |
 | **Math domain tools**      | **Done** (specialized `math`) | `math_list` (StarMath + LaTeX per formula), `math_replace` (in-place Formula edit by index/name), `math_plot` (restricted arithmetic expression sampled into a Writer chart; undefined points skipped).                                                                                                                                                  |
 
 **Shipped modules (OfficeAgent):** `plugin/writer/math/html_math_segment.py` (MathML + TeX segmentation), `plugin/writer/math/math_mml_convert.py` (MathML + LaTeX→MathML→StarMath, OLE insert), `plugin/writer/math/math_mml_export.py` (StarMath→MathML→LaTeX), `plugin/writer/math/latex_dialog.py` (LaTeX dialog); orchestration in `html_import.py` (`html_fragment_contains_mixed_math`, `content_has_markup` TeX patterns), `plugin/writer/math/math_mml_export.py` (`inject_exported_math_tex`); trusted SymPy helpers (`math_run_symbolic` tool, Run Python Script **[Math]**) insert via `plugin/scripting/symbolic.py` (`insert_symbolic_result_into_writer`) → `convert_latex_to_starmath` → `insert_writer_math_formula`; vendored **`latex2mathml`** and **`mathml-to-latex`** via `requirements-vendor.txt` (see `pyproject.toml` dev group for typecheck); tests under `tests/` (including collocated `*_uno.py`); agent context in `AGENTS.md`; model hints in `plugin/framework/prompts.py` (`WRITER_APPLY_DOCUMENT_HTML_RULES`) and `plugin/writer/apply_document_content.py` (`ApplyDocumentContent`).
 
-**Next priorities (pick from):** Phase 3 quality; Phase 1 backlog (test matrix, reviewer examples); optional `"".join` for `apply_content` list `content`; trim DEBUG logging; upstream LO Writer OLE + `newline` rendering; TexMaths-inspired UX/interop ([TexMaths feature review](#texmaths-feature-review-porting-candidates)); dedicated `get_math_in_range` / replace-in-place edit loop.
+**Next priorities (pick from):** remaining Phase 3 polish (broader HTML coverage); Phase 1 backlog (test matrix, reviewer examples); optional `"".join` for `apply_content` list `content`; trim DEBUG logging; upstream LO Writer OLE + `newline` rendering; TexMaths-inspired UX/interop ([TexMaths feature review](#texmaths-feature-review-porting-candidates)); dedicated `get_math_in_range` / replace-in-place edit loop.
 
 ## Problem statement
 
@@ -117,7 +117,7 @@ Ship this in three stages (Phase 0–2 are **complete in code** for core paths; 
 
 1. **Prototype spike** — **done** (validated as part of Phase 1 delivery).
 2. **Phase 1 MVP** — **done** (MathML-aware HTML import; see gaps in the Phase 1 section).
-3. **Phase 2 TeX** — **done** (core delimiter path + tests + prompts); Phase 3 robustness / quality **not done**.
+3. **Phase 2 TeX** — **done** (core delimiter path + tests + prompts); Phase 3 robustness / quality **partial** (aligned-family TeX and readable fallback done; broader coverage ongoing).
 
 This keeps risk low and gives us a natural checkpoint after the hardest technical unknown is resolved.
 
@@ -331,7 +331,7 @@ Delimiters inside HTML markup are prose, not math: the segmenter blanks attribut
 
 ## Phase 3: Robustness and quality
 
-**Status: Not started.**
+**Status: Partial — aligned-family TeX, matrix/stack multiline policy, and readable fallback text done; inline spacing/baseline is LO-native (probed); broader HTML coverage ongoing.**
 
 ### Objective
 
@@ -339,11 +339,11 @@ Improve quality and reduce edge-case regressions after MVP ships.
 
 ### Focus areas
 
-- spacing and baseline behavior for inline formulas
-- better support for matrices and aligned expressions
-- improved fallback messaging
-- better diagnostics in logs
-- broader compatibility across real-world generated HTML
+- spacing and baseline behavior for inline formulas — **probed LO-native**: embeds paint on the text baseline and size to content (fractions taller than flat formulas); surrounding spaces come from the source text, so no padding is added or removed
+- better support for matrices and aligned expressions — **done**: `<mtable>`/`<mstack>` → `matrix{...}`, braced `newline` lines → `stack{...}`, TeX `aligned`/`align`/`gather*` environments → `matrix` (vendor converter has no aligned handling)
+- improved fallback messaging — **done**: failed MathML shows readable source (annotation TeX or tag-stripped text) in `[Math import failed]`, not raw markup; structured `math_objects` reporting unchanged
+- better diagnostics in logs — **done** (existing debug logging + structured attempts)
+- broader compatibility across real-world generated HTML — **ongoing** (KaTeX/MathJax DOM output covered; more producer shapes welcome as fixtures)
 
 ### Acceptance criteria
 
@@ -588,7 +588,7 @@ The implementation could become an open-ended parser project.
 
 - [ ] Phase 1 backlog: full test matrix, reviewer examples
 - [ ] Optional: `"".join` for list `content` in `apply_content`
-- [ ] Phase 3: robustness
+- [ ] Phase 3: robustness (partial — aligned TeX + fallback readability done; broader coverage ongoing)
 - [ ] Trim DEBUG logging when stable
 - [ ] TexMaths-inspired provenance, edit-selected, legacy interop ([TexMaths feature review](#texmaths-feature-review-porting-candidates))
 
@@ -608,7 +608,7 @@ Work **after** Phase 2 (core) should assume:
 - **Done:** MathML-in-HTML → editable Writer formulas via preprocess + LO conversion + `newline` adaptation (`stack` lines, `matrix` tables).
 - **Done (core):** TeX delimiters in the same HTML strings → `latex2mathml` → MathML → same LO path + insertion.
 - **Done:** `<annotation encoding="application/x-tex">` retry on failed MathML import (`extract_tex_annotation` in `math_mml_convert.py`).
-- **Primary backlog:** Phase 3 quality; Phase 1 “Not done yet” polish.
+- **Primary backlog:** remaining Phase 3 polish (broader HTML coverage); Phase 1 “Not done yet” polish.
 - **Architecture rule:** keep preprocessing in front of the StarWriter HTML filter; do not teach the HTML filter math.
 - **Testing rule:** extend matrix rows and tool JSON when adding features.
 - **Fallback rule:** never silently lose formulas (unchanged).
@@ -964,7 +964,7 @@ See also: [Math extraction and edit loops](#math-extraction-and-edit-loops-roadm
 
 ## Open
 
-- `[fidelity L many]` Phase 3 robustness: inline formula spacing and baseline, better matrix and aligned-expression support, clearer fallback messages, and broader real-world HTML coverage. (§ Phase 3: Robustness and quality)
+- `[fidelity L many]` Phase 3 robustness remaining: broader real-world HTML coverage and any spacing/baseline polish beyond LO-native embed painting. Done so far: matrix/stack multiline policy, aligned-family TeX → `matrix`, readable fallback text. (§ Phase 3: Robustness and quality)
 - `[eng S few]` Fill the minimum test matrix gaps: malformed MathML fixture, KaTeX-shaped HTML file fixture, table-with-math, plus an in-repo reviewer example document set. (§ Not done yet (still Phase 1 scope or immediate backlog))
 - `[idea L few]` Upstream fix so LibreOffice Writer renders `newline` in embedded Math objects, removing the need for the adaptation workaround. (§ Current status (read this first))
 - `[eng S few]` Optional `"".join` instead of `"\n".join` for list `content` in `apply_content`, and trim the DEBUG logging in the math import path. (§ Implementation notes (LibreOffice / Writer))
