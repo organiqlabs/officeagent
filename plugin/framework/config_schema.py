@@ -112,7 +112,7 @@ set_manifest_modules(_imported_modules)  # type: ignore[arg-type]
 
 
 # Keys used by populate_combobox_with_lru / update_lru_history (including endpoint-scoped "name@url").
-_LRU_LIST_CONFIG_KEY_PREFIXES: frozenset[str] = frozenset({"model_lru", "prompt_lru", "image_model_lru", "audio_model_lru", "tts_model_lru", "endpoint_lru", "image_base_size_lru", "slash_command_lru"})
+_LRU_LIST_CONFIG_KEY_PREFIXES: frozenset[str] = frozenset({"model_lru", "prompt_lru", "image_model_lru", "audio_model_lru", "tts_model_lru", "endpoint_lru", "image_base_size_lru", "slash_command_lru", "latex_history"})
 
 # Max items kept in any LRU list (model_lru enforces on write).
 LRU_MAX_ITEMS = 10

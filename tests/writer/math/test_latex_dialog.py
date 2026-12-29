@@ -68,6 +68,40 @@ def test_apply_latex_replace_failure_reports_exception_type() -> None:
     assert message == "_EmptyMessageError"
 
 
+def test_apply_latex_records_history_lru_on_insert() -> None:
+    from plugin.writer.math.latex_dialog import _apply_latex_to_writer
+    from plugin.writer.math.math_mml_convert import MathConversionResult
+
+    saved = {}
+    with (
+        patch("plugin.writer.math.latex_dialog.convert_latex_to_starmath", return_value=MathConversionResult(True, "x", None)),
+        patch("plugin.writer.math.latex_dialog.run_writer_mutation_with_optional_review"),
+        patch("plugin.writer.math.latex_dialog.get_config", return_value=["previous"]),
+        patch("plugin.writer.math.latex_dialog.save", side_effect=lambda patch_: saved.update(patch_)),
+    ):
+        ok, _msg = _apply_latex_to_writer(object(), MagicMock(), "x+1", False, None)
+    assert ok
+    assert saved["latex_history"] == ["x+1", "previous"]
+    assert saved["last_latex_input"] == "x+1"
+
+
+def test_apply_latex_history_no_write_when_already_head() -> None:
+    from plugin.writer.math.latex_dialog import _apply_latex_to_writer
+    from plugin.writer.math.math_mml_convert import MathConversionResult
+
+    saved = {}
+    with (
+        patch("plugin.writer.math.latex_dialog.convert_latex_to_starmath", return_value=MathConversionResult(True, "x", None)),
+        patch("plugin.writer.math.latex_dialog.run_writer_mutation_with_optional_review"),
+        patch("plugin.writer.math.latex_dialog.get_config", return_value=["x+1", "previous"]),
+        patch("plugin.writer.math.latex_dialog.save", side_effect=lambda patch_: saved.update(patch_)),
+    ):
+        ok, _msg = _apply_latex_to_writer(object(), MagicMock(), "x+1", False, None)
+    assert ok
+    assert "latex_history" not in saved
+    assert saved["last_latex_input"] == "x+1"
+
+
 def test_apply_latex_insert_undo_unavailable_returns_user_message() -> None:
     from plugin.doc.compound_undo import undo_unavailable_error
     from plugin.writer.math.latex_dialog import _apply_latex_to_writer

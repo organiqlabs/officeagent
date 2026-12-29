@@ -14,6 +14,7 @@ from plugin.framework.uno_listeners import BaseActionListener
 from plugin.framework.uno_context import get_active_document, get_runtime_uid
 from plugin.doc.compound_undo import undo_unavailable_user_text
 from plugin.framework.config import get_config, save
+from plugin.framework.model_lru import next_model_lru_list
 from plugin.framework.errors import ToolExecutionError, best_effort, resolve_exception_message
 from plugin.chatbot.dialogs import get_checkbox_state, get_control_text, load_writeragent_dialog, msgbox, msgbox_with_report
 from plugin.framework.i18n import _
@@ -126,6 +127,12 @@ def _selection_latex_prefill(ctx: Any, doc: Any, last_latex: str) -> tuple[str |
     return (name, "")
 
 
+def _history_patch(latex: str) -> dict[str, Any]:
+    """Config patch recording *latex* at the head of the dialog history LRU (empty when already head)."""
+    history = next_model_lru_list(get_config("latex_history"), latex)
+    return {"latex_history": history} if history is not None else {}
+
+
 def _apply_latex_to_writer(ctx: Any, doc: Any, latex: str, display_block: bool, target_name: str | None) -> tuple[bool, str]:
     """Convert LaTeX and either replace the named embed or insert a new one."""
     conv_res = convert_latex_to_starmath(ctx, latex, display_block=display_block)
@@ -146,7 +153,7 @@ def _apply_latex_to_writer(ctx: Any, doc: Any, latex: str, display_block: bool, 
             # str() of a PyUNO exception is often empty; the detail is in .Message.
             return False, resolve_exception_message(exc)
         msg = _("Formula updated.")
-        save({"last_latex_input": latex})
+        save({"last_latex_input": latex, **_history_patch(latex)})
     else:
         controller = doc.getCurrentController()
         view_cursor = controller.getViewCursor()
@@ -158,7 +165,7 @@ def _apply_latex_to_writer(ctx: Any, doc: Any, latex: str, display_block: bool, 
             if msg is not None:
                 return False, msg
             raise
-        save({"last_latex_input": latex, "last_latex_display_block": display_block})
+        save({"last_latex_input": latex, "last_latex_display_block": display_block, **_history_patch(latex)})
         msg = _("Formula inserted.")
     return True, msg
 
