@@ -73,6 +73,9 @@ def test_export_filter():
     assert export_filter("math", "/x/a.odf", save=True) == "math8"
     assert export_filter("math", "/x/a.mml", save=False) == "MathML XML (Math)"
     assert export_filter("math", "/x/a.pdf", save=False) == "math_pdf_Export"
+    # .sxm deliberately absent: the legacy StarOffice XML (Math) filter fails on this build (probed).
+    err_sxm = export_filter("math", "/x/a.sxm", save=True)
+    assert isinstance(err_sxm, tuple) and err_sxm[0] == "UNKNOWN_FORMAT" and ".sxm" not in err_sxm[1].split("Allowed: ", 1)[1], err_sxm
     # Save/export descriptions build their format lists from the same table; Math must stay listed.
     assert "Math .odf" in DocumentSave.description
     assert "Math .odf, .mml, .pdf" in DocumentExport.description

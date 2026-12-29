@@ -45,6 +45,9 @@ _FILTERS: dict[str, dict[str, str]] = {
     "calc": {"ods": "calc8", "ots": "calc8_template", "xlsx": "Calc MS Excel 2007 XML", "xls": "MS Excel 97", "csv": _CSV_FILTER, "html": "HTML (StarCalc)", "pdf": "calc_pdf_Export"},
     "impress": {"odp": "impress8", "otp": "impress8_template", "pptx": "Impress MS PowerPoint 2007 XML", "ppt": "MS PowerPoint 97", "pdf": "impress_pdf_Export", "png": "impress_png_Export", "jpg": "impress_jpg_Export", "gif": "impress_gif_Export", "svg": "impress_svg_Export"},
     "draw": {"odg": "draw8", "otg": "draw8_template", "pdf": "draw_pdf_Export", "png": "draw_png_Export", "svg": "draw_svg_Export"},
+    # No .sxm row: the legacy "StarOffice XML (Math)" filter is non-functional on LO 26.8.4.1
+    # (storeToURL fails IOException code 26; a hand-crafted .sxm package detects as Text and
+    # loads as UNKNOWN — probed), so it is deliberately not offered.
     "math": {"odf": "math8", "mml": "MathML XML (Math)", "pdf": "math_pdf_Export"},
 }
 

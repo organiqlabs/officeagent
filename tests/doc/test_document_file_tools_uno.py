@@ -723,3 +723,23 @@ def test_document_open_as_template_creates_impress_from_otp_uno(ctx):
             if created is not None:
                 TestingFactory.close_doc(created)
             TestingFactory.close_doc(host)
+
+
+@native_test
+def test_math_sxm_filter_unavailable_uno(ctx):
+    """The legacy StarOffice XML (Math) filter cannot store on this build (IOException code 26, probed LO 26.8.4.1)."""
+    import pytest as _pytest
+
+    from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
+
+    desktop = get_desktop(ctx)
+    doc = load_scratch_document(desktop, "private:factory/smath")
+    assert doc is not None
+    try:
+        doc.Formula = "x + 1"
+        with tempfile.TemporaryDirectory(prefix="wa-sxm-") as tmp_dir:
+            with _pytest.raises(Exception) as excinfo:
+                doc.storeToURL(path_to_file_url(os.path.join(tmp_dir, "formula.sxm")), (create_property_value("FilterName", "StarOffice XML (Math)"), create_property_value("Overwrite", True)))
+            assert "Code:26" in str(excinfo.value), excinfo.value
+    finally:
+        close_scratch_document(doc)
