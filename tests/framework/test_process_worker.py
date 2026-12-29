@@ -1430,8 +1430,13 @@ def test_unpublished_child_that_survives_kill_is_abandoned(monkeypatch: pytest.M
     published = _Proc(pid=1, wait_returncode=0)
     worker.process = published  # type: ignore[assignment]
     loser = _child(_Proc(pid=99, stuck=True, stdin=None, stdout=None, stderr=None), worker_name=worker.worker_name, worker_id=worker.worker_id)
-    assert worker._publish(loser) is not None
-    assert loser.signal_from() is True
+    with caplog.at_level(logging.WARNING, logger="compute_service.worker"):
+        assert worker._publish(loser) is not None
+        assert loser.signal_from() is True
+    abandon_records = [r for r in caplog.records if "still alive after SIGKILL; abandoning" in r.getMessage()]
+    assert len(abandon_records) == 1, caplog.text
+    assert abandon_records[0].levelno == logging.WARNING
+    assert "pid=99" in abandon_records[0].getMessage()
     assert enqueued == [loser.managed]
     assert worker.process is published
     assert published.killed is False
