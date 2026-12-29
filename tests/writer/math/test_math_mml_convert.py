@@ -384,3 +384,18 @@ def test_inline_math_leaves_paragraph_alignment_alone() -> None:
 
     assert len(text.control_chars) == 0
     assert cur.adjust_writes == []
+
+
+class TestMalformedMathML:
+    """Malformed fragments fail gracefully (ok=False), never raise out of the converter."""
+
+    @pytest.mark.parametrize("fragment", ["", "not xml at all", "<math><mi>x</mi>", "<math><mi>x</mrow></math>", "<math></math>", "<math><unknowntag>zzz</unknowntag></math>", "<math><semantics><mrow><mi>x</mi></mrow></semantics>"])
+    def test_malformed_fragments_do_not_raise(self, fragment):
+        res = convert_mathml_to_starmath(object(), fragment)
+        assert not res.ok
+        assert res.starmath is None
+
+    def test_malformed_with_tex_annotation_still_recovers(self):
+        with patch("plugin.writer.math.math_mml_convert._convert_mathml_via_libreoffice", return_value=MathConversionResult(False, None, "broken")) as _via, patch("plugin.writer.math.math_mml_convert.convert_latex_to_starmath", return_value=MathConversionResult(True, "y+1", None)):
+            res = convert_mathml_to_starmath(object(), '<math><broken><annotation encoding="application/x-tex">y+1</annotation></math>')
+        assert res.ok and res.starmath == "y+1"

@@ -351,6 +351,15 @@ class TestMathPlaceholders:
         assert len(segs) == 1 and segs[0].kind == "html"
         assert not html_fragment_contains_mixed_math(html)
 
+    def test_katex_fixture_file_segments(self):
+        from pathlib import Path
+
+        html = Path(__file__).resolve().parents[2] / "fixtures" / "katex-fraction.html"
+        segs = segment_html_with_mixed_math(html.read_text(encoding="utf-8"))
+        tex = [s for s in segs if s.kind == "tex"]
+        assert [s.text for s in tex] == [r"\frac{1}{2}", "x^{2} + 1", r"\frac{1}{2}"], segs
+        assert tex[0].display_block is False and tex[2].display_block is True
+
     def test_katex_html_only_reconstructs_tex(self):
         html = (
             '<p>Before <span class="katex"><span class="katex-html" aria-hidden="true">'
