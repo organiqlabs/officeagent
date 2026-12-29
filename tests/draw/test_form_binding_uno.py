@@ -48,3 +48,41 @@ def test_form_database_binding_on_draw_uno(ctx: Any, doc: Any) -> None:
 @with_native_doc("calc", reuse=False)
 def test_form_database_binding_on_calc_uno(ctx: Any, doc: Any) -> None:
     _round_trip(ctx, doc)
+
+
+@native_test
+@with_native_doc("impress", reuse=False)
+def test_form_extended_database_binding_on_impress_uno(ctx: Any, doc: Any) -> None:
+    """Query options, master/detail links, data-aware flags, and list-box binding round-trip."""
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    created = FormCreateControl().execute(
+        tctx,
+        control="listbox",
+        name="BoundList",
+        data_source_name="Bibliography",
+        command="biblio",
+        command_type="table",
+        data_field="Identifier",
+        filter="id > 3",
+        apply_filter=False,
+        master_fields=["mid"],
+        detail_fields=["did"],
+        input_required=True,
+        list_source=["a", "b"],
+        list_source_type="sql",
+        bound_column=2,
+    )
+    assert created["status"] == "ok", created
+    binding = created["binding"]
+    assert binding["filter"] == "id > 3" and binding["apply_filter"] is False, binding
+    assert binding["master_fields"] == ["mid"] and binding["detail_fields"] == ["did"], binding
+    assert binding["input_required"] is True and binding["list_source"] == ["a", "b"], binding
+    assert binding["list_source_type"] == "sql" and binding["bound_column"] == 2, binding
+
+    listed = FormListControls().execute(tctx)
+    assert listed["controls"][0]["binding"]["list_source"] == ["a", "b"], listed
+
+    cleared = FormEditControl().execute(tctx, name="BoundList", data_source_name="")
+    assert cleared["status"] == "ok", cleared
+    after = cleared.get("binding", {})
+    assert after.get("data_source_name", "") == "" and "filter" not in after and "master_fields" not in after and "list_source" not in after, after

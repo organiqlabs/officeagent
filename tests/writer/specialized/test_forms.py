@@ -1279,7 +1279,6 @@ def test_form_list_controls_reports_extended_binding():
     assert binding["master_fields"] == ["mid"] and binding["detail_fields"] == ["did"], binding
     assert binding["input_required"] is True and binding["list_source"] == ["a", "b"], binding
     assert binding["list_source_type"] == "sql" and binding["bound_column"] == 2, binding
-    assert binding["data_field_property"] == "SelectedItems", binding
 
 
 def test_form_create_control_applies_extended_binding():

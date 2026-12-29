@@ -47,7 +47,7 @@ from plugin.draw.tree import CONTROL_TYPE_MAP, coerce_control_state, control_sna
 from plugin.framework.client.api_config import get_api_config
 from plugin.framework.config import get_config
 from plugin.framework.doc_type import is_calc, is_draw
-from plugin.framework.errors import format_error_payload, make_tool_error, ToolExecutionError, is_disposal, reraise_if_disposed
+from plugin.framework.errors import format_error_payload, make_tool_error, ToolExecutionError, is_disposal, reraise_if_disposed, uno_read
 from plugin.framework.html_stripper import HTML_TAG_RE
 from plugin.framework.i18n import _
 from plugin.framework.queue_executor import main
@@ -284,9 +284,7 @@ def _binding_readback(model: Any) -> dict[str, Any]:
     """Current form-level database binding plus control column (UNO DataField).
 
     Query options, master/detail links, data-aware flags, and list-box binding appear
-    only at non-default values; ``data_field_property`` is informational (read-only UNO
-    property naming the control's bound property) and appears whenever a binding dict
-    is emitted for a control that exposes it.
+    only at non-default values.
     """
     form = _control_parent_form(model)
     raw_type = _read_prop_scalar(form, "CommandType", int)
@@ -317,9 +315,6 @@ def _binding_readback(model: Any) -> dict[str, Any]:
     bound_column = _read_prop_scalar(model, "BoundColumn", int)
     if bound_column is not None and bound_column != 1:
         info["bound_column"] = bound_column
-    data_field_property = _read_prop_scalar(model, "DataFieldProperty", str) or ""
-    if data_field_property:
-        info["data_field_property"] = data_field_property
     return info
 
 
@@ -383,6 +378,19 @@ def _parse_binding_args(doc: Any, kwargs: dict[str, Any], *, require_source: boo
     return binding, None
 
 
+def _has_property(obj: Any, name: str) -> bool:
+    """True when *obj* exposes property *name*; unknown (no property-set info) counts as present.
+
+    Clearing writes use this guard: some hosts' DataForms lack MasterFields/DetailFields
+    (probed absent on Impress), and clearing an absent property must stay a no-op while an
+    explicit set still fails loudly.
+    """
+    info = uno_read(lambda: obj.getPropertySetInfo(), None)
+    if info is None:
+        return True
+    return uno_read(lambda: info.hasPropertyByName(name), False)
+
+
 def _apply_control_binding(model: Any, binding: dict[str, Any]) -> None:
     """Write form-level binding onto the control's parent DataForm and DataField on *model*."""
     form = _control_parent_form(model)
@@ -399,14 +407,20 @@ def _apply_control_binding(model: Any, binding: dict[str, Any]) -> None:
         if "data_field" in binding or clearing_source:
             model.setPropertyValue("DataField", binding.get("data_field", ""))
         for key, uno_name in _BINDING_FORM_STRING_KEYS.items():
-            if key in binding or clearing_source:
-                form.setPropertyValue(uno_name, binding.get(key, ""))
+            if key in binding:
+                form.setPropertyValue(uno_name, binding[key])
+            elif clearing_source and _has_property(form, uno_name):
+                form.setPropertyValue(uno_name, "")
         for key, uno_name in _BINDING_FORM_BOOL_KEYS.items():
-            if key in binding or clearing_source:
-                form.setPropertyValue(uno_name, binding.get(key, True))
+            if key in binding:
+                form.setPropertyValue(uno_name, binding[key])
+            elif clearing_source and _has_property(form, uno_name):
+                form.setPropertyValue(uno_name, True)
         for key, uno_name in _BINDING_FORM_LIST_KEYS.items():
-            if key in binding or clearing_source:
+            if key in binding:
                 uno.invoke(form, "setPropertyValue", cast("Any", (uno_name, uno_any("[]string", tuple(binding.get(key, []))))))
+            elif clearing_source and _has_property(form, uno_name):
+                uno.invoke(form, "setPropertyValue", cast("Any", (uno_name, uno_any("[]string", ()))))
         for key, uno_name in _BINDING_CONTROL_BOOL_KEYS.items():
             if key in binding:
                 model.setPropertyValue(uno_name, binding[key])
@@ -414,8 +428,10 @@ def _apply_control_binding(model: Any, binding: dict[str, Any]) -> None:
             model.setPropertyValue("ListSourceType", _BINDING_LIST_SOURCE_TYPES[binding["list_source_type"]])
         if "bound_column" in binding:
             model.setPropertyValue("BoundColumn", binding["bound_column"])
-        if "list_source" in binding or clearing_source:
+        if "list_source" in binding:
             uno.invoke(model, "setPropertyValue", cast("Any", ("ListSource", uno_any("[]string", tuple(binding.get("list_source", []))))))
+        elif clearing_source and _has_property(model, "ListSource"):
+            uno.invoke(model, "setPropertyValue", cast("Any", ("ListSource", uno_any("[]string", ()))))
     except Exception as exc:
         if is_disposal(exc):
             raise
