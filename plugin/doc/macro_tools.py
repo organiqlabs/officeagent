@@ -99,7 +99,7 @@ class MacroList(ToolBase):
     """List Basic libraries and modules stored in the document."""
 
     name: str | None = "document_macro_list"
-    description: str = "List the Basic libraries and their modules stored in this document (document_macro_list). A fresh document may have no libraries yet. Python document scripts are not listed."
+    description: str = "List the Basic libraries and their modules stored in this document (document_macro_list). A fresh document may have no libraries yet. Python document scripts are document_script_list."
     parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
     tier: str = "core"
     is_mutation: bool | None = False
@@ -124,7 +124,7 @@ class MacroRun(ToolBase):
         "Run a Basic macro stored in this document (library/module/macro, default library Standard). "
         "Requires confirm=true on every call: macros are arbitrary code execution, so without it nothing runs "
         "and the error names the script. Args are JSON scalars; ByRef results return in the `args` field. "
-        "Only document Basic macros run (no application/profile macros, no Python document scripts)."
+        "Only document Basic macros run (no application/profile macros; Python document scripts are document_script_run)."
     )
     parameters: dict[str, Any] | None = {
         "type": "object",

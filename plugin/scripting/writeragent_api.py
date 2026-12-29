@@ -1389,11 +1389,11 @@ class _DocumentProxy:
         return _result(call_host_tool("document_list_open"))
 
     def macro_list(self) -> _Item:
-        """List the Basic libraries and their modules stored in this document (document_macro_list). A fresh document may have no libraries yet. Python document scripts are not listed."""
+        """List the Basic libraries and their modules stored in this document (document_macro_list). A fresh document may have no libraries yet. Python document scripts are document_script_list."""
         return _result(call_host_tool("document_macro_list"))
 
     def macro_run(self, module: str, macro: str, *, library: str = "Standard", args: list[Any] | None = None, confirm: bool = False) -> _Item:
-        """Run a Basic macro stored in this document (library/module/macro, default library Standard). Requires confirm=true on every call: macros are arbitrary code execution, so without it nothing runs and the error names the script. Args are JSON scalars; ByRef results return in the `args` field. Only document Basic macros run (no application/profile macros, no Python document scripts).
+        """Run a Basic macro stored in this document (library/module/macro, default library Standard). Requires confirm=true on every call: macros are arbitrary code execution, so without it nothing runs and the error names the script. Args are JSON scalars; ByRef results return in the `args` field. Only document Basic macros run (no application/profile macros; Python document scripts are document_script_run).
 
         Args:
             module (required): Basic module name holding the macro.
