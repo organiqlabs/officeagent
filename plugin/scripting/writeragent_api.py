@@ -342,7 +342,8 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                       'mail_merge_list_sources',
                       'mail_merge_register_source',
                       'mail_merge_run'],
-    'math': [   'math_insert',
+    'math': [   'math_convert_selection',
+                'math_insert',
                 'math_insert_numbered',
                 'math_legacy_convert',
                 'math_legacy_list',
@@ -614,6 +615,7 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'mail_merge_register_source': ('mail_merge', 'register_source'),
     'mail_merge_run': ('mail_merge', 'run'),
     'manual_read': ('manual', 'read'),
+    'math_convert_selection': ('math', 'convert_selection'),
     'math_insert': ('math', 'insert'),
     'math_insert_numbered': ('math', 'insert_numbered'),
     'math_legacy_convert': ('math', 'legacy_convert'),
@@ -2560,6 +2562,14 @@ manual = _ManualProxy()
 
 class _MathProxy:
     """Proxy for math tools."""
+
+    def convert_selection(self, *, display_block: bool | None = None) -> _Item:
+        """Convert the currently selected plain LaTeX text into a native editable formula in place, replacing the selection (TexMaths 'Text to LaTeX'). Surrounding $...$ / $$...$$ / \\(...\\) / \\[...\\] delimiters are optional and decide inline vs display unless display_block is passed. The selection must be plain text (a selection containing an embedded object is refused).
+
+        Args:
+            display_block (optional): Force display (own centered paragraph) or inline placement; omitted follows the delimiter style, defaulting to inline.
+        """
+        return _result(call_host_tool("math_convert_selection", display_block=display_block))
 
     def insert(self, formula_type: str, formula: str, page: int, x: int, y: int) -> _Item:
         """Inserts an editable LibreOffice Math formula on a Draw or Impress page. Use formula_type 'latex' or 'mathml' with the corresponding formula string; position with page, x and y. Size is derived from the formula when possible.
