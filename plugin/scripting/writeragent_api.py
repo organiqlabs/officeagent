@@ -256,7 +256,23 @@ DOMAIN_TOOLS = {
     "indexes": ["index_add_mark", "index_create", "index_delete_toc_entry", "index_get", "index_insert_toc_entry", "index_list", "index_list_cites", "index_list_toc_entries", "index_refresh_toc_entry", "index_update", "index_update_all"],
     "layers": ["layer_create", "layer_delete", "layer_list", "layer_update"],
     "mail_merge": ["mail_merge_insert_field", "mail_merge_list_fields", "mail_merge_list_sources", "mail_merge_register_source", "mail_merge_run"],
-    "math": ["math_convert_selection", "math_hints_get", "math_hints_set", "math_insert", "math_insert_numbered", "math_legacy_convert", "math_legacy_list", "math_list", "math_plot", "math_recompile_all", "math_replace", "math_shape_get", "math_shape_list", "math_shape_update"],
+    "math": [
+        "math_convert_selection",
+        "math_hints_get",
+        "math_hints_set",
+        "math_insert",
+        "math_insert_numbered",
+        "math_latex_to_image",
+        "math_legacy_convert",
+        "math_legacy_list",
+        "math_list",
+        "math_plot",
+        "math_recompile_all",
+        "math_replace",
+        "math_shape_get",
+        "math_shape_list",
+        "math_shape_update",
+    ],
     "page": [
         "page_get_columns",
         "page_get_header_footer_text",
@@ -488,6 +504,7 @@ TOOL_METHODS = {
     "math_hints_set": ("math", "hints_set"),
     "math_insert": ("math", "insert"),
     "math_insert_numbered": ("math", "insert_numbered"),
+    "math_latex_to_image": ("math", "latex_to_image"),
     "math_legacy_convert": ("math", "legacy_convert"),
     "math_legacy_list": ("math", "legacy_list"),
     "math_list": ("math", "list"),
@@ -3081,6 +3098,17 @@ class _MathProxy:
             side (optional): Which margin the parenthesized number sits at (default 'right'). One of: right, left.
         """
         return _result(call_host_tool("math_insert_numbered", latex=latex, name=name, side=side))
+
+    def latex_to_image(self, latex: str, *, format: str | None = None, dpi: int | None = None, display_block: bool | None = None) -> _Item:
+        """Fallback only: render LaTeX to an SVG or PNG image with an external TeX toolchain (latex + dvisvgm/dvipng) and insert the image at the cursor, for documents the native converter cannot handle. Disabled by default: enable latex_image_fallback_enabled in config and install/configure the binaries first (latex_image_latex_path, latex_image_dvisvgm_path, latex_image_dvipng_path, or PATH lookup).
+
+        Args:
+            latex (required): LaTeX to render, e.g. '\\frac{1}{2}'. Surrounding $ delimiters are stripped.
+            format (optional): Output image format (default 'svg'; png needs dvipng). One of: svg, png.
+            dpi (optional): Rasterization DPI for png format (default 300, range 72-600).
+            display_block (optional): Wrap as display math \\[...\\] instead of inline $...$ (default true).
+        """
+        return _result(call_host_tool("math_latex_to_image", latex=latex, format=format, dpi=dpi, display_block=display_block))
 
     def legacy_convert(self, *, index: int | None = None, name: str | None = None, all: bool | None = None) -> _Item:
         """Convert legacy TexMaths/OOoLatex equation graphics to native editable LibreOffice Math formulas in place: the recovered LaTeX becomes a real formula object at the graphic's anchor (its paragraph placement is kept) and the graphic is removed. Pick one equation by index or graphic name (from math_legacy_list), or set all=true to convert every legacy graphic; per-equation failures leave that graphic untouched and are reported in results.
