@@ -111,6 +111,10 @@ def _selection_latex_prefill(ctx: Any, doc: Any, last_latex: str) -> tuple[str |
         msgbox(ctx, _("Edit LaTeX Math"), _("Could not identify the selected formula. Click in the text, then insert a new formula."))
         return None
     try:
+        # Preserved original TeX prefills verbatim; reconstruction is the fallback.
+        source_tex = math_mml_export.read_math_source_tex(embed)
+        if source_tex:
+            return (name, source_tex)
         starmath = math_mml_export.read_starmath(embed)
         if starmath:
             exported = math_mml_export.convert_starmath_to_latex(ctx, starmath)

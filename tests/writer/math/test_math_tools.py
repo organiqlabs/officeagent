@@ -51,12 +51,12 @@ def test_math_replace_by_index_applies_converted_starmath():
     with (
         patch("plugin.writer.math.tools.iter_writer_math_objects", return_value=hits),
         patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=MathConversionResult(True, "y^2", None)) as conv,
-        patch("plugin.writer.math.tools.replace_writer_math_formula", side_effect=lambda e, s: replaced.append((e, s))),
+        patch("plugin.writer.math.tools.replace_writer_math_formula", side_effect=lambda e, s, *, source_tex=None: replaced.append((e, s, source_tex))),
         patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()),
     ):
         res = MathReplace().execute(_ctx(), index=0, latex="y^2")
     assert res["status"] == "ok", res
-    assert replaced == [(embed, "y^2")]
+    assert replaced == [(embed, "y^2", "y^2")]
     assert conv.call_args.kwargs["display_block"] is True
     assert res["index"] == 0 and res["name"] == "Object1" and res["starmath"] == "y^2"
 

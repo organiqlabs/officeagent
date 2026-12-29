@@ -18,6 +18,7 @@ from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK  # type: ignore
 from plugin.framework.errors import best_effort, reraise_if_disposed, uno_read
 from plugin.framework.uno_context import lo_version_below, supports_service, uno_any
 from plugin.doc.text_helpers import FAILED, DeletionState, TrackedDeletions, get_string_without_tracked_deletions, go_right, iter_elements, iter_portions, textfield_service_name, visible_portions
+from plugin.writer.math.math_mml_convert import read_math_source_tex
 from plugin.writer.math.math_mml_export import OBJECT_REPLACEMENT, has_visible_non_math_text, is_display_formula_paragraph, portion_math_embed, read_starmath
 from .xhtml_fodt_transforms import DELETED_MARK
 from .xhtml_style_postprocess import encode_xhtml_id
@@ -25,15 +26,15 @@ from .xhtml_style_postprocess import encode_xhtml_id
 log = logging.getLogger("writeragent.writer")
 
 
-def record_math_placeholder(records: list[tuple[str, str, bool]], emb: Any, *, display_block: bool) -> str:
+def record_math_placeholder(records: list[tuple[str, str, bool, str | None]], emb: Any, *, display_block: bool) -> str:
     ph = chr(0xE000 + len(records))
-    records.append((ph, read_starmath(emb), display_block))
+    records.append((ph, read_starmath(emb), display_block, read_math_source_tex(emb)))
     return ph
 
 
-def demote_display(records: list[tuple[str, str, bool]], start: int) -> None:
+def demote_display(records: list[tuple[str, str, bool, str | None]], start: int) -> None:
     """Mark recorded formulas from *start* onward as inline (same rule as ``iter_writer_math_objects``)."""
-    records[start:] = [(ph, sm, False) for ph, sm, _d in records[start:]]
+    records[start:] = [(ph, sm, False, src) for ph, sm, _d, src in records[start:]]
 
 
 def portion_field(portion: Any) -> Any:
@@ -1069,7 +1070,7 @@ def iter_nested_texts(doc: Any, text_obj: Any, state: DeletionState) -> Iterator
 
 
 def _copy_visible_portions(
-    para: Any, dest_doc: Any, dest_text: Any, cursor: Any, math_records: list[tuple[str, str, bool]] | None, *, in_cell: bool, state: DeletionState, deletions: TrackedDeletions, src_doc: Any = None, link_getref: bool = True, scratch_batch: ScratchFieldBatch | None = None, allow_display: bool = True
+    para: Any, dest_doc: Any, dest_text: Any, cursor: Any, math_records: list[tuple[str, str, bool, str | None]] | None, *, in_cell: bool, state: DeletionState, deletions: TrackedDeletions, src_doc: Any = None, link_getref: bool = True, scratch_batch: ScratchFieldBatch | None = None, allow_display: bool = True
 ) -> list[tuple[Any, str]]:
     """Copy visible portions of *para* at *cursor*.
 
@@ -1126,7 +1127,7 @@ def _copy_visible_portions(
     return copied
 
 
-def _copy_cell_xtext(src_doc: Any, src_cell: Any, dest_doc: Any, dest_cell: Any, deletions: TrackedDeletions, math_records: list[tuple[str, str, bool]] | None = None, *, mark_struck: bool = False, link_getref: bool = True, scratch_batch: ScratchFieldBatch | None = None) -> None:
+def _copy_cell_xtext(src_doc: Any, src_cell: Any, dest_doc: Any, dest_cell: Any, deletions: TrackedDeletions, math_records: list[tuple[str, str, bool, str | None]] | None = None, *, mark_struck: bool = False, link_getref: bool = True, scratch_batch: ScratchFieldBatch | None = None) -> None:
     """Copy one table cell: text, fields, and graphics.
 
     Only the HTML export scratch copy sets *mark_struck*: page-style clones use
@@ -1372,7 +1373,7 @@ def _apply_table_merges(dest_table: Any, n_rows: int, n_grid_cols: int, x_grid: 
             log.debug("copy_table: merge (%d,%d)-(%d,%d) skipped: %s", r0, c0, r1, c1, exc)
 
 
-def copy_table(src_doc: Any, src_table: Any, dest_doc: Any, dest_text: Any, dest_cursor: Any, deletions: TrackedDeletions, math_records: list[tuple[str, str, bool]] | None, *, mark_struck: bool = False, link_getref: bool = True, scratch_batch: ScratchFieldBatch | None = None) -> None:
+def copy_table(src_doc: Any, src_table: Any, dest_doc: Any, dest_text: Any, dest_cursor: Any, deletions: TrackedDeletions, math_records: list[tuple[str, str, bool, str | None]] | None, *, mark_struck: bool = False, link_getref: bool = True, scratch_batch: ScratchFieldBatch | None = None) -> None:
     """Recreate *src_table* before *dest_cursor* in *dest_text*.
 
     *dest_cursor* must sit in an empty paragraph: Writer puts the table before
@@ -1482,7 +1483,7 @@ def _accepted_blocks(doc: Any, text: Any, deletions: TrackedDeletions) -> list[_
     return blocks
 
 
-def copy_xtext_into_doc(src_doc: Any, src_text: Any, dest_doc: Any, math_records: list[tuple[str, str, bool]] | None = None) -> None:
+def copy_xtext_into_doc(src_doc: Any, src_text: Any, dest_doc: Any, math_records: list[tuple[str, str, bool, str | None]] | None = None) -> None:
     """Copy *src_text* (body, header, footer, cell) into *dest_doc*'s body without
     using a view transferable, leaving out tracked deletions.
 

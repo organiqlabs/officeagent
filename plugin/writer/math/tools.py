@@ -21,7 +21,7 @@ from plugin.framework.i18n import _
 from plugin.writer.specialized_base import ToolWriterMathBase, enum_param
 
 from .math_mml_convert import convert_latex_to_starmath, replace_writer_math_formula
-from .math_mml_export import MathExportBatch, iter_writer_math_objects, lookup_math_embed
+from .math_mml_export import MathExportBatch, MathExportResult, iter_writer_math_objects, lookup_math_embed
 
 if TYPE_CHECKING:
     from plugin.framework.tool import ToolContext
@@ -46,7 +46,8 @@ class MathList(ToolWriterMathBase):
         formulas: list[dict[str, Any]] = []
         with MathExportBatch(_uno_ctx(ctx)) as batch:
             for index, hit in enumerate(hits):
-                converted = batch.convert_starmath_to_latex(hit.starmath)
+                # Preserved original TeX wins over reconstructing from StarMath.
+                converted = MathExportResult(True, hit.source_tex, None) if hit.source_tex else batch.convert_starmath_to_latex(hit.starmath)
                 entry: dict[str, Any] = {"index": index, "name": hit.embed_name, "display_block": hit.display_block, "starmath": hit.starmath, "latex": converted.latex if converted.ok else None}
                 if not converted.ok:
                     entry["latex_error"] = converted.error_message

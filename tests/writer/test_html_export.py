@@ -563,7 +563,7 @@ def test_substitute_math_placeholders_entities_and_fallback():
     p3 = chr(0xE002)
 
     html = f"<p>{p1} and &#xe001; and &#57346;</p>"
-    records = [(p1, "a + b", False), (p2, "x", True), (p3, "bad starmath", False)]
+    records = [(p1, "a + b", False, None), (p2, "x", True, None), (p3, "bad starmath", False, None)]
 
     def fake_convert(self: object, starmath: str | None = None) -> exp.MathExportResult:
         expr = self if starmath is None else starmath

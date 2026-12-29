@@ -13,10 +13,11 @@ from plugin.tests.testing_utils import DisposedException, FakeUnoEnum
 
 
 class _Hit:
-    def __init__(self, display_block: bool = False, embed_name: str | None = None) -> None:
+    def __init__(self, display_block: bool = False, embed_name: str | None = None, source_tex: str | None = None) -> None:
         self.starmath = "a over b"
         self.display_block = display_block
         self.embed_name = embed_name
+        self.source_tex = source_tex
 
 
 def test_convert_mathml_to_latex_fraction() -> None:
@@ -90,6 +91,16 @@ def test_inject_falls_back_to_starmath_when_mathml_fails() -> None:
     with patch.object(exp, "iter_writer_math_objects", return_value=[hit]), patch.object(exp, "convert_mathml_to_latex", return_value=MathExportResult(False, None, "boom")), patch.object(exp.MathExportBatch, "convert_starmath_to_latex", return_value=MathExportResult(True, "y", None)):
         out = inject_math_tex_into_html(object(), object(), html)
     assert "$y$" in out
+
+
+def test_inject_prefers_preserved_source_tex() -> None:
+    from plugin.writer.math import math_mml_export as exp
+
+    html = "<p><math xmlns='http://www.w3.org/1998/Math/MathML'><mi>x</mi></math></p>"
+    hit = _Hit(source_tex=r"\dfrac{1}{2}")
+    with patch.object(exp, "iter_writer_math_objects", return_value=[hit]), patch.object(exp, "convert_mathml_to_latex", return_value=MathExportResult(True, "x", None)):
+        out = inject_math_tex_into_html(object(), object(), html)
+    assert r"$\dfrac{1}{2}$" in out
 
 
 def test_inject_pairs_display_flag_by_wrapper_id() -> None:
@@ -203,11 +214,18 @@ def test_substitute_math_failure_is_not_tex() -> None:
     fake_desktop.loadComponentFromURL.return_value = None
 
     with patch.object(exp, "get_desktop", return_value=fake_desktop):
-        out = exp.substitute_math_placeholders("<p>\ue000</p>", [(chr(0xE000), "x^", False)], object())
+        out = exp.substitute_math_placeholders("<p>\ue000</p>", [(chr(0xE000), "x^", False, None)], object())
     assert "$" not in out
     assert 'data-math-export-error="' in out
     assert 'data-math-export-error="smath_factory_returned_none"' in out
     assert "x^" in out
+
+
+def test_substitute_math_prefers_preserved_source_tex() -> None:
+    from plugin.writer.math import math_mml_export as exp
+
+    out = exp.substitute_math_placeholders("<p>\ue000</p>", [(chr(0xE000), "x^", False, r"\dfrac{1}{2}")], object())
+    assert r"$\dfrac{1}{2}$" in out
 
 
 def test_inject_exported_math_tex_raises_on_disposed_document() -> None:
@@ -288,7 +306,7 @@ def test_inline_math_uses_paren_delimiters_when_dollar_would_fail_segmenter() ->
 
     p1, p2, p3 = chr(0xE000), chr(0xE001), chr(0xE002)
     html = f"<p>value{p1} and {p2}2 and {p3}</p>"
-    records = [(p1, "a^2", False), (p2, "x", False), (p3, "2x", False)]
+    records = [(p1, "a^2", False, None), (p2, "x", False, None), (p3, "2x", False, None)]
 
     with patch.object(exp.MathExportBatch, "convert_starmath_to_latex", side_effect=lambda s: exp.MathExportResult(True, s, None)):
         out = exp.substitute_math_placeholders(html, records, object())

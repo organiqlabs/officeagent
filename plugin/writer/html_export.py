@@ -740,7 +740,7 @@ def _offset_window(start: int, end: int) -> tuple[Callable[[Any], bool], _Window
     return (lambda _el: pos >= end), window
 
 
-def _copy_formula_runs(para: Any, portions: list[tuple[Any, str]], trim_start: int, trim_end: int, temp_doc: Any, temp_text: Any, temp_cursor: Any, math_records: list[tuple[str, str, bool]], *, allow_display: bool = True) -> None:
+def _copy_formula_runs(para: Any, portions: list[tuple[Any, str]], trim_start: int, trim_end: int, temp_doc: Any, temp_text: Any, temp_cursor: Any, math_records: list[tuple[str, str, bool, str | None]], *, allow_display: bool = True) -> None:
     """Copy formula, graphic, and text runs into *temp_text*, recording placeholders."""
     display_block = allow_display and is_display_formula_paragraph(para, portions)
     cur_offset = 0
@@ -844,7 +844,7 @@ def _elements_between(text: Any, start: Any, end: Any) -> Iterator[Any]:
 
 def _copy_window_to_scratch(
     model: Any, temp_doc: Any, elements: Iterable[Any], deletions: TrackedDeletions, state: DeletionState, past_end: Callable[[Any], bool], window: _Window, walk_warnings: list[str] | None
-) -> tuple[list[Any], list[tuple[str, str, bool]], list[xhtml_post.ListParagraphMeta], list[xhtml_heading.HeadingLabel]] | None:
+) -> tuple[list[Any], list[tuple[str, str, bool, str | None]], list[xhtml_post.ListParagraphMeta], list[xhtml_heading.HeadingLabel]] | None:
     """Copy *elements* matching *window* into *temp_doc*.
 
     *elements* and *state* come from the caller. A jump passes the paragraphs from the
@@ -862,7 +862,7 @@ def _copy_window_to_scratch(
     copied_headings: list[xhtml_heading.HeadingLabel] = []
     added_any = False
     copied_ruby = []
-    math_records: list[tuple[str, str, bool]] = []
+    math_records: list[tuple[str, str, bool, str | None]] = []
 
     tables: list[Any] = []
     open_bookmarks: dict[str, Any] = {}
@@ -1906,7 +1906,7 @@ def xtext_to_content(text_obj: Any, model: Any, ctx: Any, *, include_images: boo
         # ok with empty header/footer text.
         raise ToolExecutionError("Could not read the document: no scratch document.")
     try:
-        math_records: list[tuple[str, str, bool]] = []
+        math_records: list[tuple[str, str, bool, str | None]] = []
         range_copy.copy_xtext_into_doc(model, text_obj, temp_doc, math_records=math_records)
         # Live properties, not a walk of the scratch copy: the copy drops a DateTime
         # NumberFormat, and a second inject here would write the attributes twice.

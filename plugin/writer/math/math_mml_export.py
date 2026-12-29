@@ -25,7 +25,7 @@ from plugin.framework.errors import best_effort, reraise_if_disposed, uno_read
 from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
 from plugin.framework.uno_context import create_property_value, get_desktop, uno_same
 from plugin.framework.url_utils import path_to_file_url
-from plugin.writer.math.math_mml_convert import MATH_CLSID, MATH_ROOT_RE, PARA_CENTER, exception_message, math_root
+from plugin.writer.math.math_mml_convert import MATH_CLSID, MATH_ROOT_RE, PARA_CENTER, exception_message, math_root, read_math_source_tex
 from plugin.writer.xhtml_style_postprocess import build_xhtml_id_map
 
 log = logging.getLogger("writeragent.writer")
@@ -60,6 +60,9 @@ class WriterMathHit:
     starmath: str
     display_block: bool
     embed_name: str | None = None
+    # Original TeX preserved on the embed at insert time, when known; export
+    # prefers it over reconstructing TeX from StarMath/MathML.
+    source_tex: str | None = None
     # The live TextEmbeddedObject, for in-place replacement; excluded from
     # equality/repr so hits stay value objects for export comparisons.
     embed: Any = field(default=None, repr=False, compare=False)
@@ -279,9 +282,14 @@ def inject_math_tex_into_html(model: Any, ctx: Any, html: str) -> str:
             if hit is None and order_pairing:
                 hit = hits[index]
             display_block = bool(hit and hit.display_block)
-            res = convert_mathml_to_latex(match.group(0))
-            if not res.ok and hit is not None and hit.starmath:
-                res = batch.convert_starmath_to_latex(hit.starmath)
+            # Preserved original TeX wins: reconstructing from the XHTML
+            # presentation MathML (or StarMath) would lose it.
+            if hit is not None and hit.source_tex:
+                res = MathExportResult(True, hit.source_tex, None)
+            else:
+                res = convert_mathml_to_latex(match.group(0))
+                if not res.ok and hit is not None and hit.starmath:
+                    res = batch.convert_starmath_to_latex(hit.starmath)
             if not res.ok:
                 failures += 1
             if direct_wrapper and wrapper is not None and wrapper.start() >= pos:
@@ -319,14 +327,14 @@ def _replace_math_target(content: str, target: str, res: MathExportResult, starm
         pos = end
 
 
-def substitute_math_placeholders(content: str, math_records: list[tuple[str, str, bool]], ctx: Any) -> str:
+def substitute_math_placeholders(content: str, math_records: list[tuple[str, str, bool, str | None]], ctx: Any) -> str:
     """Replace private-use formula placeholders with delimited TeX."""
     if not math_records or not content:
         return content
 
     with MathExportBatch(ctx) as batch:
-        for placeholder, starmath, display_block in math_records:
-            res = batch.convert_starmath_to_latex(starmath)
+        for placeholder, starmath, display_block, source_tex in math_records:
+            res = MathExportResult(True, source_tex, None) if source_tex else batch.convert_starmath_to_latex(starmath)
             code = ord(placeholder)
             for target in (placeholder, f"&#x{code:x};", f"&#x{code:X};", f"&#{code};"):
                 content = _replace_math_target(content, target, res, starmath, display_block=display_block)
@@ -493,5 +501,5 @@ def _math_hits_in_paragraph(para: Any, state: DeletionState, *, allow_display: b
                 embeds.append(emb)
 
     display_block = allow_display and is_display_formula_paragraph(para, portions)
-    hits = [WriterMathHit(starmath=read_starmath(emb), display_block=display_block, embed_name=math_embed_name(emb), embed=emb) for emb in embeds]
+    hits = [WriterMathHit(starmath=read_starmath(emb), display_block=display_block, embed_name=math_embed_name(emb), source_tex=read_math_source_tex(emb), embed=emb) for emb in embeds]
     return hits, has_visible_non_math_text(portions)
