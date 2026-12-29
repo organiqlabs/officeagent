@@ -61,6 +61,15 @@ def _window_from_desktop(ctx: Any) -> Any | None:
                 ctrl = comp.getCurrentController()
                 if ctrl:
                     win = _container_window(getattr(ctrl, "getFrame", lambda: None)())
+        if win is None:
+            # No current frame/component (panel builds before a document is active):
+            # any open frame's container window carries the same StyleSettings.
+            frames = desktop.getFrames()
+            for i in range(int(frames.getCount())):
+                frame = frames.getByIndex(i)
+                win = _container_window(frame) or getattr(frame, "getComponentWindow", lambda: None)()
+                if win is not None:
+                    break
         return win
     except Exception as e:
         log.debug("get_style_window: ctx/desktop lookup failed: %s", e)

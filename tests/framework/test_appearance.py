@@ -50,6 +50,24 @@ def test_is_dark_chrome_light_when_chrome_and_field_are_light():
     assert appearance.is_dark_chrome(style_window=win) is False
 
 
+def test_is_dark_chrome_finds_window_via_frame_enumeration(monkeypatch):
+    """Ctx-only callers (sidebar icons) must find a window even when Desktop has no current frame."""
+    win = MagicMock()
+    win.StyleSettings.FieldColor = 0xFFFFFF
+    win.StyleSettings.DialogColor = 0x1E1E1E
+    frame = MagicMock()
+    frame.getContainerWindow.return_value = win
+    frames = MagicMock()
+    frames.getCount.return_value = 1
+    frames.getByIndex.return_value = frame
+    desktop = MagicMock()
+    desktop.getCurrentFrame.return_value = None
+    desktop.getCurrentComponent.return_value = None
+    desktop.getFrames.return_value = frames
+    monkeypatch.setattr(appearance, "get_desktop", lambda ctx: desktop)
+    assert appearance.is_dark_chrome(ctx=object()) is True
+
+
 def test_non_int_field_color_uses_fallback_bg():
     win = MagicMock()
     win.StyleSettings.FieldColor = "not-a-color"
