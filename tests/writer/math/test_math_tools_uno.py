@@ -12,7 +12,7 @@ from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer import html_replace
-from plugin.writer.math.tools import MathConvertSelection, MathHintsGet, MathHintsSet, MathInsertNumbered, MathLatexToImage, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace
+from plugin.writer.math.tools import MathConvertSelection, MathDocumentGet, MathDocumentSet, MathHintsGet, MathHintsSet, MathInsertNumbered, MathLatexToImage, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace
 
 
 @native_test
@@ -335,3 +335,35 @@ def test_math_plot_creates_chart_uno(ctx: Any, doc: Any) -> None:
 
     bad = MathPlot().execute(tctx, expression="__import__('os')", x_min=0, x_max=1)
     assert bad["status"] == "error", bad
+
+
+@native_test
+def test_math_document_get_set_round_trip_uno(ctx: Any) -> None:
+    """Standalone Math (.odf) documents: read/set the Formula property through the tools."""
+    from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
+    from plugin.framework.uno_context import get_desktop
+
+    desktop = get_desktop(ctx)
+    assert desktop is not None
+    doc = load_scratch_document(desktop, "private:factory/smath")
+    assert doc is not None
+    try:
+        doc.Formula = "x + 1"
+        tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native", doc_type="math")
+
+        got = MathDocumentGet().execute(tctx)
+        assert got["status"] == "ok" and got["formula"] == "x + 1", got
+
+        set_latex = MathDocumentSet().execute(tctx, latex=r"\frac{1}{2}")
+        assert set_latex["status"] == "ok" and "frac" in set_latex["starmath"], set_latex
+        reread = MathDocumentGet().execute(tctx)
+        assert "frac" in reread["formula"], reread
+        assert doc.Formula == reread["formula"]
+
+        set_raw = MathDocumentSet().execute(tctx, formula="a^2 + b^2 = c^2")
+        assert set_raw["status"] == "ok" and doc.Formula == "a^2 + b^2 = c^2", set_raw
+
+        both = MathDocumentSet().execute(tctx, formula="y", latex="y")
+        assert both["code"] == "INVALID_PARAM" and doc.Formula == "a^2 + b^2 = c^2", both
+    finally:
+        close_scratch_document(doc)
