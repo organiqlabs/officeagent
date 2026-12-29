@@ -12,7 +12,7 @@ from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer import html_replace
-from plugin.writer.math.tools import MathConvertSelection, MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace
+from plugin.writer.math.tools import MathConvertSelection, MathHintsGet, MathHintsSet, MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace
 
 
 @native_test
@@ -217,6 +217,43 @@ def test_math_recompile_all_batch_uno(ctx: Any, doc: Any) -> None:
     with patch("plugin.writer.math.tools.convert_latex_to_starmath", side_effect=lambda _c, tex, *, display_block=False: MathConversionResult(True, current[tex], None)):
         forced = MathRecompileAll().execute(tctx, force=True)
     assert (forced["recompiled"], forced["unchanged"]) == (2, 0), forced
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_hints_persist_and_appear_in_chat_context_uno(ctx: Any, doc: Any) -> None:
+    import os
+    import tempfile
+
+    from plugin.doc.document_helpers import get_document_context_for_chat
+    from plugin.framework.uno_context import create_property_value, get_desktop
+    from plugin.framework.url_utils import path_to_file_url
+
+    doc.getText().setString("Body text.")
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    assert MathHintsGet().execute(tctx)["hints"] is None
+
+    set_res = MathHintsSet().execute(tctx, hints=r"Use \bm{} for bold vectors")
+    assert set_res == {"status": "ok", "hints": r"Use \bm{} for bold vectors"}, set_res
+    context = get_document_context_for_chat(doc, 4000, ctx=ctx)
+    assert r"Document math hints (apply to formulas in this document): Use \bm{} for bold vectors" in context, context
+
+    fd, path = tempfile.mkstemp(suffix=".odt", prefix="hints-test-", dir="/tmp/opencode")
+    os.close(fd)
+    try:
+        doc.storeToURL(path_to_file_url(path), (create_property_value("FilterName", "writer8"), create_property_value("Overwrite", True)))
+        doc2 = get_desktop(ctx).loadComponentFromURL(path_to_file_url(path), "_blank", 0, (create_property_value("Hidden", True),))
+        assert doc2 is not None
+        try:
+            tctx2 = TestingFactory.create_context(doc=doc2, ctx=ctx, env="native")
+            assert MathHintsGet().execute(tctx2)["hints"] == r"Use \bm{} for bold vectors"
+            cleared = MathHintsSet().execute(tctx2, hints="")
+            assert cleared == {"status": "ok", "hints": None}, cleared
+            assert MathHintsGet().execute(tctx2)["hints"] is None
+        finally:
+            doc2.close(True)
+    finally:
+        os.unlink(path)
 
 
 @native_test

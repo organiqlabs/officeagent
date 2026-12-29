@@ -40,6 +40,7 @@ if TYPE_CHECKING:
 
 from plugin.framework import doc_type as _doc_type
 from plugin.doc import text_helpers as _text_helpers
+from plugin.doc.math_hints import read_math_hints
 from plugin.doc.paragraph_search import paragraph_index_for_anchor as _paragraph_index_for_anchor, get_paragraph_ranges as _get_paragraph_ranges
 from plugin.framework.constants import CHAT_DOCUMENT_CONTEXT_MAX_CHARS
 from plugin.framework.errors import ToolExecutionError, UnoObjectError, best_effort, is_disposal, uno_call, uno_read
@@ -166,10 +167,17 @@ def _writer_snapshot(model: Any, body: str) -> str:
 
 
 def _with_math_ole_chat_hint(model: Any, body: str) -> str:
-    """Plain-text excerpts skip Math OLE; point the model at get_content."""
-    if not _writer_has_math_ole(model):
-        return body
-    return body + "\n\nMath formulas are LibreOffice Math objects (OLE), not characters in the excerpt above, so Document length may omit them. Call get_content to read them as TeX."
+    """Append stored math hints and the Math OLE read hint after a Writer excerpt.
+
+    Plain-text excerpts skip Math OLE; point the model at get_content.
+    """
+    suffix = ""
+    hints = read_math_hints(model)
+    if hints:
+        suffix += f"\n\nDocument math hints (apply to formulas in this document): {hints}"
+    if _writer_has_math_ole(model):
+        suffix += "\n\nMath formulas are LibreOffice Math objects (OLE), not characters in the excerpt above, so Document length may omit them. Call get_content to read them as TeX."
+    return body + suffix
 
 
 @main_thread_only

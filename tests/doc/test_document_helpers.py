@@ -525,6 +525,18 @@ def test_get_document_context_for_chat_writer_disposed():
             get_document_context_for_chat(model, 1000, ctx=MagicMock())
 
 
+def test_writer_snapshot_includes_math_hints():
+    from plugin.doc.document_helpers import _with_math_ole_chat_hint
+
+    model = MagicMock()
+    with patch("plugin.doc.document_helpers.read_math_hints", return_value="use \\bm{} for bold vectors"), patch("plugin.doc.document_helpers._writer_has_math_ole", return_value=False):
+        out = _with_math_ole_chat_hint(model, "body")
+    assert out == "body\n\nDocument math hints (apply to formulas in this document): use \\bm{} for bold vectors"
+
+    with patch("plugin.doc.document_helpers.read_math_hints", return_value=None), patch("plugin.doc.document_helpers._writer_has_math_ole", return_value=False):
+        assert _with_math_ole_chat_hint(model, "body") == "body"
+
+
 def test_get_document_context_for_chat_math_returns_formula_source():
     model = MagicMock()
     model.supportsService.side_effect = lambda s: s == "com.sun.star.formula.FormulaDocument"
@@ -965,9 +977,10 @@ def test_writer_context_lists_embedded_object_names():
 
 
 def test_writer_context_without_objects_matches_text_only():
-    empty_out = _writer_ctx_with_page(_fake_draw_page([]))
-    with patch("plugin.doc.document_helpers._writer_objects_section", return_value=""):
-        text_only_out = _writer_ctx_with_page(_fake_draw_page([]))
+    with patch("plugin.doc.document_helpers.read_math_hints", return_value=None):
+        empty_out = _writer_ctx_with_page(_fake_draw_page([]))
+        with patch("plugin.doc.document_helpers._writer_objects_section", return_value=""):
+            text_only_out = _writer_ctx_with_page(_fake_draw_page([]))
     assert empty_out == text_only_out
 
 
