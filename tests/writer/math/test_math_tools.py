@@ -14,7 +14,7 @@ import pytest
 from plugin.writer.math.legacy_texmaths import LegacyGraphicHit, LegacyTexMath
 from plugin.writer.math.math_mml_convert import MathConversionResult
 from plugin.writer.math.math_mml_export import MathExportResult, WriterMathHit
-from plugin.writer.math.tools import MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathReplace, _page_text_width_hmm, _plot_points, _sequence_master
+from plugin.writer.math.tools import MathConvertSelection, MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathReplace, _page_text_width_hmm, _plot_points, _sequence_master, _strip_tex_delimiters
 
 
 def _ctx():
@@ -128,6 +128,92 @@ def test_page_text_width_from_cursor_page_style():
     doc = SimpleNamespace(getStyleFamilies=lambda: SimpleNamespace(getByName=lambda name: styles))
     cursor = SimpleNamespace(getPropertyValue=lambda key: "Standard")
     assert _page_text_width_hmm(doc, cursor) == 17590
+
+
+class _FakeSelCursor:
+    def __init__(self):
+        self.cleared = 0
+
+    def setString(self, value):
+        assert value == ""
+        self.cleared += 1
+
+
+class _FakeSelText:
+    def __init__(self, cursor):
+        self._cursor = cursor
+
+    def createTextCursorByRange(self, _rng):
+        return self._cursor
+
+
+def _sel_range(text_value, cursor=None):
+    cursor = cursor if cursor is not None else _FakeSelCursor()
+    fake_text = _FakeSelText(cursor)
+    return SimpleNamespace(getString=lambda: text_value, getText=lambda: fake_text), cursor
+
+
+def test_strip_tex_delimiters():
+    assert _strip_tex_delimiters("x+1") == ("x+1", None)
+    assert _strip_tex_delimiters("$x+1$") == ("x+1", False)
+    assert _strip_tex_delimiters("$$x+1$$") == ("x+1", True)
+    assert _strip_tex_delimiters(r"\[x+1\]") == ("x+1", True)
+    assert _strip_tex_delimiters(r"\(x+1\)") == ("x+1", False)
+    assert _strip_tex_delimiters("  $x+1$  ") == ("x+1", False)
+
+
+def test_math_convert_selection_inline_and_display():
+    for selected, kwargs, exp_display, exp_source in (
+        ("x+1", {}, False, "x+1"),
+        ("$$x+1$$", {}, True, "x+1"),
+        ("$$x+1$$", {"display_block": False}, False, "x+1"),
+        (r"\(\frac{1}{2}\)", {"display_block": True}, True, r"\frac{1}{2}"),
+    ):
+        rng, cursor = _sel_range(selected)
+        with (
+            patch("plugin.writer.target_resolver.require_selection_range", return_value=rng),
+            patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=MathConversionResult(True, "s", None)) as conv,
+            patch("plugin.writer.math.tools.insert_writer_math_formula") as mock_insert,
+            patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()),
+        ):
+            res = MathConvertSelection().execute(_ctx(), **kwargs)
+        assert res["status"] == "ok" and res["display_block"] is exp_display, (selected, res)
+        assert mock_insert.call_args.kwargs["source_tex"] == exp_source
+        assert mock_insert.call_args.kwargs["display_block"] is exp_display
+        assert conv.call_args.kwargs["display_block"] is exp_display
+        assert cursor.cleared == 1
+
+
+def test_math_convert_selection_rejections_preserve_selection():
+    from plugin.framework.errors import ToolExecutionError
+
+    ok_conv = MathConversionResult(True, "s", None)
+    for selected, code in (("", "EMPTY_SELECTION"), ("  ", "EMPTY_SELECTION"), ("a\ufffcb", "SELECTION_HAS_OBJECT")):
+        rng, cursor = _sel_range(selected)
+        with (
+            patch("plugin.writer.target_resolver.require_selection_range", return_value=rng),
+            patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=ok_conv) as conv,
+            patch("plugin.writer.math.tools.insert_writer_math_formula") as mock_insert,
+        ):
+            res = MathConvertSelection().execute(_ctx())
+        assert res["code"] == code, res
+        assert cursor.cleared == 0
+        conv.assert_not_called()
+        mock_insert.assert_not_called()
+
+    rng, cursor = _sel_range("x^{")
+    with (
+        patch("plugin.writer.target_resolver.require_selection_range", return_value=rng),
+        patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=MathConversionResult(False, None, "bad tex")),
+        patch("plugin.writer.math.tools.insert_writer_math_formula") as mock_insert,
+    ):
+        res = MathConvertSelection().execute(_ctx())
+    assert res["code"] == "MATH_CONVERSION_FAILED" and cursor.cleared == 0, res
+    mock_insert.assert_not_called()
+
+    with patch("plugin.writer.target_resolver.require_selection_range", side_effect=ToolExecutionError("No text cursor is available")):
+        res = MathConvertSelection().execute(_ctx())
+    assert res["code"] == "NO_SELECTION", res
 
 
 def test_math_replace_requires_exactly_one_selector():

@@ -20,14 +20,14 @@ import uno
 
 from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
-from plugin.framework.errors import uno_read
+from plugin.framework.errors import ToolExecutionError, uno_read
 from plugin.framework.i18n import _
 from plugin.writer.host_para_props import set_para_props
 from plugin.writer.specialized_base import ToolWriterMathBase, enum_param
 
 from .legacy_texmaths import convert_legacy_graphic, iter_legacy_tex_graphics
 from .math_mml_convert import convert_latex_to_starmath, insert_writer_math_formula, replace_writer_math_formula
-from .math_mml_export import MathExportBatch, MathExportResult, iter_writer_math_objects, lookup_math_embed
+from .math_mml_export import OBJECT_REPLACEMENT, MathExportBatch, MathExportResult, iter_writer_math_objects, lookup_math_embed
 
 if TYPE_CHECKING:
     from plugin.framework.tool import ToolContext
@@ -311,6 +311,57 @@ class MathInsertNumbered(ToolWriterMathBase):
         presented = uno_read(lambda: str(field.CurrentPresentation or "").strip(), "") if field is not None else ""
         number = int(presented) if presented.isdigit() else None
         return {"status": "ok", "name": seq_name, "number": number, "starmath": converted.starmath}
+
+
+def _strip_tex_delimiters(text: str) -> tuple[str, bool | None]:
+    """Strip one surrounding TeX delimiter pair; return ``(inner, display)`` with display None if bare."""
+    stripped = text.strip()
+    for opener, closer, display in (("$$", "$$", True), (r"\[", r"\]", True), ("$", "$", False), (r"\(", r"\)", False)):
+        if stripped.startswith(opener) and stripped.endswith(closer) and len(stripped) > len(opener) + len(closer):
+            return stripped[len(opener) : len(stripped) - len(closer)].strip(), display
+    return stripped, None
+
+
+class MathConvertSelection(ToolWriterMathBase):
+    """Convert the current Writer text selection containing LaTeX into a native formula."""
+
+    name: str | None = "math_convert_selection"
+    is_mutation: bool | None = True
+    description: str = "Convert the currently selected plain LaTeX text into a native editable formula in place, replacing the selection (TexMaths 'Text to LaTeX'). Surrounding $...$ / $$...$$ / \\(...\\) / \\[...\\] delimiters are optional and decide inline vs display unless display_block is passed. The selection must be plain text (a selection containing an embedded object is refused)."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {
+            "display_block": {"type": "boolean", "description": "Force display (own centered paragraph) or inline placement; omitted follows the delimiter style, defaulting to inline."},
+        },
+        "required": [],
+    }
+    uno_services: list[str] | None = [TEXT_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        from plugin.writer.target_resolver import require_selection_range
+
+        try:
+            rng = require_selection_range(ctx)
+        except ToolExecutionError as exc:
+            return self._tool_error(str(exc), code="NO_SELECTION")
+        selected = uno_read(lambda: str(rng.getString() or ""), "")
+        if OBJECT_REPLACEMENT in selected:
+            return self._tool_error("The selection contains an embedded object; select plain LaTeX text only.", code="SELECTION_HAS_OBJECT")
+        latex, delim_display = _strip_tex_delimiters(selected)
+        if not latex:
+            return self._tool_error("The selection is empty; select LaTeX text first, then convert it.", code="EMPTY_SELECTION")
+        display_block = kwargs.get("display_block")
+        if display_block is None:
+            display_block = bool(delim_display)
+        converted = convert_latex_to_starmath(_uno_ctx(ctx), latex, display_block=bool(display_block))
+        if not converted.ok or not converted.starmath:
+            return self._tool_error("Could not convert the selected LaTeX to a Writer formula: %s" % (converted.error_message or "conversion_failed"), code="MATH_CONVERSION_FAILED")
+        text = rng.getText()
+        cursor = text.createTextCursorByRange(rng)
+        with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Convert selected LaTeX to formula")):
+            cursor.setString("")
+            insert_writer_math_formula(ctx.doc, cursor, converted.starmath, display_block=bool(display_block), source_tex=latex)
+        return {"status": "ok", "display_block": bool(display_block), "starmath": converted.starmath, "replaced_chars": len(selected)}
 
 
 _PLOT_FUNCS: dict[str, Any] = {"sqrt": math.sqrt, "abs": abs, "exp": math.exp, "log": math.log, "sin": math.sin, "cos": math.cos, "tan": math.tan}
