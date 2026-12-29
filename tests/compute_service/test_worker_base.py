@@ -586,7 +586,7 @@ def test_run_worker_stdio_loop_catches_base_exception(monkeypatch: pytest.Monkey
     assert res2["id"] == "req-normal"
 
 
-def test_reaper_survives_tick_exception() -> None:
+def test_reaper_survives_tick_exception(caplog: pytest.LogCaptureFixture) -> None:
     """One bad eviction tick must not kill the reaper.
 
     Otherwise an unhandled OSError from is_alive() or join ends the daemon,
@@ -603,8 +603,13 @@ def test_reaper_survives_tick_exception() -> None:
         second.set()
 
     try:
-        pool._start_reaper("test-reaper", 0.02, tick)
-        assert second.wait(timeout=2.0)
+        with caplog.at_level(logging.ERROR, logger="compute_service.worker"):
+            pool._start_reaper("test-reaper", 0.02, tick)
+            assert second.wait(timeout=2.0)
+        tick_records = [r for r in caplog.records if "Reaper test-reaper tick failed" in r.getMessage()]
+        assert len(tick_records) == 1, caplog.text
+        assert tick_records[0].exc_info is not None and tick_records[0].exc_info[0] is OSError
+        assert "tick failed" in caplog.text
         assert calls["n"] >= 2
     finally:
         pool.shutdown()
