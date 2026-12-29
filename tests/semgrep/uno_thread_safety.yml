@@ -48,7 +48,7 @@ rules:
           - pattern: $X
       - patterns:
           - pattern-inside: |
-              def _notify_thread_violation(...):
+              def notify_thread_violation(...):
                 ...
           - pattern: $X
     pattern-sinks:

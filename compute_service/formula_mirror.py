@@ -804,7 +804,7 @@ class GeometricSessionManager:
             envelope = self._call_execute(code=code, data_json=data_json, session_id=session.session_id, init_script=init_script, deadline=Deadline(float(cell_timeout)), reset_to_init=use_reset_to_init)
             has_worker_reply = envelope.get("result_json") is not None
             unrun = not has_worker_reply and envelope.get("code") in _UNRUN_CODES
-            # Only a worker reply proves the worker applied reset_to_init (formula_worker._handle_request
+            # Only a worker reply proves the worker applied reset_to_init (formula_worker.handle_request
             # applies it before any validation). A host error with no reply leaves it armed for the next cell.
             if has_worker_reply:
                 need_reset_to_init = False

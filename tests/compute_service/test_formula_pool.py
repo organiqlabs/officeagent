@@ -133,10 +133,10 @@ def test_shutdown_clears_sessions(monkeypatch: pytest.MonkeyPatch) -> None:
 class TestFormulaPoolSupervisor:
     def test_reset_session_succeeds(self) -> None:
         """Verify reset_session succeeds cleanly."""
-        from compute_service.formula_worker import _handle_request
+        from compute_service.formula_worker import handle_request
 
         sid = "clean-reset-session"
-        res = _handle_request({"action": "reset_session", "session_id": sid})
+        res = handle_request({"action": "reset_session", "session_id": sid})
         assert res.get("status") == "ok"
 
     def test_execute_payload_carries_image_formats_and_calc_settings(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -879,16 +879,16 @@ class TestFormulaPoolSupervisor:
 
     def test_worker_ignores_data_field(self) -> None:
         """data is not a payload field; the child reads only data_json."""
-        from compute_service.formula_worker import _handle_request
+        from compute_service.formula_worker import handle_request
 
-        plain = decode_result_json(_handle_request({"id": "data-field", "code": "result = data", "data": [1, 2, 3]}))
+        plain = decode_result_json(handle_request({"id": "data-field", "code": "result = data", "data": [1, 2, 3]}))
         assert plain.get("status") == "ok"
         assert plain.get("result") is None
 
     def test_worker_error_omits_traceback(self) -> None:
-        from compute_service.formula_worker import _handle_request
+        from compute_service.formula_worker import handle_request
 
-        res = _handle_request({"id": "bad-json", "code": "result = 1", "wire": "json_forward", "data_json": b"not-json"})
+        res = handle_request({"id": "bad-json", "code": "result = 1", "wire": "json_forward", "data_json": b"not-json"})
         raw = res.get("result_json")
         assert isinstance(raw, (bytes, bytearray))
         body = json.loads(bytes(raw))
@@ -2284,15 +2284,15 @@ def test_execute_sends_expect_namespace_only_for_existing_row(monkeypatch: pytes
 
 def test_check_dependencies_does_not_import_packages(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     """The worker check finds packages without importing them (no import cost at startup)."""
-    from compute_service.formula_worker import _handle_request
+    from compute_service.formula_worker import handle_request
 
     (tmp_path / "wa_dep_probe_xyz.py").write_text("raise RuntimeError('check_dependencies must not import')\n", encoding="utf-8")
     monkeypatch.syspath_prepend(str(tmp_path))
-    res = _handle_request({"id": "deps-1", "action": "check_dependencies", "packages": ["wa_dep_probe_xyz"]})
+    res = handle_request({"id": "deps-1", "action": "check_dependencies", "packages": ["wa_dep_probe_xyz"]})
     assert res == {"id": "deps-1", "status": "ok"}
     assert "wa_dep_probe_xyz" not in sys.modules
 
-    missing = _handle_request({"id": "deps-2", "action": "check_dependencies", "packages": ["nonexistent_pkg_xyz_12345", "nonexistent_parent_xyz.child"]})
+    missing = handle_request({"id": "deps-2", "action": "check_dependencies", "packages": ["nonexistent_pkg_xyz_12345", "nonexistent_parent_xyz.child"]})
     assert missing["code"] == "MISSING_DEPENDENCIES"
     assert missing["missing"] == ["nonexistent_pkg_xyz_12345", "nonexistent_parent_xyz.child"]
 

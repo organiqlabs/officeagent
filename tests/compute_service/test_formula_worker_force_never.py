@@ -8,13 +8,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from compute_service.formula_worker import _handle_request
+from compute_service.formula_worker import handle_request
 from plugin.scripting.payload_codec import is_split_grid
 import pytest
 
 
 def _execute_code(code: str) -> dict[str, Any]:
-    env = _handle_request({"code": code})
+    env = handle_request({"code": code})
     return json.loads(env["result_json"])
 
 
@@ -134,5 +134,5 @@ result = pd.Series([i * 1.5 for i in range(200)])
 
 
 def test_calc_settings_reach_the_helpers() -> None:
-    env = _handle_request({"code": "result = calc.year(0)", "calc_settings": {"null_date": [1904, 1, 1]}})
+    env = handle_request({"code": "result = calc.year(0)", "calc_settings": {"null_date": [1904, 1, 1]}})
     assert json.loads(env["result_json"])["result"] == 1904

@@ -336,7 +336,7 @@ class FormulaProcessPool(BaseProcessPool):
         the remaining budget rounded up, and the host waits alarm + grace so
         the alarm, not a SIGKILL, ends a long cell. The worker stamps
         ``session_reset`` into the envelope and body when ``expect_namespace``
-        is set and it created the namespace (`formula_worker._handle_request`, the `json_forward_envelope` call).
+        is set and it created the namespace (`formula_worker.handle_request`, the `json_forward_envelope` call).
         """
         child_alarm = math.ceil(clock.run_for())
         payload["timeout_sec"] = child_alarm

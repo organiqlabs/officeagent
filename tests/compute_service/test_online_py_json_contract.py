@@ -15,7 +15,7 @@ import json
 import sys
 from typing import Any
 
-from compute_service.formula_worker import _handle_request
+from compute_service.formula_worker import handle_request
 from compute_service.json_egress import normalize_execute_response, to_dumb_json_value
 from compute_service.json_forward import json_forward_envelope, parse_execute_request
 from plugin.scripting.venv.to_wire import to_wire
@@ -26,7 +26,7 @@ def _execute_code(code: str, *, data: Any = None) -> dict[str, Any]:
     req: dict[str, Any] = {"code": code}
     if data is not None:
         req["data_json"] = json.dumps(data, allow_nan=False).encode("utf-8")
-    env = _handle_request(req)
+    env = handle_request(req)
     return json.loads(env["result_json"])
 
 
@@ -144,7 +144,7 @@ class TestOnlinePyJsonContract:
         req: dict[str, Any] = {"code": ("import matplotlib.pyplot as plt\nfig, ax = plt.subplots()\nax.plot([0, 1], [0, 1])\nresult = fig")}
         if formats is not None:
             req["image_formats"] = formats
-        out = json.loads(_handle_request(req)["result_json"])
+        out = json.loads(handle_request(req)["result_json"])
         assert out["status"] == "ok", out
         images = out.get("images") or []
         assert len(images) == 1
@@ -156,7 +156,7 @@ class TestOnlinePyJsonContract:
 
     def test_formula_worker_wide_figure_stays_within_pixel_area(self) -> None:
         req = {"code": ("import matplotlib.pyplot as plt\nfig, ax = plt.subplots(figsize=(40, 10))\nax.plot([0, 1], [0, 1])\nresult = fig"), "image_formats": ["png"]}
-        out = json.loads(_handle_request(req)["result_json"])
+        out = json.loads(handle_request(req)["result_json"])
         assert out["status"] == "ok", out
         raw = base64.b64decode(out["images"][0]["data_b64"])
         assert raw.startswith(b"\x89PNG\r\n\x1a\n")
@@ -178,7 +178,7 @@ class TestOnlinePyJsonContract:
         assert parts.req_id == "py-test-1"
         assert parts.code is not None
         assert parts.data_json is not None
-        env = _handle_request({"id": parts.req_id, "code": parts.code, "data_json": parts.data_json})
+        env = handle_request({"id": parts.req_id, "code": parts.code, "data_json": parts.data_json})
         out = json.loads(env["result_json"])
         assert out["id"] == "py-test-1"
         assert out["status"] == "ok"
@@ -278,7 +278,7 @@ class TestOnlinePyJsonContract:
 
     @pytest.mark.skipif(sys.platform == "win32", reason="SIGALRM timeout path is Unix-only; the thread-pool fallback may win the race and carry no frames")
     def test_timeout_traceback_on_wire(self) -> None:
-        env = _handle_request({"code": "def spin():\n    while True:\n        pass\n\nspin()", "timeout_sec": 1})
+        env = handle_request({"code": "def spin():\n    while True:\n        pass\n\nspin()", "timeout_sec": 1})
         out = json.loads(env["result_json"])
         assert out["status"] == "error"
         tb = out.get("traceback", "")

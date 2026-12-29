@@ -14,9 +14,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 # Static yellow roots (sync host / bridge dispatch). Add a new sync UNO
-# entry point here only. Note that _notify_thread_violation is included
+# entry point here only. Note that notify_thread_violation is included
 # for the #402 deadlock even though it does not enter sync_host_dispatch().
-SYNC_HOST_ENTRYPOINTS: frozenset[str] = frozenset({"execute_python_addin", "_execute_python_addin_impl", "execute_prompt_addin", "py", "python", "prompt", "_notify_thread_violation"})
+SYNC_HOST_ENTRYPOINTS: frozenset[str] = frozenset({"execute_python_addin", "_execute_python_addin_impl", "execute_prompt_addin", "py", "python", "prompt", "notify_thread_violation"})
 
 _TOKEN = "__SYNC_HOST_ENTRYPOINT_REGEX__"
 

@@ -108,7 +108,7 @@ def test_assert_raises_when_guard_on_from_bg(monkeypatch):
     with tg._violation_ui_lock:
         tg._violation_dialog_open = False
     try:
-        with patch.object(tg, "_notify_thread_violation") as notify:
+        with patch.object(tg, "notify_thread_violation") as notify:
             with pytest.raises(RuntimeError) as exc_info:
                 tg.assert_main_thread("uno_context.get_desktop")
             notify.assert_called_once()
@@ -434,7 +434,7 @@ def test_notify_skipped_under_test_inline():
 
     with patch.object(main, "post", fake_post):
         with patch.object(tg.log, "error") as mock_log_err:
-            tg._notify_thread_violation("test violation")
+            tg.notify_thread_violation("test violation")
             mock_log_err.assert_called_once_with("test violation", stack_info=True)
     assert posts == []
     with tg._violation_ui_lock:
@@ -455,7 +455,7 @@ def test_notify_skips_when_async_callback_not_ready(monkeypatch):
 
     try:
         with patch("plugin.framework.queue_executor.main.call", fake_execute):
-            tg._notify_thread_violation("during async callback init")
+            tg.notify_thread_violation("during async callback init")
         assert posts == []
         with tg._violation_ui_lock:
             assert tg._violation_dialog_open is False
@@ -476,8 +476,8 @@ def test_notify_dedupes_per_thread(monkeypatch):
         posts.append(fn)
 
     with patch("plugin.framework.queue_executor.main.post", fake_post):
-        tg._notify_thread_violation("first")
-        tg._notify_thread_violation("second")
+        tg.notify_thread_violation("first")
+        tg.notify_thread_violation("second")
     assert len(posts) == 1
     with tg._violation_ui_lock:
         tg._violation_dialog_open = False
@@ -501,13 +501,13 @@ def test_notify_one_dialog_across_threads(monkeypatch):
         with patch("plugin.framework.queue_executor.main.post", fake_post):
             with patch("plugin.chatbot.dialogs.msgbox_with_report"):
                 with patch("plugin.framework.uno_context.get_ctx"):
-                    tg._notify_thread_violation("thread 11")
+                    tg.notify_thread_violation("thread 11")
                     cur_ident = 22
-                    tg._notify_thread_violation("thread 22")
+                    tg.notify_thread_violation("thread 22")
                     assert len(posts) == 1
                     posts[0]()
                     cur_ident = 33
-                    tg._notify_thread_violation("thread 33")
+                    tg.notify_thread_violation("thread 33")
                     assert len(posts) == 2
     finally:
         with tg._violation_ui_lock:
@@ -655,7 +655,7 @@ def test_violation_popup_is_unscoped(monkeypatch):
     try:
         token = _current_send_cancellation.set(SendCancellation())
         with patch("plugin.framework.queue_executor.main.post", side_effect=fake_post):
-            tg._notify_thread_violation("test violation")
+            tg.notify_thread_violation("test violation")
         assert len(captured_kwargs) == 1
         assert "bound_scope" in captured_kwargs[0]
         assert captured_kwargs[0]["bound_scope"] is None
@@ -688,7 +688,7 @@ def test_stop_does_not_drop_violation_popup(monkeypatch):
 
         with patch("plugin.chatbot.dialogs.msgbox_with_report", side_effect=lambda *args, **kwargs: msgbox_calls.append(args)):
             with patch("plugin.framework.uno_context.get_ctx", return_value=MagicMock()):
-                tg._notify_thread_violation("test stop violation")
+                tg.notify_thread_violation("test stop violation")
                 assert main.pending_work_count() == 1
                 with main._work_queue.mutex:
                     queued = main._work_queue.queue[0]
