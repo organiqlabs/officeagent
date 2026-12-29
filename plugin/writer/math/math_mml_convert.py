@@ -94,27 +94,76 @@ def exception_message(exc: Exception) -> str:
     return f"{name}: {text}" if text else name
 
 
-def collapse_starmath_newline_tokens_for_writer_embed(starmath: str) -> str:
-    """Remove StarMath ``newline`` keywords so Writer can paint the formula.
+_NEWLINE_WORD_RE = re.compile(r"\bnewline\b")
+
+
+def _adapt_newline_rows(s: str) -> str:
+    """Rewrite one brace level's ``newline`` row separators as a StarMath ``stack``.
+
+    Braced groups are adapted recursively first, so a ``newline`` inside a
+    sub-expression (a fraction numerator, say) stacks within its own braces
+    instead of breaking out of them. Empty rows are dropped; a level left
+    with a single row is returned braced-group-for-braced-group unchanged.
+    """
+    # Walk atoms: plain text runs (split on newline) and whole braced groups.
+    rows: list[list[str]] = [[]]
+    i = 0
+    text_start = 0
+    while i < len(s):
+        if s[i] == "{":
+            depth = 0
+            j = i
+            while j < len(s):
+                if s[j] == "{":
+                    depth += 1
+                elif s[j] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j += 1
+            if j >= len(s):
+                break  # unbalanced "{": the rest stays one text run
+            for k, part in enumerate(_NEWLINE_WORD_RE.split(s[text_start:i])):
+                if k:
+                    rows.append([])
+                rows[-1].append(part)
+            rows[-1].append("{" + _adapt_newline_rows(s[i + 1 : j]) + "}")
+            i = j + 1
+            text_start = i
+        else:
+            i += 1
+    for k, part in enumerate(_NEWLINE_WORD_RE.split(s[text_start:])):
+        if k:
+            rows.append([])
+        rows[-1].append(part)
+    row_texts = [r for r in ("".join(parts).strip() for parts in rows) if r]
+    if len(row_texts) <= 1:
+        return "".join("".join(parts) for parts in rows)
+    return "stack { " + " # ".join(row_texts) + " }"
+
+
+def adapt_starmath_for_writer_embed(starmath: str) -> str:
+    """Adapt LibreOffice StarMath so Writer/Draw embedded formulas paint multi-line.
 
     LibreOffice's MathML importer builds a root ``SmTableNode`` (lines as rows;
-    see ``starmath/source/mathml/mathmlimport.cxx`` → ``SmXMLDocContext_Impl``).
-    When that tree is turned back into text, ``SmNodeToTextVisitor`` inserts the
-    StarMath **operator** spelled ``newline`` between rows (``visitors.cxx``).
+    see ``starmath/source/mathml/mathmlimport.cxx`` → ``SmXMLDocContext_Impl``)
+    for fragments whose ``<math>`` root holds several direct children, and for
+    ``<mstack>``. ``SmNodeToTextVisitor`` (``visitors.cxx``) serializes those
+    rows with the StarMath **operator** spelled ``newline`` between them.
 
     That token is legitimate in standalone LibreOffice Math, but **embedded**
-    formulas in Writer often draw each ``newline`` node as a missing-glyph
-    placeholder (``?``) on the page, while the Math editor still shows the word
-    ``newline`` in the command text. Users never authored ``<mtable>``; this
-    comes entirely from LO's internal representation, not from OfficeAgent.
+    formulas paint each ``newline`` node as a missing-glyph placeholder on the
+    page (the rows collapse onto one line around red ``?`` glyphs), while the
+    Math editor still shows the word ``newline`` in the command text. Users
+    never authored those rows; they come from LO's internal representation.
 
-    For our HTML→Math insert path we only need single-line, in-flow formulas, so
-    we collapse each ``newline`` token (and surrounding whitespace) to a single
-    space and normalize runs of spaces.
+    Policy: rows separated by ``newline`` at any brace level become a StarMath
+    ``stack { row # row }``, which embedded formulas paint as true multi-line
+    (centered rows). An ``<mtable>`` needs no adaptation — the importer already
+    emits ``matrix{ ... }`` — and passes through untouched, as does any
+    formula without ``newline`` tokens.
     """
-    s = re.sub(r"\s*\bnewline\b\s*", " ", starmath)
-    s = re.sub(r" {2,}", " ", s).strip()
-    return s
+    return re.sub(r" {2,}", " ", _adapt_newline_rows(starmath)).strip()
 
 
 _CHEM_ARROWS = (("<->", r"\leftrightarrow"), ("->", r"\rightarrow"), ("=>", r"\Rightarrow"))
@@ -273,13 +322,13 @@ def _convert_mathml_via_libreoffice(ctx: Any, mathml_fragment: str) -> MathConve
             if doc is None:
                 return MathConversionResult(False, None, "load_returned_none")
             try:
-                collapsed = collapse_starmath_newline_tokens_for_writer_embed(doc.getPropertyValue("Formula").strip())
+                adapted = adapt_starmath_for_writer_embed(doc.getPropertyValue("Formula").strip())
                 # A <semantics> wrapper holding only an annotation (no presentation
                 # content) yields "{ }" rather than an empty string, so that exact
                 # result counts as empty here instead of inserting an empty formula.
-                if not collapsed or collapsed == "{ }":
+                if not adapted or adapted == "{ }":
                     return MathConversionResult(False, None, "empty_formula_property: LibreOffice Math opened the file but returned no formula text (unsupported or invalid MathML for this build).")
-                return MathConversionResult(True, collapsed, None)
+                return MathConversionResult(True, adapted, None)
             finally:
                 best_effort(lambda: close_scratch_document(doc), "math doc close")
     except Exception as exc:

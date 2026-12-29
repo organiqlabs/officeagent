@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.writer.math.math_mml_convert import MathConversionResult, _with_mathml_namespace, collapse_starmath_newline_tokens_for_writer_embed, convert_latex_to_starmath, convert_mathml_to_starmath, expand_chemistry_notation, extract_tex_annotation, insert_writer_math_formula
+from plugin.writer.math.math_mml_convert import MathConversionResult, _with_mathml_namespace, adapt_starmath_for_writer_embed, convert_latex_to_starmath, convert_mathml_to_starmath, expand_chemistry_notation, extract_tex_annotation, insert_writer_math_formula
 from tests.uno_fakes import PyUnoSimulatedException
 
 
@@ -206,21 +206,45 @@ def test_convert_mathml_to_starmath_closes_doc_on_property_error() -> None:
     mock_doc.close.assert_called_once_with(True)
 
 
-class TestCollapseStarmathNewline:
-    def test_collapses_spaced_newline_operators(self):
+class TestAdaptStarmathForWriterEmbed:
+    def test_newline_rows_become_stack(self):
         raw = "a newline x ^ 2 newline + newline b"
-        assert collapse_starmath_newline_tokens_for_writer_embed(raw) == "a x ^ 2 + b"
+        assert adapt_starmath_for_writer_embed(raw) == "stack { a # x ^ 2 # + # b }"
 
     def test_formula_like_lo_quadratic(self):
         raw = "x newline = newline { frac { { - b +- sqrt { b ^ 2 - 4 a c } } } { { 2 a } } }"
-        out = collapse_starmath_newline_tokens_for_writer_embed(raw)
+        out = adapt_starmath_for_writer_embed(raw)
+        assert out == "stack { x # = # { frac { { - b +- sqrt { b ^ 2 - 4 a c } } } { { 2 a } } } }"
         assert "newline" not in out
-        assert "x =" in out
-        assert "frac" in out
+
+    def test_braced_root_rows_stack_inside_braces(self):
+        assert adapt_starmath_for_writer_embed("{ x = a + b newline y = c }") == "{stack { x = a + b # y = c }}"
+
+    def test_braced_row_groups_become_stack_rows(self):
+        # The shape LO emits for several direct <math> children.
+        assert adapt_starmath_for_writer_embed("{ x = a } newline { y = c }") == "stack { { x = a } # { y = c } }"
+
+    def test_newline_inside_group_stacks_within_group(self):
+        assert adapt_starmath_for_writer_embed("{ frac { a newline b } { 2 } }") == "{ frac {stack { a # b }} { 2 } }"
+
+    def test_matrix_passes_through_unchanged(self):
+        s = "matrix{ a # b ## c # d }"
+        assert adapt_starmath_for_writer_embed(s) == s
+
+    def test_empty_rows_are_dropped(self):
+        assert adapt_starmath_for_writer_embed("newline a newline newline b newline") == "stack { a # b }"
+        assert adapt_starmath_for_writer_embed("a newline") == "a"
+
+    def test_newline_as_substring_is_not_a_separator(self):
+        assert adapt_starmath_for_writer_embed("newlines + a") == "newlines + a"
+        assert adapt_starmath_for_writer_embed("a + newlinex") == "a + newlinex"
+
+    def test_unbalanced_brace_does_not_crash(self):
+        assert "newline" not in adapt_starmath_for_writer_embed("{ a newline b")
 
     def test_idempotent(self):
         s = "a + b"
-        assert collapse_starmath_newline_tokens_for_writer_embed(s) == s
+        assert adapt_starmath_for_writer_embed(s) == s
 
 
 class TestConvertLatexToStarmath:
