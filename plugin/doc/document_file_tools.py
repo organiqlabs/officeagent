@@ -45,6 +45,7 @@ _FILTERS: dict[str, dict[str, str]] = {
     "calc": {"ods": "calc8", "ots": "calc8_template", "xlsx": "Calc MS Excel 2007 XML", "xls": "MS Excel 97", "csv": _CSV_FILTER, "html": "HTML (StarCalc)", "pdf": "calc_pdf_Export"},
     "impress": {"odp": "impress8", "otp": "impress8_template", "pptx": "Impress MS PowerPoint 2007 XML", "ppt": "MS PowerPoint 97", "pdf": "impress_pdf_Export", "png": "impress_png_Export", "jpg": "impress_jpg_Export", "gif": "impress_gif_Export", "svg": "impress_svg_Export"},
     "draw": {"odg": "draw8", "otg": "draw8_template", "pdf": "draw_pdf_Export", "png": "draw_png_Export", "svg": "draw_svg_Export"},
+    "math": {"odf": "math8", "mml": "MathML XML (Math)", "pdf": "math_pdf_Export"},
 }
 
 # Filters without the IMPORT flag: storeAsURL rejects them (ERRCODE_IO_INVALIDPARAMETER).
@@ -120,7 +121,7 @@ def export_filter(doc_label: str, path: str, *, save: bool) -> str | _FilterErro
     """Return a LibreOffice filter name or _FilterError(code, message) for *doc_label* and *path*."""
     table = _FILTERS.get(doc_label)
     if table is None:
-        return _FilterError("UNSUPPORTED_DOCUMENT", "Unsupported document type (only Writer, Calc, Impress, and Draw are supported).")
+        return _FilterError("UNSUPPORTED_DOCUMENT", "Unsupported document type (only Writer, Calc, Impress, Draw, and Math are supported).")
     ext = os.path.splitext(path)[1].lower().lstrip(".")
     if save and ext in _EXPORT_ONLY and ext in table:
         return _FilterError("EXPORT_ONLY_FORMAT", f"'.{ext}' is an export-only format; use document_export instead.")
@@ -260,7 +261,7 @@ class DocumentOpen(ToolBase):
         "If that file is already open, returns that open document without reloading it. "
         "With as_template=true, creates a new untitled document from a copy of the file and leaves the file untouched "
         "(template files such as .ott/.ots/.otp always open this way). "
-        "HTML opens as a Writer document; master documents, formulas and databases are not supported. "
+        "HTML opens as a Writer document; master documents and databases are not supported. Math formula documents (.odf/.mml) open as Math documents. "
         "Returns the document's url and uid; pass one of them as document_url on later tool calls to keep working on it."
     )
     tier: str = "mcp"

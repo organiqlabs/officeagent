@@ -69,6 +69,10 @@ def test_export_filter():
     assert err_unknown[0] == "UNSUPPORTED_DOCUMENT"
 
     assert export_filter("impress", "/x/a.pptx", save=True) == "Impress MS PowerPoint 2007 XML"
+    # Math filters probed via FilterFactory on LibreOffice 26.8 (all FormulaProperties service).
+    assert export_filter("math", "/x/a.odf", save=True) == "math8"
+    assert export_filter("math", "/x/a.mml", save=False) == "MathML XML (Math)"
+    assert export_filter("math", "/x/a.pdf", save=False) == "math_pdf_Export"
     draw_err = export_filter("draw", "/x/a.pptx", save=True)
     assert isinstance(draw_err, tuple)
     assert draw_err[0] == "UNKNOWN_FORMAT"
@@ -193,6 +197,43 @@ def test_document_open_already_open(tmp_path):
     assert res["status"] == "ok"
     assert res["already_open"] is True
     assert res["document"]["uid"] == "uid-open"
+
+
+def test_document_open_math_file_loads(tmp_path):
+    """A .odf Math file passes the service allowlist (real service literal, probed on 26.8)."""
+    target = tmp_path / "formula.odf"
+    target.write_text("x", encoding="utf-8")
+    model = _make_model(url=target.as_uri(), uid="uid-math")
+    desktop = MagicMock()
+    desktop.loadComponentFromURL.return_value = model
+
+    with (
+        patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(None, None)),
+        patch("plugin.doc.document_file_tools._detect_load_filter", return_value=("math8", "com.sun.star.formula.FormulaProperties")),
+        patch("plugin.doc.document_file_tools.get_desktop", return_value=desktop),
+        patch("plugin.doc.document_research.system_path_from_url", return_value=str(target)),
+    ):
+        res = DocumentOpen().execute(_make_ctx(), path=str(target))
+
+    assert res["status"] == "ok", res
+    assert res["already_open"] is False
+    assert res["document"]["uid"] == "uid-math"
+    assert desktop.loadComponentFromURL.call_args.args == (target.as_uri(), "_default", 0, ())
+
+
+def test_document_open_already_open_math(tmp_path):
+    """An already-open Math document resolves as 'math', not 'unknown', and is returned as-is."""
+    target = tmp_path / "formula.odf"
+    target.write_text("x", encoding="utf-8")
+    existing = _make_model(url=target.as_uri(), uid="uid-math-open")
+
+    with patch("plugin.doc.document_file_tools.resolve_document_by_url", return_value=(existing, "math")), patch("plugin.doc.document_file_tools.get_desktop") as mock_desktop, patch("plugin.doc.document_research.system_path_from_url", return_value=str(target)):
+        res = DocumentOpen().execute(_make_ctx(), path=str(target))
+
+    mock_desktop.assert_not_called()
+    assert res["status"] == "ok", res
+    assert res["already_open"] is True
+    assert res["document"]["uid"] == "uid-math-open"
 
 
 def test_document_open_load_returns_none(tmp_path):

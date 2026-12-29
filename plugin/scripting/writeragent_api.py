@@ -1402,7 +1402,7 @@ class _DocumentProxy:
         return _result(call_host_tool("document_merge", file_path=file_path, file_url=file_url))
 
     def open(self, path: str, *, as_template: bool = False) -> _Item:
-        """Open a document file in LibreOffice from an absolute path or file:// URL. If that file is already open, returns that open document without reloading it. With as_template=true, creates a new untitled document from a copy of the file and leaves the file untouched (template files such as .ott/.ots/.otp always open this way). HTML opens as a Writer document; master documents, formulas and databases are not supported. Returns the document's url and uid; pass one of them as document_url on later tool calls to keep working on it.
+        """Open a document file in LibreOffice from an absolute path or file:// URL. If that file is already open, returns that open document without reloading it. With as_template=true, creates a new untitled document from a copy of the file and leaves the file untouched (template files such as .ott/.ots/.otp always open this way). HTML opens as a Writer document; master documents and databases are not supported. Math formula documents (.odf/.mml) open as Math documents. Returns the document's url and uid; pass one of them as document_url on later tool calls to keep working on it.
 
         Args:
             path (required): Absolute file path or file:// URL to open.

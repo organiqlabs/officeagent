@@ -594,7 +594,7 @@ def resolve_document_by_url(ctx: Any, url: Any) -> tuple[Any, str | None]:
     documents that have no URL yet. A ``file:`` URL also matches an open
     document that is the same file on disk, and an exact URL or uid match wins.
     Returns (doc, doc_type) or (None, None) if not found.
-    doc_type is one of 'writer', 'calc', 'draw', or 'unknown'.
+    doc_type is one of 'writer', 'calc', 'draw', 'math', or 'unknown' (Impress reports the family label 'draw').
     """
     if not url or not str(url).strip():
         return (None, None)
