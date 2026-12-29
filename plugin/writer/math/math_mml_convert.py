@@ -218,10 +218,42 @@ def convert_latex_to_starmath(ctx: Any, latex: str, *, display_block: bool = Fal
     mathml_stripped = mathml.strip()
     if not mathml_stripped:
         return MathConversionResult(False, None, "latex2mathml_empty_output")
-    return convert_mathml_to_starmath(ctx, mathml_stripped)
+    return convert_mathml_to_starmath(ctx, mathml_stripped, _allow_tex_annotation_retry=False)
 
 
-def convert_mathml_to_starmath(ctx: Any, mathml_fragment: str) -> MathConversionResult:
+def _is_display_mathml(fragment: str) -> bool:
+    """True when the ``<math>`` root carries ``display="block"`` (KaTeX/MathJax display mode)."""
+    m = _MATH_OPEN_TAG_RE.search(fragment)
+    return m is not None and re.search(r"\bdisplay\s*=\s*(['\"])block\1", m.group(1), re.IGNORECASE) is not None
+
+
+def convert_mathml_to_starmath(ctx: Any, mathml_fragment: str, *, _allow_tex_annotation_retry: bool = True) -> MathConversionResult:
+    """Convert a MathML fragment to StarMath, falling back to its TeX annotation.
+
+    KaTeX/MathJax output carries the TeX source in an ``application/x-tex``
+    annotation. When LibreOffice cannot import the presentation MathML, that
+    TeX is converted through the LaTeX path instead of failing; a fragment
+    without such an annotation keeps the original MathML error. The
+    ``_allow_tex_annotation_retry=False`` form is for the LaTeX path itself,
+    whose generated MathML must not recurse into another annotation retry.
+    """
+    res = _convert_mathml_via_libreoffice(ctx, mathml_fragment)
+    if res.ok or not _allow_tex_annotation_retry:
+        return res
+    root = math_root(mathml_fragment)
+    tex = extract_tex_annotation(root) if root is not None else None
+    if tex is None:
+        return res
+    retry = convert_latex_to_starmath(ctx, tex, display_block=_is_display_mathml(root or ""))
+    if retry.ok:
+        log.debug("MathML import failed (%s); converted the application/x-tex annotation %r instead", res.error_message, tex[:80])
+        return retry
+    original = res.error_message or "mathml_failed"
+    retry_error = retry.error_message or "annotation_retry_failed"
+    return MathConversionResult(False, None, f"{original}; annotation_x_tex_retry_failed: {retry_error}")
+
+
+def _convert_mathml_via_libreoffice(ctx: Any, mathml_fragment: str) -> MathConversionResult:
     """Load a MathML document in LibreOffice Math and read the ``Formula`` string.
 
     *mathml_fragment* should be a well-formed ``<math>...</math>`` subtree (may
@@ -241,10 +273,13 @@ def convert_mathml_to_starmath(ctx: Any, mathml_fragment: str) -> MathConversion
             if doc is None:
                 return MathConversionResult(False, None, "load_returned_none")
             try:
-                formula = doc.getPropertyValue("Formula").strip()
-                if not formula:
+                collapsed = collapse_starmath_newline_tokens_for_writer_embed(doc.getPropertyValue("Formula").strip())
+                # A <semantics> wrapper holding only an annotation (no presentation
+                # content) yields "{ }" rather than an empty string, so that exact
+                # result counts as empty here instead of inserting an empty formula.
+                if not collapsed or collapsed == "{ }":
                     return MathConversionResult(False, None, "empty_formula_property: LibreOffice Math opened the file but returned no formula text (unsupported or invalid MathML for this build).")
-                return MathConversionResult(True, collapse_starmath_newline_tokens_for_writer_embed(formula), None)
+                return MathConversionResult(True, collapsed, None)
             finally:
                 best_effort(lambda: close_scratch_document(doc), "math doc close")
     except Exception as exc:

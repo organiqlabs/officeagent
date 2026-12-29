@@ -344,6 +344,49 @@ def test_mathml_without_default_xmlns_converts_uno(ctx: Any, doc: Any) -> None:
 
 @native_test
 @with_native_doc("writer")
+def test_failed_mathml_retries_tex_annotation_uno(ctx: Any, doc: Any) -> None:
+    """Presentation MathML LibreOffice rejects falls back to its x-tex annotation."""
+    annotation = '<annotation encoding="application/x-tex">x+1</annotation>'
+    for mml in (
+        f"<math>{annotation}</math>",
+        f'<math display="block">{annotation}</math>',
+        f"<math><foo>x</foo>{annotation}</math>",
+        f"<math><mi>x</mo>{annotation}</math>",
+        f"<math><semantics>{annotation}</semantics></math>",
+    ):
+        res = convert_mathml_to_starmath(ctx, mml)
+        assert res.ok, (mml, res.error_message)
+        assert res.starmath.replace(" ", "").strip("{}") == "x+1", (mml, res.starmath)
+
+    # A non-TeX annotation cannot rescue a failed import.
+    res = convert_mathml_to_starmath(ctx, '<math><foo>x</foo><annotation encoding="text/plain">x+1</annotation></math>')
+    assert not res.ok, res.starmath
+
+    # Working presentation MathML still wins over the annotation's different TeX.
+    res = convert_mathml_to_starmath(ctx, '<math><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">y+1</annotation></math>')
+    assert res.ok, res.error_message
+    assert res.starmath.strip() == "x", res.starmath
+
+
+@native_test
+@with_native_doc("writer")
+def test_replace_full_document_failed_mathml_uses_tex_annotation_uno(ctx: Any, doc: Any) -> None:
+    """A failed MathML segment inserts the annotation TeX as a formula, not fallback text."""
+    html = (
+        "<p>Before "
+        '<math><foo>x</foo><annotation encoding="application/x-tex">\\frac{1}{2}</annotation></math>'
+        " after</p>"
+    )
+    html_replace.replace_full_document(doc, ctx, html)
+    assert _embed_count(doc) == 1
+    assert "frac" in _first_math_formula(doc), _first_math_formula(doc)
+    body = doc.getText().getString()
+    assert "[Math import failed]" not in body
+    assert "Before" in body and "after" in body
+
+
+@native_test
+@with_native_doc("writer")
 def test_mixed_math_import_paragraphs_styles_lists_cells_and_inline_uno(ctx: Any, doc: Any) -> None:
     from unittest.mock import patch
 

@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from plugin.writer.math.math_mml_convert import MathConversionResult, _with_mathml_namespace, collapse_starmath_newline_tokens_for_writer_embed, convert_latex_to_starmath, expand_chemistry_notation, extract_tex_annotation, insert_writer_math_formula
+from plugin.writer.math.math_mml_convert import MathConversionResult, _with_mathml_namespace, collapse_starmath_newline_tokens_for_writer_embed, convert_latex_to_starmath, convert_mathml_to_starmath, expand_chemistry_notation, extract_tex_annotation, insert_writer_math_formula
 from tests.uno_fakes import PyUnoSimulatedException
 
 
@@ -115,6 +115,69 @@ class TestExtractTexAnnotation:
     def test_missing_or_empty_annotation(self):
         assert extract_tex_annotation("<math><mi>x</mi></math>") is None
         assert extract_tex_annotation('<annotation encoding="application/x-tex">  </annotation>') is None
+
+
+class TestTexAnnotationRetry:
+    _FAILED = MathConversionResult(False, None, "bad_mathml")
+    _ANNOTATED = '<math display="block"><foo>x</foo><annotation encoding="application/x-tex">x+1</annotation></math>'
+
+    def test_failed_mathml_retries_with_annotation_tex(self):
+        with (
+            patch("plugin.writer.math.math_mml_convert._convert_mathml_via_libreoffice", return_value=self._FAILED),
+            patch("plugin.writer.math.math_mml_convert.convert_latex_to_starmath", return_value=MathConversionResult(True, "x + 1", None)) as mock_latex,
+        ):
+            res = convert_mathml_to_starmath(object(), self._ANNOTATED)
+        assert res.ok and res.starmath == "x + 1"
+        mock_latex.assert_called_once()
+        _ctx, tex = mock_latex.call_args[0]
+        assert tex == "x+1"
+        assert mock_latex.call_args[1] == {"display_block": True}
+
+    def test_successful_mathml_never_retries(self):
+        ok = MathConversionResult(True, "x", None)
+        with (
+            patch("plugin.writer.math.math_mml_convert._convert_mathml_via_libreoffice", return_value=ok),
+            patch("plugin.writer.math.math_mml_convert.convert_latex_to_starmath") as mock_latex,
+        ):
+            res = convert_mathml_to_starmath(object(), '<math><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">y+1</annotation></semantics></math>')
+        assert res is ok
+        mock_latex.assert_not_called()
+
+    def test_no_annotation_returns_original_error(self):
+        with (
+            patch("plugin.writer.math.math_mml_convert._convert_mathml_via_libreoffice", return_value=self._FAILED),
+            patch("plugin.writer.math.math_mml_convert.convert_latex_to_starmath") as mock_latex,
+        ):
+            res = convert_mathml_to_starmath(object(), "<math><foo>x</foo></math>")
+        assert res is self._FAILED
+        mock_latex.assert_not_called()
+
+    def test_non_tex_annotation_returns_original_error(self):
+        with (
+            patch("plugin.writer.math.math_mml_convert._convert_mathml_via_libreoffice", return_value=self._FAILED),
+            patch("plugin.writer.math.math_mml_convert.convert_latex_to_starmath") as mock_latex,
+        ):
+            res = convert_mathml_to_starmath(object(), '<math><foo>x</foo><annotation encoding="text/plain">x+1</annotation></math>')
+        assert res is self._FAILED
+        mock_latex.assert_not_called()
+
+    def test_failed_retry_reports_both_errors(self):
+        with (
+            patch("plugin.writer.math.math_mml_convert._convert_mathml_via_libreoffice", return_value=self._FAILED),
+            patch("plugin.writer.math.math_mml_convert.convert_latex_to_starmath", return_value=MathConversionResult(False, None, "bad_tex")),
+        ):
+            res = convert_mathml_to_starmath(object(), self._ANNOTATED)
+        assert not res.ok
+        assert res.error_message == "bad_mathml; annotation_x_tex_retry_failed: bad_tex"
+
+    def test_retry_disabled_by_flag(self):
+        with (
+            patch("plugin.writer.math.math_mml_convert._convert_mathml_via_libreoffice", return_value=self._FAILED),
+            patch("plugin.writer.math.math_mml_convert.convert_latex_to_starmath") as mock_latex,
+        ):
+            res = convert_mathml_to_starmath(object(), self._ANNOTATED, _allow_tex_annotation_retry=False)
+        assert res is self._FAILED
+        mock_latex.assert_not_called()
 
 
 def test_convert_mathml_to_starmath_rejects_non_math_root() -> None:
