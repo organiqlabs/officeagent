@@ -664,6 +664,21 @@ def test_document_open_math_odf_uno(ctx):
             saved = DocumentSave().execute(math_ctx, path=copy_path)
             assert saved["status"] == "ok", saved
             assert os.path.isfile(copy_path)
+
+            pdf_path = os.path.join(tmp_dir, "formula.pdf")
+            exported = DocumentExport().execute(math_ctx, path=pdf_path)
+            assert exported["status"] == "ok", exported
+            with open(pdf_path, "rb") as fh:
+                assert fh.read(5) == b"%PDF-"
+
+            mml_path = os.path.join(tmp_dir, "formula.mml")
+            exported_mml = DocumentExport().execute(math_ctx, path=mml_path)
+            assert exported_mml["status"] == "ok", exported_mml
+            with open(mml_path, encoding="utf-8", errors="ignore") as fh:
+                assert "<math" in fh.read()
+
+            saved_mml = DocumentSave().execute(math_ctx, path=os.path.join(tmp_dir, "saved.mml"))
+            assert saved_mml["status"] == "ok", saved_mml
         finally:
             if opened is not None:
                 TestingFactory.close_doc(opened)

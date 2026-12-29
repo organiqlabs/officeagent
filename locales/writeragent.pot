@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 11:40+0100\n"
+"POT-Creation-Date: 2026-12-29 16:26+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -474,6 +474,19 @@ msgstr ""
 
 #: plugin/calc/manipulator.py
 msgid "OfficeAgent: Delete rows or columns"
+msgstr ""
+
+#: plugin/calc/math_insert.py plugin/draw/math_insert.py
+#, python-format
+msgid "Shape %r is not a LibreOffice Math formula object."
+msgstr ""
+
+#: plugin/calc/math_insert.py
+msgid "OfficeAgent: Insert math formula"
+msgstr ""
+
+#: plugin/calc/math_insert.py plugin/draw/math_insert.py
+msgid "OfficeAgent: Update math formula"
 msgstr ""
 
 #: plugin/calc/named_ranges.py
@@ -2964,15 +2977,6 @@ msgstr ""
 #: plugin/draw/layers.py
 #, python-format
 msgid "Could not delete layer %r: %s"
-msgstr ""
-
-#: plugin/draw/math_insert.py
-#, python-format
-msgid "Shape %r is not a LibreOffice Math formula object."
-msgstr ""
-
-#: plugin/draw/math_insert.py
-msgid "OfficeAgent: Update math formula"
 msgstr ""
 
 #: plugin/draw/measure_shapes.py plugin/draw/shapes3d.py
@@ -5493,6 +5497,14 @@ msgstr ""
 msgid "OfficeAgent: Convert selected LaTeX to formula"
 msgstr ""
 
+#: plugin/writer/math/tools.py
+msgid "OfficeAgent: Recompile formulas"
+msgstr ""
+
+#: plugin/writer/math/tools.py
+msgid "OfficeAgent: Insert LaTeX image"
+msgstr ""
+
 #: plugin/writer/page.py
 msgid ""
 "Turning on the header or footer or its auto height cleared the document's "
@@ -6037,6 +6049,10 @@ msgid "Get API Key:"
 msgstr ""
 
 #: plugin/xdl_strings.py
+msgid "History:"
+msgstr ""
+
+#: plugin/xdl_strings.py
 msgid "Hugging Face"
 msgstr ""
 
@@ -6198,6 +6214,10 @@ msgstr ""
 
 #: plugin/xdl_strings.py
 msgid "Steps:"
+msgstr ""
+
+#: plugin/xdl_strings.py
+msgid "Symbols (insert at cursor):"
 msgstr ""
 
 #: plugin/xdl_strings.py
