@@ -12,7 +12,7 @@ from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer import html_replace
-from plugin.writer.math.tools import MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathReplace
+from plugin.writer.math.tools import MathConvertSelection, MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathReplace
 
 
 @native_test
@@ -110,6 +110,77 @@ def test_math_insert_numbered_uno(ctx: Any, doc: Any) -> None:
     bad = MathInsertNumbered().execute(tctx, latex="x", name="1bad")
     assert bad["status"] == "error" and bad["code"] == "INVALID_PARAM", bad
     assert len(iter_writer_math_objects(doc)) == 3
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_convert_selection_inline_uno(ctx: Any, doc: Any) -> None:
+    from plugin.tests.testing_utils import pinned_writer_tool_context
+    from plugin.writer.math.math_mml_export import iter_writer_math_objects
+    from plugin.writer.selection import SetSelection
+
+    text = doc.getText()
+    text.setString(r"before $\dfrac{1}{2}$ after")
+    tctx = pinned_writer_tool_context(doc, ctx)
+    sel = SetSelection().execute(tctx, search_text=r"$\dfrac{1}{2}$")
+    assert sel["status"] == "ok", sel
+
+    res = MathConvertSelection().execute(tctx)
+    assert res["status"] == "ok" and res["display_block"] is False, res
+    hits = iter_writer_math_objects(doc)
+    assert len(hits) == 1 and hits[0].source_tex == r"\dfrac{1}{2}", hits
+    assert "frac" in hits[0].starmath, hits[0].starmath
+    assert text.getString() == "before  after", text.getString()
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_convert_selection_display_and_live_selection_uno(ctx: Any, doc: Any) -> None:
+    from plugin.writer.math.math_mml_export import iter_writer_math_objects
+    from tests.writer.doc_builders import body_paragraphs
+
+    text = doc.getText()
+    text.setString("intro\n$$x+1$$\noutro")
+    desc = doc.createSearchDescriptor()
+    desc.SearchString = "$$x+1$$"
+    found = doc.findFirst(desc)
+    assert found is not None
+    doc.getCurrentController().select(found)
+
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    res = MathConvertSelection().execute(tctx)
+    assert res["status"] == "ok" and res["display_block"] is True, res
+    hits = iter_writer_math_objects(doc)
+    assert len(hits) == 1 and hits[0].display_block, hits
+    assert hits[0].source_tex == "x+1"
+    paras = body_paragraphs(text)
+    assert len(paras) == 3 and paras[0].getString().startswith("intro") and paras[2].getString().endswith("outro"), [p.getString() for p in paras]
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_convert_selection_rejections_uno(ctx: Any, doc: Any) -> None:
+    from plugin.writer.math.math_mml_export import iter_writer_math_objects
+
+    text = doc.getText()
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+
+    # Collapsed caret: nothing selected.
+    vc = doc.getCurrentController().getViewCursor()
+    vc.gotoStart(False)
+    empty = MathConvertSelection().execute(tctx)
+    assert empty["status"] == "error" and empty["code"] == "EMPTY_SELECTION", empty
+
+    # Selection covering an existing formula: refused, formula untouched.
+    html_replace.replace_full_document(doc, ctx, r"<p>before \(x+1\) after</p>")
+    assert len(iter_writer_math_objects(doc)) == 1
+    sel = text.createTextCursor()
+    sel.gotoStart(False)
+    sel.gotoEndOfParagraph(True)
+    doc.getCurrentController().select(sel)
+    refused = MathConvertSelection().execute(tctx)
+    assert refused["status"] == "error" and refused["code"] == "SELECTION_HAS_OBJECT", refused
+    assert len(iter_writer_math_objects(doc)) == 1
 
 
 @native_test

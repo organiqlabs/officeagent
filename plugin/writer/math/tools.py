@@ -313,6 +313,32 @@ class MathInsertNumbered(ToolWriterMathBase):
         return {"status": "ok", "name": seq_name, "number": number, "starmath": converted.starmath}
 
 
+def _range_has_embedded_object(doc: Any, rng: Any) -> bool:
+    """True when a math embed or graphic is anchored inside *rng* (range strings omit them)."""
+    text = uno_read(lambda: rng.getText(), None)
+    sel_start = uno_read(lambda: rng.getStart(), None)
+    sel_end = uno_read(lambda: rng.getEnd(), None)
+    if text is None or sel_start is None or sel_end is None:
+        return False
+
+    def _inside(obj: Any) -> bool:
+        anchor_start = uno_read(lambda: obj.getAnchor().getStart(), None)
+        if anchor_start is None:
+            return False
+        return uno_read(lambda: text.compareRegionStarts(sel_start, anchor_start) >= 0 and text.compareRegionStarts(anchor_start, sel_end) >= 0, False)
+
+    if any(hit.embed is not None and _inside(hit.embed) for hit in iter_writer_math_objects(doc)):
+        return True
+    container = uno_read(lambda: doc.getGraphicObjects(), None)
+    if container is None:
+        return False
+    for name in uno_read(lambda: list(container.getElementNames()), []):
+        graphic = uno_read(lambda n=name: container.getByName(n), None)
+        if graphic is not None and _inside(graphic):
+            return True
+    return False
+
+
 def _strip_tex_delimiters(text: str) -> tuple[str, bool | None]:
     """Strip one surrounding TeX delimiter pair; return ``(inner, display)`` with display None if bare."""
     stripped = text.strip()
@@ -345,7 +371,10 @@ class MathConvertSelection(ToolWriterMathBase):
         except ToolExecutionError as exc:
             return self._tool_error(str(exc), code="NO_SELECTION")
         selected = uno_read(lambda: str(rng.getString() or ""), "")
-        if OBJECT_REPLACEMENT in selected:
+        # Range strings drop embedded objects entirely, so check anchors: any
+        # math embed or graphic anchored inside the selection would be deleted
+        # by the conversion and must refuse instead.
+        if OBJECT_REPLACEMENT in selected or _range_has_embedded_object(ctx.doc, rng):
             return self._tool_error("The selection contains an embedded object; select plain LaTeX text only.", code="SELECTION_HAS_OBJECT")
         latex, delim_display = _strip_tex_delimiters(selected)
         if not latex:
