@@ -6,12 +6,13 @@
 
 from typing import Any
 
+from com.sun.star.text.ControlCharacter import PARAGRAPH_BREAK
 from com.sun.star.text.TextContentAnchorType import AS_CHARACTER
 
 from plugin.testing_runner import native_test
 from plugin.tests.testing_utils import TestingFactory, with_native_doc
 from plugin.writer import html_replace
-from plugin.writer.math.tools import MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathReplace
+from plugin.writer.math.tools import MathInsertNumbered, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathReplace
 
 
 @native_test
@@ -68,6 +69,47 @@ def test_math_legacy_list_and_convert_uno(ctx: Any, doc: Any) -> None:
     assert iter_legacy_tex_graphics(doc) == []
     hits = iter_writer_math_objects(doc)
     assert len(hits) == 1 and hits[0].source_tex == r"\dfrac{1}{2}", hits
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_insert_numbered_uno(ctx: Any, doc: Any) -> None:
+    from plugin.writer.math.math_mml_export import iter_writer_math_objects
+
+    tctx = TestingFactory.create_context(doc=doc, ctx=ctx, env="native")
+    text = doc.getText()
+    view_cur = doc.getCurrentController().getViewCursor()
+    view_cur.gotoStart(False)
+
+    first = MathInsertNumbered().execute(tctx, latex="x+1")
+    assert first["status"] == "ok" and first["number"] == 1 and first["name"] == "Equation", first
+    assert "(1)" in text.getString(), text.getString()
+    hits = iter_writer_math_objects(doc)
+    assert len(hits) == 1 and hits[0].source_tex == "x+1", hits
+
+    para = text.createEnumeration().nextElement()
+    stops = para.getPropertyValue("ParaTabStops")
+    assert len(stops) == 2 and stops[0].Position > 0 and stops[1].Position > stops[0].Position, stops
+
+    # Next paragraph: numbering increments within the same sequence.
+    view_cur.gotoEnd(False)
+    text.insertControlCharacter(view_cur, PARAGRAPH_BREAK, False)
+    second = MathInsertNumbered().execute(tctx, latex="y+2")
+    assert second["status"] == "ok" and second["number"] == 2, second
+    assert "(2)" in text.getString(), text.getString()
+
+    # A different sequence name numbers independently; left side puts it first.
+    view_cur.gotoEnd(False)
+    text.insertControlCharacter(view_cur, PARAGRAPH_BREAK, False)
+    lemma = MathInsertNumbered().execute(tctx, latex="z_1", name="Lemma", side="left")
+    assert lemma["status"] == "ok" and lemma["number"] == 1 and lemma["name"] == "Lemma", lemma
+    paras = list(text.createEnumeration())
+    assert paras[-1].getString().startswith("(1)"), paras[-1].getString()
+    assert doc.getTextFieldMasters().hasByName("com.sun.star.text.fieldmaster.SetExpression.Lemma")
+
+    bad = MathInsertNumbered().execute(tctx, latex="x", name="1bad")
+    assert bad["status"] == "error" and bad["code"] == "INVALID_PARAM", bad
+    assert len(iter_writer_math_objects(doc)) == 3
 
 
 @native_test

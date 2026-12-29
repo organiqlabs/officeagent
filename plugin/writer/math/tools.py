@@ -207,6 +207,7 @@ def _insert_sequence_field(doc: Any, cursor: Any, name: str) -> Any:
     field.attachTextFieldMaster(_sequence_master(doc, name))
     field.Content = f"{name} + 1"
     cursor.getText().insertTextContent(cursor, field, False)
+    uno_read(lambda: field.update(), None)  # SequenceValue is current only after an update
     return field
 
 
@@ -287,7 +288,11 @@ class MathInsertNumbered(ToolWriterMathBase):
         field: Any = None
         try:
             with WriterCompoundUndo(doc, _("OfficeAgent: Insert numbered equation")):
-                set_para_props(cursor, {"ParaTabStops": tuple(stops)})
+                # set_para_props uses setPropertyValues, which view cursors lack; a plain
+                # text cursor on the same paragraph carries the tab stops.
+                para_cursor = text.createTextCursorByRange(cursor.getStart())
+                para_cursor.gotoStartOfParagraph(False)
+                set_para_props(para_cursor, {"ParaTabStops": tuple(stops)})
                 if side == "left":
                     text.insertString(cursor, "(", False)
                     field = _insert_sequence_field(doc, cursor, seq_name)
@@ -303,7 +308,8 @@ class MathInsertNumbered(ToolWriterMathBase):
             reraise_if_disposed(exc)
             detail = getattr(exc, "Message", None) or str(exc)
             return self._tool_error("Could not insert the numbered equation: %s" % detail, code="MATH_INSERT_FAILED")
-        number = uno_read(lambda: field.SequenceValue, None) if field is not None else None
+        presented = uno_read(lambda: str(field.CurrentPresentation or "").strip(), "") if field is not None else ""
+        number = int(presented) if presented.isdigit() else None
         return {"status": "ok", "name": seq_name, "number": number, "starmath": converted.starmath}
 
 
