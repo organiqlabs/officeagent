@@ -73,6 +73,9 @@ def test_export_filter():
     assert export_filter("math", "/x/a.odf", save=True) == "math8"
     assert export_filter("math", "/x/a.mml", save=False) == "MathML XML (Math)"
     assert export_filter("math", "/x/a.pdf", save=False) == "math_pdf_Export"
+    # Save/export descriptions build their format lists from the same table; Math must stay listed.
+    assert "Math .odf" in DocumentSave.description
+    assert "Math .odf, .mml, .pdf" in DocumentExport.description
     draw_err = export_filter("draw", "/x/a.pptx", save=True)
     assert isinstance(draw_err, tuple)
     assert draw_err[0] == "UNKNOWN_FORMAT"
