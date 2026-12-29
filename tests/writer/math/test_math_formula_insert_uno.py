@@ -494,6 +494,69 @@ def test_inline_formula_embed_sizes_reflect_content_uno(ctx: Any, doc: Any) -> N
 
 @native_test
 @with_native_doc("writer")
+def test_source_tex_provenance_survives_save_and_export_uno(ctx: Any, doc: Any) -> None:
+    """Annotation/TeX source persists on the embed and wins over reconstruction."""
+    import os
+    import tempfile
+
+    from plugin.framework.uno_context import create_property_value, get_desktop
+    from plugin.framework.url_utils import path_to_file_url
+    from plugin.writer.math.math_mml_export import inject_math_tex_into_html, iter_writer_math_objects
+
+    annotated = r'<p>Before <math><foo>q</foo><annotation encoding="application/x-tex">\dfrac{1}{2}</annotation></math> after</p>'
+    html_replace.replace_full_document(doc, ctx, annotated)
+    hits = iter_writer_math_objects(doc)
+    assert len(hits) == 1, hits
+    assert hits[0].source_tex == r"\dfrac{1}{2}", hits[0]
+
+    # TeX-delimiter segments preserve their TeX the same way.
+    html_replace.replace_full_document(doc, ctx, r"<p>Before $\dfrac{3}{4}$ after</p>")
+    hits = iter_writer_math_objects(doc)
+    assert len(hits) == 1 and hits[0].source_tex == r"\dfrac{3}{4}", hits
+
+    html_replace.replace_full_document(doc, ctx, annotated)
+    out = inject_math_tex_into_html(doc, ctx, '<p><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math></p>')
+    assert r"$\dfrac{1}{2}$" in out, out
+
+    fd, path = tempfile.mkstemp(suffix=".odt", prefix="prov-test-", dir="/tmp/opencode")
+    os.close(fd)
+    try:
+        doc.storeToURL(path_to_file_url(path), (create_property_value("FilterName", "writer8"), create_property_value("Overwrite", True)))
+        doc2 = get_desktop(ctx).loadComponentFromURL(path_to_file_url(path), "_blank", 0, (create_property_value("Hidden", True),))
+        assert doc2 is not None
+        try:
+            reloaded = iter_writer_math_objects(doc2)
+            assert len(reloaded) == 1, reloaded
+            assert reloaded[0].source_tex == r"\dfrac{1}{2}", reloaded[0]
+        finally:
+            doc2.close(True)
+    finally:
+        os.unlink(path)
+
+
+@native_test
+@with_native_doc("writer")
+def test_math_list_and_replace_use_preserved_source_tex_uno(ctx: Any, doc: Any) -> None:
+    from plugin.app import get_services
+    from plugin.framework.tool import ToolContext
+    from plugin.writer.math.math_mml_export import iter_writer_math_objects
+    from plugin.writer.math.tools import MathList, MathReplace
+
+    html_replace.replace_full_document(doc, ctx, r"<p>Before $\dfrac{1}{2}$ after</p>")
+    tool_ctx = ToolContext(doc, ctx, "writer", get_services(), "test")
+    listed = MathList().execute(tool_ctx)
+    assert listed["status"] == "ok", listed
+    assert listed["formulas"][0]["latex"] == r"\dfrac{1}{2}", listed
+
+    replaced = MathReplace().execute(tool_ctx, index=0, latex=r"\frac{9}{8}")
+    assert replaced["status"] == "ok", replaced
+    hits = iter_writer_math_objects(doc)
+    assert hits[0].source_tex == r"\frac{9}{8}", hits[0]
+    assert "9" in hits[0].starmath, hits[0].starmath
+
+
+@native_test
+@with_native_doc("writer")
 def test_mixed_math_import_paragraphs_styles_lists_cells_and_inline_uno(ctx: Any, doc: Any) -> None:
     from unittest.mock import patch
 
