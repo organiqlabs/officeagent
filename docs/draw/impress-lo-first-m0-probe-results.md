@@ -199,7 +199,7 @@ Full JSON dumps live under `/workspace/impress-m0-probe/uno/` (`enumerate_design
 
 That wall feeds a **later follow-up** (e.g. Slide Design dispatch or deeper master import) — **not** DeckTheme / M3′ invention yet.
 
-**Theme wrappers: no.** Master `XTheme.getColorSet` is not an apply-theme API. Look = applied `.otp` + master restyle / background.
+**Theme wrappers: no.** Master `XTheme.getColorSet` is not an apply-theme API. Look = applied `.otp` + master restyle / background. Re-probed on LibreOffice 26.8.4.1: unchanged — the master `Theme` property returns a `com.sun.star.util.XTheme` exposing only `getColorSet` (12-int palette) plus `Name`/`ColorSet`; still no theme enumeration or apply service.
 
 ---
 
