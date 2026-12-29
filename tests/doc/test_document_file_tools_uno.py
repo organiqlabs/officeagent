@@ -683,3 +683,43 @@ def test_document_open_math_odf_uno(ctx):
             if opened is not None:
                 TestingFactory.close_doc(opened)
             TestingFactory.close_doc(host)
+
+
+@native_test
+def test_document_open_as_template_creates_impress_from_otp_uno(ctx):
+    """Create-from-template route: document_open(as_template=True) on a .otp opens a new untitled Impress deck.
+
+    design_apply is current-doc only by design (it never opens a new window);
+    creating a deck from a template goes through document_open instead.
+    """
+    from plugin.framework.doc_type import DocumentType, get_document_type
+
+    with tempfile.TemporaryDirectory(prefix="wa-tpl-open-") as tmp_dir:
+        desktop = get_desktop(ctx)
+        tpl_path = os.path.join(tmp_dir, "deck.otp")
+        src = desktop.loadComponentFromURL("private:factory/simpress", "_blank", 0, (create_property_value("Hidden", True),))
+        try:
+            src.getDrawPages().insertNewByIndex(1)
+            src.storeAsURL(path_to_file_url(tpl_path), (create_property_value("FilterName", "impress8_template"), create_property_value("Overwrite", True)))
+        finally:
+            TestingFactory.close_doc(src)
+
+        host = TestingFactory.create_native_doc(ctx, "writer")
+        tool_ctx = TestingFactory.create_context(doc=host, ctx=ctx, env="native")
+        created = None
+        try:
+            res = DocumentOpen().execute(tool_ctx, path=tpl_path, as_template=True)
+            assert res["status"] == "ok", res
+            assert res["already_open"] is False, res
+            assert res["document"]["url"] == "", res
+            for comp in list(desktop.getComponents()):
+                if get_runtime_uid(comp) == res["document"]["uid"]:
+                    created = comp
+                    break
+            assert created is not None
+            assert get_document_type(created) == DocumentType.IMPRESS
+            assert created.getDrawPages().getCount() == 2
+        finally:
+            if created is not None:
+                TestingFactory.close_doc(created)
+            TestingFactory.close_doc(host)
