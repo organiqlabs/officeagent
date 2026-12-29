@@ -273,6 +273,7 @@ LEFT_OUT: dict[LeftOutKey, str] = {
     # calc
     ("calc", "data_table_create"): "to do",
     ("calc", "document_macro_run"): "to do",
+    ("calc", "document_script_run"): "to do",
     ("calc", "document_set_font_embedding"): "to do",
     # draw
     ("draw", "custom_presentation_add_slide"): "to do",
@@ -280,6 +281,7 @@ LEFT_OUT: dict[LeftOutKey, str] = {
     ("draw", "custom_presentation_delete"): "to do",
     ("draw", "custom_presentation_remove_slide"): "to do",
     ("draw", "document_macro_run"): "to do",
+    ("draw", "document_script_run"): "to do",
     ("draw", "document_set_font_embedding"): "to do",
     ("draw", "graphic_style_apply"): "to do",
     ("draw", "graphic_style_create"): "to do",
@@ -320,6 +322,7 @@ LEFT_OUT: dict[LeftOutKey, str] = {
     ("impress", "custom_presentation_delete"): "to do",
     ("impress", "custom_presentation_remove_slide"): "to do",
     ("impress", "document_macro_run"): "to do",
+    ("impress", "document_script_run"): "to do",
     ("impress", "document_set_font_embedding"): "to do",
     ("impress", "graphic_style_apply"): "to do",
     ("impress", "graphic_style_create"): "to do",
@@ -365,6 +368,7 @@ LEFT_OUT: dict[LeftOutKey, str] = {
     ("writer", "document_create_master"): "to do",
     ("writer", "document_insert_file"): "to do",
     ("writer", "document_macro_run"): "to do",
+    ("writer", "document_script_run"): "to do",
     ("writer", "document_merge"): "to do",
     ("writer", "document_set_font_embedding"): "to do",
     ("writer", "document_version_create"): "to do",

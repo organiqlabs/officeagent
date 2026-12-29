@@ -208,7 +208,7 @@ DOMAIN_TOOLS = {
     "charts": ["chart_delete", "chart_get_info", "chart_list", "chart_upsert"],
     "comments": ["comment_check_stop", "comment_delete", "comment_edit", "comment_get_workflow", "comment_list", "comment_resolve", "comment_scan_tasks", "comment_set_workflow"],
     "conditional_formatting": ["conditional_formatting_add", "conditional_formatting_list", "conditional_formatting_remove"],
-    "core": ["document_export", "document_list_open", "document_macro_list", "document_macro_run", "document_open", "document_redo", "document_save", "document_undo", "image_get", "manual_read", "memory_upsert", "tool_find", "web_research"],
+    "core": ["document_export", "document_list_open", "document_macro_list", "document_macro_run", "document_open", "document_redo", "document_save", "document_script_list", "document_script_run", "document_undo", "image_get", "manual_read", "memory_upsert", "tool_find", "web_research"],
     "custom_presentations": ["custom_presentation_add_slide", "custom_presentation_create", "custom_presentation_delete", "custom_presentation_list", "custom_presentation_remove_slide"],
     "data_tables": ["data_table_create"],
     "document": ["document_get_font_embedding", "document_get_properties", "document_set_font_embedding", "document_set_properties"],
@@ -428,6 +428,8 @@ TOOL_METHODS = {
     "document_open": ("document", "open"),
     "document_redo": ("document", "redo"),
     "document_save": ("document", "save"),
+    "document_script_list": ("document", "script_list"),
+    "document_script_run": ("document", "script_run"),
     "document_set_font_embedding": ("document", "set_font_embedding"),
     "document_set_properties": ("document", "set_properties"),
     "document_undo": ("document", "undo"),
@@ -1435,6 +1437,21 @@ class _DocumentProxy:
             path (optional): Optional target absolute file path or file:// URL. Omit to save in place.
         """
         return _result(call_host_tool("document_save", path=path))
+
+    def script_list(self) -> _Item:
+        """List the Python document scripts stored in this document (Scripts/python/*.py) with each file's top-level function names (the functions document_script_run can call). A document without embedded Python scripts returns an empty list. Basic macros are document_macro_list; JavaScript document scripts are not offered (no JavaScript script provider on this build)."""
+        return _result(call_host_tool("document_script_list"))
+
+    def script_run(self, script: str, function: str, *, args: list[Any] | None = None, confirm: bool = False) -> _Item:
+        """Run a Python function stored in this document (Scripts/python/<script>), through the document script provider with location=document hard-coded. Requires confirm=true on every call: document scripts are arbitrary code execution, so without it nothing runs and the error names the script. Args are JSON scalars; ByRef results return in the `args` field. Basic macros are document_macro_run.
+
+        Args:
+            script (required): Python script file name stored in the document, e.g. 'probe.py' (from document_script_list).
+            function (required): Top-level function name to run.
+            args (optional): Positional arguments (strings, numbers, booleans, or null).
+            confirm (optional): Must be true to run the script; without it the run is refused and nothing executes.
+        """
+        return _result(call_host_tool("document_script_run", script=script, function=function, args=args, confirm=confirm))
 
     def set_font_embedding(
         self, *, embed_fonts: bool | None = None, embed_latin_script_fonts: bool | None = None, embed_asian_script_fonts: bool | None = None, embed_complex_script_fonts: bool | None = None, embed_system_fonts: bool | None = None, embed_only_used_fonts: bool | None = None

@@ -4,7 +4,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from plugin.doc.macro_tools import MacroList, MacroRun
+from plugin.doc.macro_tools import DocumentScriptList, DocumentScriptRun, MacroList, MacroRun
 
 
 class FakeLib:
@@ -114,3 +114,91 @@ def test_macro_run_execution_failure_is_structured():
 def test_macro_list_without_basic_libraries():
     result = MacroList().execute(_ctx(SimpleNamespace()))
     assert result["code"] == "MACRO_UNAVAILABLE"
+
+
+class _FakeStream:
+    def __init__(self, data: bytes) -> None:
+        self._data = data
+        self.closed = False
+
+    def readBytes(self, n: int) -> bytes:
+        chunk, self._data = self._data[:n], self._data[n:]
+        return chunk
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class _FakeStorage:
+    def __init__(self, elements: dict[str, Any]) -> None:
+        self._elements = elements
+
+    def getElementNames(self) -> list[str]:
+        return list(self._elements)
+
+    def openStorageElement(self, name: str, _mode: int) -> Any:
+        return self._elements[name]
+
+    def openStreamElement(self, name: str, _mode: int) -> Any:
+        return _FakeStream(self._elements[name])
+
+
+class _FakePyScript:
+    def __init__(self, calls: list) -> None:
+        self._calls = calls
+
+    def invoke(self, args, _out, _index):
+        self._calls.append(args)
+        return "got:" + str(args[0]), (), args
+
+
+class _FakePyProvider:
+    def __init__(self) -> None:
+        self.calls: list = []
+        self.uris: list[str] = []
+
+    def getScript(self, uri: str) -> Any:
+        self.uris.append(uri)
+        if "$hello" not in uri:
+            return None
+        return _FakePyScript(self.calls)
+
+
+def _script_doc(provider: Any = None) -> tuple[Any, Any]:
+    prov = provider or _FakePyProvider()
+    pyscripts = _FakeStorage({"probe.py": b"def hello(a):\n    return 'got:' + str(a)\n\ndef boom():\n    pass\n", "notes.txt": b"ignore me"})
+    scripts = _FakeStorage({"python": pyscripts})
+    root = _FakeStorage({"Scripts": scripts})
+    doc = SimpleNamespace(getDocumentStorage=lambda: root, getScriptProvider=lambda: prov)
+    return doc, prov
+
+
+def test_document_script_list_enumerates_files_and_functions():
+    doc, _prov = _script_doc()
+    result = DocumentScriptList().execute(_ctx(doc))
+    assert result["status"] == "ok", result
+    assert result["scripts"] == [{"script": "probe.py", "functions": ["hello", "boom"]}], result
+
+
+def test_document_script_list_empty_without_scripts():
+    doc = SimpleNamespace(getDocumentStorage=lambda: _FakeStorage({}))
+    result = DocumentScriptList().execute(_ctx(doc))
+    assert result == {"status": "ok", "scripts": []}
+
+
+def test_document_script_run_requires_confirmation_and_validates():
+    doc, prov = _script_doc()
+    refused = DocumentScriptRun().execute(_ctx(doc), script="probe.py", function="hello", args=["x"])
+    assert refused["code"] == "CONFIRMATION_REQUIRED" and prov.calls == [] and prov.uris == []
+    assert DocumentScriptRun().execute(_ctx(doc), script="../probe.py", function="hello", confirm=True)["code"] == "INVALID_PARAM"
+    assert DocumentScriptRun().execute(_ctx(doc), script="probe.py", function="bad-name", confirm=True)["code"] == "INVALID_PARAM"
+    assert DocumentScriptRun().execute(_ctx(doc), script="probe.py", function="hello", args=[[1]], confirm=True)["code"] == "INVALID_PARAM"
+    assert DocumentScriptRun().execute(_ctx(doc), script="missing.py", function="hello", confirm=True)["code"] == "SCRIPT_NOT_FOUND"
+    assert prov.calls == []
+
+
+def test_document_script_run_invokes_document_python():
+    doc, prov = _script_doc()
+    result = DocumentScriptRun().execute(_ctx(doc), script="probe.py", function="hello", args=["world"], confirm=True)
+    assert result["status"] == "ok" and result["result"] == "got:world", result
+    assert prov.uris == ["vnd.sun.star.script:probe.py$hello?language=Python&location=document"]
