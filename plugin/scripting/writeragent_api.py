@@ -343,6 +343,7 @@ DOMAIN_TOOLS = {   'autotext': [   'autotext_create',
                       'mail_merge_register_source',
                       'mail_merge_run'],
     'math': [   'math_insert',
+                'math_insert_numbered',
                 'math_legacy_convert',
                 'math_legacy_list',
                 'math_list',
@@ -614,6 +615,7 @@ TOOL_METHODS = {   'apply_content': ('writer', 'apply_content'),
     'mail_merge_run': ('mail_merge', 'run'),
     'manual_read': ('manual', 'read'),
     'math_insert': ('math', 'insert'),
+    'math_insert_numbered': ('math', 'insert_numbered'),
     'math_legacy_convert': ('math', 'legacy_convert'),
     'math_legacy_list': ('math', 'legacy_list'),
     'math_list': ('math', 'list'),
@@ -2570,6 +2572,16 @@ class _MathProxy:
             y (required): Y position, 1/100 mm.
         """
         return _result(call_host_tool("math_insert", formula_type=formula_type, formula=formula, page=page, x=x, y=y))
+
+    def insert_numbered(self, latex: str, *, name: str | None = None, side: str | None = None) -> _Item:
+        """Insert a display equation at the cursor with automatic sequence numbering, TexMaths-style: the formula sits at a centered tab stop and its number appears in parentheses at the right margin (or left with side='left'), renumbering automatically as equations are added or removed. The cursor's paragraph gets center/right tab stops at the page text width.
+
+        Args:
+            latex (required): Equation as LaTeX, e.g. 'E = mc^2' or '\\frac{1}{2}'. No $ delimiters needed.
+            name (optional): Number-range variable name shared by a series (default 'Equation'); each name numbers independently.
+            side (optional): Which margin the parenthesized number sits at (default 'right'). One of: right, left.
+        """
+        return _result(call_host_tool("math_insert_numbered", latex=latex, name=name, side=side))
 
     def legacy_convert(self, *, index: int | None = None, name: str | None = None, all: bool | None = None) -> _Item:
         """Convert legacy TexMaths/OOoLatex equation graphics to native editable LibreOffice Math formulas in place: the recovered LaTeX becomes a real formula object at the graphic's anchor (its paragraph placement is kept) and the graphic is removed. Pick one equation by index or graphic name (from math_legacy_list), or set all=true to convert every legacy graphic; per-equation failures leave that graphic untouched and are reported in results.
