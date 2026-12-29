@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 16:26+0100\n"
+"POT-Creation-Date: 2026-12-29 17:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2433,21 +2433,21 @@ msgid ""
 msgstr ""
 
 #: plugin/doc/macro_tools.py
-msgid "This document does not expose Basic libraries."
-msgstr ""
-
-#: plugin/doc/macro_tools.py
-#, python-format
-msgid "%s %r is not a valid Basic identifier."
-msgstr ""
-
-#: plugin/doc/macro_tools.py
 msgid "args must be an array of scalars (string, number, boolean, or null)."
 msgstr ""
 
 #: plugin/doc/macro_tools.py
 #, python-format
 msgid "args must be scalars (string, number, boolean, or null); got %s."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+msgid "This document does not expose Basic libraries."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid "%s %r is not a valid Basic identifier."
 msgstr ""
 
 #: plugin/doc/macro_tools.py
@@ -2483,6 +2483,36 @@ msgstr ""
 #: plugin/doc/macro_tools.py
 #, python-format
 msgid "Macro %s.%s.%s failed: %s"
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid "script %r is not a valid document Python file name (e.g. 'probe.py')."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid "function %r is not a valid Python identifier."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid ""
+"Refusing to run document script %s.%s without confirmation. Re-call "
+"document_script_run with confirm=true only if the user wants this script "
+"executed."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid ""
+"No Python script %r stored in this document (document_script_list shows what"
+" is stored)."
+msgstr ""
+
+#: plugin/doc/macro_tools.py
+#, python-format
+msgid "Script %s.%s failed: %s"
 msgstr ""
 
 #: plugin/doc/specialized_base.py
@@ -5487,6 +5517,14 @@ msgstr ""
 
 #: plugin/writer/math/tools.py
 msgid "OfficeAgent: Replace formula"
+msgstr ""
+
+#: plugin/writer/math/tools.py
+msgid "OfficeAgent: Set Math formula"
+msgstr ""
+
+#: plugin/writer/math/tools.py
+msgid "OfficeAgent: Set Math properties"
 msgstr ""
 
 #: plugin/writer/math/tools.py

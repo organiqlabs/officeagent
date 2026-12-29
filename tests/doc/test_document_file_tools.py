@@ -76,6 +76,10 @@ def test_export_filter():
     # .sxm deliberately absent: the legacy StarOffice XML (Math) filter fails on this build (probed).
     err_sxm = export_filter("math", "/x/a.sxm", save=True)
     assert isinstance(err_sxm, tuple) and err_sxm[0] == "UNKNOWN_FORMAT" and ".sxm" not in err_sxm[1].split("Allowed: ", 1)[1], err_sxm
+    # No Math template filter exists on this build either (.stm/.ott store fails code 26, probed).
+    for ext in ("stm", "ott"):
+        err_tpl = export_filter("math", f"/x/a.{ext}", save=True)
+        assert isinstance(err_tpl, tuple) and err_tpl[0] == "UNKNOWN_FORMAT", (ext, err_tpl)
     # Save/export descriptions build their format lists from the same table; Math must stay listed.
     assert "Math .odf" in DocumentSave.description
     assert "Math .odf, .mml, .pdf" in DocumentExport.description

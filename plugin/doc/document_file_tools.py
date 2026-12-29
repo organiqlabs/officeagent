@@ -47,7 +47,9 @@ _FILTERS: dict[str, dict[str, str]] = {
     "draw": {"odg": "draw8", "otg": "draw8_template", "pdf": "draw_pdf_Export", "png": "draw_png_Export", "svg": "draw_svg_Export"},
     # No .sxm row: the legacy "StarOffice XML (Math)" filter is non-functional on LO 26.8.4.1
     # (storeToURL fails IOException code 26; a hand-crafted .sxm package detects as Text and
-    # loads as UNKNOWN — probed), so it is deliberately not offered.
+    # loads as UNKNOWN — probed), so it is deliberately not offered. No Math template row
+    # either: there is no math8_template filter on this build (.stm/.ott store fails code 26,
+    # probed), though ODF-content .stm/.ott files still detect as Math and open via _default.
     "math": {"odf": "math8", "mml": "MathML XML (Math)", "pdf": "math_pdf_Export"},
 }
 
@@ -264,7 +266,7 @@ class DocumentOpen(ToolBase):
         "If that file is already open, returns that open document without reloading it. "
         "With as_template=true, creates a new untitled document from a copy of the file and leaves the file untouched "
         "(template files such as .ott/.ots/.otp always open this way). "
-        "HTML opens as a Writer document; master documents and databases are not supported. Math formula documents (.odf/.mml) open as Math documents. "
+        "HTML opens as a Writer document; master documents and databases are not supported. Math formula documents (.odf/.mml, plus ODF-content .stm/.ott by detection) open as Math documents. "
         "Returns the document's url and uid; pass one of them as document_url on later tool calls to keep working on it."
     )
     tier: str = "mcp"
