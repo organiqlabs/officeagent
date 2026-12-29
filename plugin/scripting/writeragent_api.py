@@ -262,6 +262,8 @@ DOMAIN_TOOLS = {
         "math_cell_list",
         "math_cell_update",
         "math_convert_selection",
+        "math_document_get",
+        "math_document_set",
         "math_hints_get",
         "math_hints_set",
         "math_insert",
@@ -508,6 +510,8 @@ TOOL_METHODS = {
     "math_cell_list": ("math", "cell_list"),
     "math_cell_update": ("math", "cell_update"),
     "math_convert_selection": ("math", "convert_selection"),
+    "math_document_get": ("math", "document_get"),
+    "math_document_set": ("math", "document_set"),
     "math_hints_get": ("math", "hints_get"),
     "math_hints_set": ("math", "hints_set"),
     "math_insert": ("math", "insert"),
@@ -3110,6 +3114,19 @@ class _MathProxy:
             display_block (optional): Force display (own centered paragraph) or inline placement; omitted follows the delimiter style, defaulting to inline.
         """
         return _result(call_host_tool("math_convert_selection", display_block=display_block))
+
+    def document_get(self) -> _Item:
+        """Read the current standalone Math document's Formula: the authoritative StarMath command string stored in the .odf formula document (the same source chat context shows). Read-only; use math_document_set to change it."""
+        return _result(call_host_tool("math_document_get"))
+
+    def document_set(self, *, formula: str | None = None, latex: str | None = None) -> _Item:
+        """Set the current standalone Math document's formula: pass exactly one of formula (StarMath command string, e.g. from math_document_get) or latex (TeX converted here, delimiters optional). Only the Formula changes; save with document_save to persist it.
+
+        Args:
+            formula (optional): New StarMath command string, e.g. '{ frac { 1 } { 2 } }'.
+            latex (optional): New formula as LaTeX, e.g. '\\\\frac{1}{2}'. No $ delimiters needed.
+        """
+        return _result(call_host_tool("math_document_set", formula=formula, latex=latex))
 
     def hints_get(self) -> _Item:
         """Read this document's stored math hints (per-document formula guidance such as notation conventions, included in the chat document context). Returns hints=null when none are set. Read-only."""

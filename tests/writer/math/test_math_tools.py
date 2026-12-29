@@ -14,7 +14,25 @@ import pytest
 from plugin.writer.math.legacy_texmaths import LegacyGraphicHit, LegacyTexMath
 from plugin.writer.math.math_mml_convert import MathConversionResult
 from plugin.writer.math.math_mml_export import MathExportResult, WriterMathHit
-from plugin.writer.math.tools import MathConvertSelection, MathHintsGet, MathHintsSet, MathInsertNumbered, MathLatexToImage, MathLegacyConvert, MathLegacyList, MathList, MathPlot, MathRecompileAll, MathReplace, _page_text_width_hmm, _plot_points, _sequence_master, _strip_tex_delimiters
+from plugin.writer.math.tools import (
+    MathConvertSelection,
+    MathHintsGet,
+    MathHintsSet,
+    MathInsertNumbered,
+    MathDocumentGet,
+    MathDocumentSet,
+    MathLatexToImage,
+    MathLegacyConvert,
+    MathLegacyList,
+    MathList,
+    MathPlot,
+    MathRecompileAll,
+    MathReplace,
+    _page_text_width_hmm,
+    _plot_points,
+    _sequence_master,
+    _strip_tex_delimiters,
+)
 
 
 def _ctx():
@@ -404,3 +422,66 @@ def test_math_replace_conversion_failure_leaves_embed_untouched():
         res = MathReplace().execute(_ctx(), index=0, latex="\\bad")
     assert res["code"] == "MATH_CONVERSION_FAILED"
     replace.assert_not_called()
+
+
+def _math_doc_ctx(formula="x + 1", *, readonly=False, math=True):
+    from unittest.mock import MagicMock
+
+    doc = MagicMock()
+    wanted = "com.sun.star.formula.FormulaProperties" if math else "com.sun.star.text.TextDocument"
+    doc.supportsService.side_effect = lambda s: s == wanted
+    doc.Formula = formula
+    doc.isReadonly.return_value = readonly
+    return SimpleNamespace(doc=doc, ctx=object()), doc
+
+
+def test_math_document_get_returns_formula():
+    ctx, _doc = _math_doc_ctx()
+    res = MathDocumentGet().execute(ctx)
+    assert res["status"] == "ok" and res["formula"] == "x + 1" and res["starmath"] == "x + 1", res
+
+
+def test_math_document_tools_refuse_writer_documents():
+    ctx, doc = _math_doc_ctx(math=False)
+    assert MathDocumentGet().execute(ctx)["code"] == "UNSUPPORTED_DOC_TYPE"
+    assert MathDocumentSet().execute(ctx, formula="y")["code"] == "UNSUPPORTED_DOC_TYPE"
+    assert doc.Formula == "x + 1"
+
+
+def test_math_document_set_raw_starmath():
+    ctx, doc = _math_doc_ctx()
+    with patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()):
+        res = MathDocumentSet().execute(ctx, formula="{ frac { 1 } { 2 } }")
+    assert res["status"] == "ok" and res["starmath"] == "{ frac { 1 } { 2 } }", res
+    assert doc.Formula == "{ frac { 1 } { 2 } }"
+
+
+def test_math_document_set_latex_converts():
+    ctx, doc = _math_doc_ctx()
+    with patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=MathConversionResult(True, "frac { 1 } { 2 }", None)) as conv, patch("plugin.writer.math.tools.WriterCompoundUndo", return_value=contextlib.nullcontext()):
+        res = MathDocumentSet().execute(ctx, latex=r"\frac{1}{2}")
+    assert res["status"] == "ok" and doc.Formula == "frac { 1 } { 2 }", res
+    assert conv.call_args.kwargs.get("display_block") is True
+
+
+def test_math_document_set_requires_exactly_one_input():
+    ctx, doc = _math_doc_ctx()
+    assert MathDocumentSet().execute(ctx)["code"] == "INVALID_PARAM"
+    assert MathDocumentSet().execute(ctx, formula="y", latex="y")["code"] == "INVALID_PARAM"
+    assert MathDocumentSet().execute(ctx, formula="  ")["code"] == "INVALID_PARAM"
+    assert doc.Formula == "x + 1"
+
+
+def test_math_document_set_conversion_failure_keeps_formula():
+    ctx, doc = _math_doc_ctx()
+    with patch("plugin.writer.math.tools.convert_latex_to_starmath", return_value=MathConversionResult(False, None, "bad tex")):
+        res = MathDocumentSet().execute(ctx, latex=r"\bad")
+    assert res["code"] == "MATH_CONVERSION_FAILED", res
+    assert doc.Formula == "x + 1"
+
+
+def test_math_document_set_refuses_readonly():
+    ctx, doc = _math_doc_ctx(readonly=True)
+    res = MathDocumentSet().execute(ctx, formula="y")
+    assert res["code"] == "READ_ONLY", res
+    assert doc.Formula == "x + 1"

@@ -25,7 +25,7 @@ import uno
 from plugin.doc.compound_undo import WriterCompoundUndo
 from plugin.doc.math_hints import MAX_MATH_HINTS_CHARS, read_math_hints, write_math_hints
 from plugin.framework.config import get_config
-from plugin.framework.doc_type import TEXT_DOCUMENT_SERVICE
+from plugin.framework.doc_type import MATH_DOCUMENT_SERVICE, TEXT_DOCUMENT_SERVICE, is_math
 from plugin.framework.errors import ToolExecutionError, uno_read
 from plugin.framework.i18n import _
 from plugin.framework.uno_context import create_property_value, get_service_manager
@@ -121,6 +121,70 @@ class MathReplace(ToolWriterMathBase):
         with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Replace formula")):
             replace_writer_math_formula(embed, converted.starmath, source_tex=latex)
         return {"status": "ok", "index": index, "name": embed_name, "starmath": converted.starmath}
+
+
+def _check_math_document(tool: Any, ctx: ToolContext) -> dict[str, Any] | None:
+    """Error payload unless the target is a standalone Math (.odf) document."""
+    if is_math(ctx.doc):
+        return None
+    return tool._tool_error("Math document tools need a standalone Math document.", code="UNSUPPORTED_DOC_TYPE")
+
+
+class MathDocumentGet(ToolWriterMathBase):
+    """Read the StarMath source of a standalone Math document."""
+
+    name: str | None = "math_document_get"
+    is_mutation: bool | None = False
+    description: str = "Read the current standalone Math document's Formula: the authoritative StarMath command string stored in the .odf formula document (the same source chat context shows). Read-only; use math_document_set to change it."
+    parameters: dict[str, Any] | None = {"type": "object", "properties": {}, "required": []}
+    uno_services: list[str] | None = [MATH_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        err = _check_math_document(self, ctx)
+        if err is not None:
+            return err
+        formula = uno_read(lambda: str(ctx.doc.Formula or ""), "")
+        return {"status": "ok", "formula": formula, "starmath": formula}
+
+
+class MathDocumentSet(ToolWriterMathBase):
+    """Set a standalone Math document's Formula from StarMath or LaTeX."""
+
+    name: str | None = "math_document_set"
+    is_mutation: bool | None = True
+    description: str = "Set the current standalone Math document's formula: pass exactly one of formula (StarMath command string, e.g. from math_document_get) or latex (TeX converted here, delimiters optional). Only the Formula changes; save with document_save to persist it."
+    parameters: dict[str, Any] | None = {
+        "type": "object",
+        "properties": {"formula": {"type": "string", "description": "New StarMath command string, e.g. '{ frac { 1 } { 2 } }'."}, "latex": {"type": "string", "description": "New formula as LaTeX, e.g. '\\\\frac{1}{2}'. No $ delimiters needed."}},
+        "required": [],
+    }
+    uno_services: list[str] | None = [MATH_DOCUMENT_SERVICE]
+
+    def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
+        err = _check_math_document(self, ctx)
+        if err is not None:
+            return err
+        formula_in = kwargs.get("formula")
+        latex_in = kwargs.get("latex")
+        if (formula_in is None) == (latex_in is None):
+            return self._tool_error("Pass exactly one of formula (StarMath) or latex.", code="INVALID_PARAM")
+        if uno_read(lambda: ctx.doc.isReadonly(), False):
+            return self._tool_error("This Math document is read-only; its formula cannot be changed.", code="READ_ONLY")
+        if formula_in is not None:
+            starmath = str(formula_in).strip()
+            if not starmath:
+                return self._tool_error("formula is required.", code="INVALID_PARAM", parameter="formula")
+        else:
+            latex = str(latex_in or "").strip()
+            if not latex:
+                return self._tool_error("latex is required.", code="INVALID_PARAM", parameter="latex")
+            converted = convert_latex_to_starmath(_uno_ctx(ctx), latex, display_block=True)
+            if not converted.ok or not converted.starmath:
+                return self._tool_error("Could not convert LaTeX to a Math formula: %s" % (converted.error_message or "conversion_failed"), code="MATH_CONVERSION_FAILED")
+            starmath = converted.starmath
+        with WriterCompoundUndo(ctx.doc, _("OfficeAgent: Set Math formula")):
+            ctx.doc.Formula = starmath
+        return {"status": "ok", "starmath": starmath}
 
 
 class MathLegacyList(ToolWriterMathBase):
