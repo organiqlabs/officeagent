@@ -10,7 +10,7 @@ Canonical design and execution reference for **editable math** in OfficeAgent: H
 | -------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Phase 0** (spike)        | **Done**                      | MathML → temp `.mml` → LO Math `Formula` → Writer `TextEmbeddedObject`; proven in shipped code + UNO tests.                                                                                                                                                                                                                                              |
 | **Phase 1** (MathML MVP)   | **Done** (core)               | Segmentation, mixed HTML import, inline/display, tests, StarMath `newline` collapse for Writer embeds. Gaps called out in [Phase 1](#phase-1-mathml-mvp) below.                                                                                                                                                                                          |
-| **Phase 2** (TeX fallback) | **Done** (core)               | Delimiters `$…$`, `$$…$$`, `\(...\)`, `\[...\]`; `latex2mathml` → same LO MathML path; mixed scan + precedence in `html_math_segment.py`; `convert_latex_to_starmath` in `math_mml_convert.py`; prompts in `prompts.py` / `apply_content` schema. Optional: KaTeX `<annotation encoding="application/x-tex">` retry on MathML failure (not implemented). |
+| **Phase 2** (TeX fallback) | **Done** (core)               | Delimiters `$…$`, `$$…$$`, `\(...\)`, `\[...\]`; `latex2mathml` → same LO MathML path; mixed scan + precedence in `html_math_segment.py`; `convert_latex_to_starmath` in `math_mml_convert.py`; prompts in `prompts.py` / `apply_content` schema. KaTeX/MathJax `<annotation encoding="application/x-tex">` retry in `convert_mathml_to_starmath` when LibreOffice MathML import fails. |
 | **Phase 3** (robustness)   | **Not started**               | See [Phase 3](#phase-3-robustness-and-quality).                                                                                                                                                                                                                                                                                                          |
 | **MathML → LaTeX export**  | **Done** (core)               | StarMath → LO filter `MathML XML (Math)` → vendored **`mathml-to-latex`**; enumerator + splice into `document_to_content` / chat. Not a bit-identical TeX round-trip. In-place editing via `math_replace` (below).                                                                                                                                       |
 | **Chemistry notation**     | **Done** (core)               | mhchem `\ce{...}` subset (elements, digit subscripts, charges, `->`/`=>`/`<->` arrows, `(aq)` states) expanded to plain TeX in `convert_latex_to_starmath` (`expand_chemistry_notation`); unit + UNO covered.                                                                                                                                            |
@@ -18,7 +18,7 @@ Canonical design and execution reference for **editable math** in OfficeAgent: H
 
 **Shipped modules (OfficeAgent):** `plugin/writer/math/html_math_segment.py` (MathML + TeX segmentation), `plugin/writer/math/math_mml_convert.py` (MathML + LaTeX→MathML→StarMath, OLE insert), `plugin/writer/math/math_mml_export.py` (StarMath→MathML→LaTeX), `plugin/writer/math/latex_dialog.py` (LaTeX dialog); orchestration in `html_import.py` (`html_fragment_contains_mixed_math`, `content_has_markup` TeX patterns), `plugin/writer/math/math_mml_export.py` (`inject_exported_math_tex`); trusted SymPy helpers (`math_run_symbolic` tool, Run Python Script **[Math]**) insert via `plugin/scripting/symbolic.py` (`insert_symbolic_result_into_writer`) → `convert_latex_to_starmath` → `insert_writer_math_formula`; vendored **`latex2mathml`** and **`mathml-to-latex`** via `requirements-vendor.txt` (see `pyproject.toml` dev group for typecheck); tests under `tests/` (including collocated `*_uno.py`); agent context in `AGENTS.md`; model hints in `plugin/framework/prompts.py` (`WRITER_APPLY_DOCUMENT_HTML_RULES`) and `plugin/writer/apply_document_content.py` (`ApplyDocumentContent`).
 
-**Next priorities (pick from):** Phase 3 quality; Phase 1 backlog (test matrix, reviewer examples); optional `"".join` for `apply_content` list `content`; policy for true multi-line / `mtable` vs global `newline` stripping; trim DEBUG logging; upstream LO Writer OLE + `newline` rendering; optional KaTeX annotation fallback; TexMaths-inspired UX/interop ([TexMaths feature review](#texmaths-feature-review-porting-candidates)); dedicated `get_math_in_range` / replace-in-place edit loop.
+**Next priorities (pick from):** Phase 3 quality; Phase 1 backlog (test matrix, reviewer examples); optional `"".join` for `apply_content` list `content`; policy for true multi-line / `mtable` vs global `newline` stripping; trim DEBUG logging; upstream LO Writer OLE + `newline` rendering; TexMaths-inspired UX/interop ([TexMaths feature review](#texmaths-feature-review-porting-candidates)); dedicated `get_math_in_range` / replace-in-place edit loop.
 
 ## Problem statement
 
@@ -146,7 +146,7 @@ When multiple representations exist in one fragment, prefer the most structured 
 
 1. explicit MathML (`<math>`)
 2. KaTeX or MathJax embedded MathML
-3. preserved original TeX in attributes/annotations (backlog: auto-mine on MathML failure)
+3. preserved original TeX in `application/x-tex` annotations (auto-mined only when the presentation MathML import fails)
 4. raw TeX delimiters in plain text
 
 ### Inline vs display math
@@ -273,7 +273,7 @@ These are **not** Phase 2 TeX work unless noted:
 
 ## Phase 2: TeX-aware fallback
 
-**Status: Done (core).** Stretch / backlog: KaTeX-style `<annotation encoding="application/x-tex">` retry when MathML import fails (not implemented).
+**Status: Done (core).** KaTeX-style `<annotation encoding="application/x-tex">` retry on MathML failure is implemented in `convert_mathml_to_starmath` (`extract_tex_annotation`).
 
 ### Objective
 
@@ -285,7 +285,7 @@ Handle common sources where the HTML contains TeX source or TeX-style delimiters
 - `$$...$$`
 - `\(...\)`
 - `\[...\]`
-- TeX annotations preserved in upstream KaTeX/MathJax output (**not** auto-mined yet; prefer embedded `<math>` when present)
+- TeX annotations in upstream KaTeX/MathJax `<math>` output (auto-mined only when the presentation MathML import fails; a successful `<math>` conversion wins)
 
 #### Single `$` vs. currency
 
@@ -353,11 +353,11 @@ Improve quality and reduce edge-case regressions after MVP ships.
 
 ## Work breakdown by implementation area
 
-Cross-cutting status: **1** done for MathML + common TeX delimiters + MathJax CHTML/KaTeX HTML-only DOM output; `<annotation>` retry on MathML failure still **not done**. **2** done (LO MathML + `latex2mathml` → MathML). **3** done (insertion). **4** done (structured `math_objects` reporting and `MATH_IMPORT_FAILED` warnings on `apply_content`; visible fallback string and debug log remain). **5** partial (see Phase 1 **Not done yet**).
+Cross-cutting status: **1** done for MathML + common TeX delimiters + MathJax CHTML/KaTeX HTML-only DOM output + `<annotation>` retry on MathML failure. **2** done (LO MathML + `latex2mathml` → MathML). **3** done (insertion). **4** done (structured `math_objects` reporting and `MATH_IMPORT_FAILED` warnings on `apply_content`; visible fallback string and debug log remain). **5** partial (see Phase 1 **Not done yet**).
 
 ## 1. Parsing and detection
 
-**Status: Partial — MathML + TeX delimiter path and DOM-only MathJax/KaTeX done; `<annotation>` retry not done.**
+**Status: Done — MathML + TeX delimiter path, DOM-only MathJax/KaTeX, and `<annotation>` retry on MathML failure.**
 
 ### Goal
 
@@ -588,7 +588,6 @@ The implementation could become an open-ended parser project.
 
 - [ ] Phase 1 backlog: full test matrix, reviewer examples
 - [ ] Optional: `"".join` for list `content` in `apply_content`
-- [ ] Phase 2 stretch: KaTeX `<annotation encoding="application/x-tex">` retry on failed MathML import
 - [ ] Phase 3: robustness
 - [ ] Trim DEBUG logging when stable
 - [ ] TexMaths-inspired provenance, edit-selected, legacy interop ([TexMaths feature review](#texmaths-feature-review-porting-candidates))
@@ -608,7 +607,8 @@ Work **after** Phase 2 (core) should assume:
 
 - **Done:** MathML-in-HTML → editable Writer formulas via preprocess + LO conversion + `newline` collapse.
 - **Done (core):** TeX delimiters in the same HTML strings → `latex2mathml` → MathML → same LO path + insertion.
-- **Primary backlog:** Phase 3 quality; Phase 1 “Not done yet” polish; optional Phase 2 stretch (annotation retry).
+- **Done:** `<annotation encoding="application/x-tex">` retry on failed MathML import (`extract_tex_annotation` in `math_mml_convert.py`).
+- **Primary backlog:** Phase 3 quality; Phase 1 “Not done yet” polish.
 - **Architecture rule:** keep preprocessing in front of the StarWriter HTML filter; do not teach the HTML filter math.
 - **Testing rule:** extend matrix rows and tool JSON when adding features.
 - **Fallback rule:** never silently lose formulas (unchanged).
@@ -804,7 +804,7 @@ Default recommendation: **do not** block Phase 1–2 on provenance; add if a con
 
 ## KaTeX / MathJax annotations (fast path when present)
 
-When future HTML import accepts MathML with `<annotation encoding="application/x-tex">`, **prefer extracting annotation text** when round-tripping that fragment (see dev-plan backlog in [math-tex.md](math-tex.md)). This avoids inventing TeX from Presentation MathML. **Orthogonal** to UNO StarMath read but should be **one code path** in the eventual “serialize math for prompt” function.
+HTML import extracts `<annotation encoding="application/x-tex">` text (`extract_tex_annotation` in `math_mml_convert.py`) and converts it when the presentation MathML import fails, which avoids inventing TeX from Presentation MathML. Round-trip serialization for prompts should reuse that same extraction as the one code path in the eventual “serialize math for prompt” function.
 
 ---
 
@@ -966,7 +966,6 @@ See also: [Math extraction and edit loops](#math-extraction-and-edit-loops-roadm
 
 - `[fidelity L many]` Phase 3 robustness: inline formula spacing and baseline, better matrix and aligned-expression support, clearer fallback messages, and broader real-world HTML coverage. (§ Phase 3: Robustness and quality)
 - `[eng S few]` Fill the minimum test matrix gaps: malformed MathML fixture, KaTeX-shaped HTML file fixture, table-with-math, plus an in-repo reviewer example document set. (§ Not done yet (still Phase 1 scope or immediate backlog))
-- `[fidelity S few]` Retry with the KaTeX/MathJax `<annotation encoding="application/x-tex">` text when MathML import fails. (§ Phase 2: TeX-aware fallback)
 - `[fidelity M few]` Policy for true multi-line and `mtable` math instead of globally collapsing StarMath `newline` tokens for Writer embeds. (§ Implementation notes (LibreOffice / Writer))
 - `[idea L few]` Upstream fix so LibreOffice Writer renders `newline` in embedded Math objects, removing the need for the collapse workaround. (§ Current status (read this first))
 - `[eng S few]` Optional `"".join` instead of `"\n".join` for list `content` in `apply_content`, and trim the DEBUG logging in the math import path. (§ Implementation notes (LibreOffice / Writer))
