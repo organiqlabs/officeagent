@@ -122,17 +122,7 @@ class MathLegacyList(ToolWriterMathBase):
     def execute(self, ctx: ToolContext, **kwargs: Any) -> dict[str, Any]:
         equations: list[dict[str, Any]] = []
         for index, hit in enumerate(iter_legacy_tex_graphics(ctx.doc)):
-            equations.append(
-                {
-                    "index": index,
-                    "name": hit.name,
-                    "source": hit.tex.source,
-                    "latex": hit.tex.latex,
-                    "display_block": hit.tex.display_block,
-                    "eq_name": hit.tex.eq_name,
-                    "graphic_format": hit.tex.graphic_format,
-                }
-            )
+            equations.append({"index": index, "name": hit.name, "source": hit.tex.source, "latex": hit.tex.latex, "display_block": hit.tex.display_block, "eq_name": hit.tex.eq_name, "graphic_format": hit.tex.graphic_format})
         return {"status": "ok", "count": len(equations), "equations": equations}
 
 

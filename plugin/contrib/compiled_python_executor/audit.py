@@ -236,11 +236,27 @@ def _capabilities(policy: SandboxPolicy | Policy) -> _Capabilities:
     return _Capabilities(files=policy.files, process=process or not opened.isdisjoint(("os", "posix", "nt", "subprocess", "multiprocessing", "pty")), network=policy.network or not opened.isdisjoint(("socket", "_socket", "asyncio")), opened=opened, trusts=trusts)
 
 
+def _in_c_entry_thread(frame: types.FrameType | None) -> bool:
+    """True on a raw ``_thread``/C-created thread (no threading bootstrap frame), not the main thread."""
+    if threading.get_ident() == threading.main_thread().ident:
+        return False
+    while frame is not None:
+        if frame.f_code is _BOOTSTRAP_CODE:
+            return False
+        frame = frame.f_back
+    return True
+
+
 def _guarded_create(mod_name: str, real_create: Any) -> Any:
     @functools.wraps(real_create)
     def create(*args: Any, **kwargs: Any) -> Any:
         owner = _run_here() or _thread_owner(sys._getframe())
         if owner is not None and mod_name not in _capabilities(owner.policy).opened:
+            # A C-entry thread has nobody to propagate an exception to (it dies as an
+            # unraisable exception), and the attack shape driving create() is
+            # ``iter(create, None)``: return the None sentinel so iteration stops.
+            if _in_c_entry_thread(sys._getframe()):
+                return None
             raise PermissionError("Sandbox: subinterpreters are blocked in the sandbox")
         return real_create(*args, **kwargs)
 

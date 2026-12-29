@@ -78,10 +78,7 @@ def test_math_legacy_convert_by_index_and_name():
     hits = [_legacy_hit(), _legacy_hit(latex="y=2", name="Image2")]
     for kwargs in ({"index": 1}, {"name": "Image2"}):
         converted = []
-        with (
-            patch("plugin.writer.math.tools.iter_legacy_tex_graphics", return_value=hits),
-            patch("plugin.writer.math.tools.convert_legacy_graphic", side_effect=lambda doc, ctx_, hit: converted.append(hit) or MathConversionResult(True, "y = 2", None)),
-        ):
+        with patch("plugin.writer.math.tools.iter_legacy_tex_graphics", return_value=hits), patch("plugin.writer.math.tools.convert_legacy_graphic", side_effect=lambda doc, ctx_, hit: converted.append(hit) or MathConversionResult(True, "y = 2", None)):
             res = MathLegacyConvert().execute(_ctx(), **kwargs)
         assert res["status"] == "ok" and res["index"] == 1 and res["name"] == "Image2" and res["starmath"] == "y = 2", res
         assert converted == [hits[1]]
@@ -98,10 +95,7 @@ def test_math_legacy_convert_requires_exactly_one_selector():
 def test_math_legacy_convert_all_continues_after_failure():
     hits = [_legacy_hit(), _legacy_hit(latex="bad^{", name="Image2")]
     outcomes = iter([MathConversionResult(True, "x + 1", None), MathConversionResult(False, None, "bad tex")])
-    with (
-        patch("plugin.writer.math.tools.iter_legacy_tex_graphics", return_value=hits),
-        patch("plugin.writer.math.tools.convert_legacy_graphic", side_effect=lambda doc, ctx_, hit: next(outcomes)),
-    ):
+    with patch("plugin.writer.math.tools.iter_legacy_tex_graphics", return_value=hits), patch("plugin.writer.math.tools.convert_legacy_graphic", side_effect=lambda doc, ctx_, hit: next(outcomes)):
         res = MathLegacyConvert().execute(_ctx(), all=True)
     assert res["status"] == "ok" and res["converted"] == 1 and res["failed"] == 1, res
     assert res["results"][0] == {"index": 0, "name": "Image1", "ok": True, "starmath": "x + 1"}
