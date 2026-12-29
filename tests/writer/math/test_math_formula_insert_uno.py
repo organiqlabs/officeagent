@@ -387,6 +387,51 @@ def test_replace_full_document_failed_mathml_uses_tex_annotation_uno(ctx: Any, d
 
 @native_test
 @with_native_doc("writer")
+def test_mtable_and_multiline_mathml_policy_uno(ctx: Any, doc: Any) -> None:
+    """<mtable>/<mstack> become matrix{...}; braced LO lines become stack{...}; fragments flatten."""
+    cases = {
+        "<math><mtable><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr><mtr><mtd><mi>c</mi></mtd><mtd><mi>d</mi></mtd></mtr></mtable></math>": "matrix{ a # b ## c # d }",
+        "<math><mtable><mtr><mtd><mrow><mi>x</mi><mo>=</mo><mi>a</mi><mo>+</mo><mi>b</mi></mrow></mtd></mtr><mtr><mtd><mrow><mi>y</mi><mo>=</mo><mi>c</mi></mrow></mtd></mtr></mtable></math>": "matrix{ { x = a + b } ## { y = c } }",
+        "<math><mrow><mi>x</mi><mo>=</mo><mi>a</mi></mrow><mrow><mi>y</mi><mo>=</mo><mi>c</mi></mrow></math>": "stack { { x = a } # { y = c } }",
+        "<math><mstack><msrow><mn>1</mn><mn>2</mn></msrow><msrow><mn>3</mn><mn>4</mn></msrow></mstack></math>": "matrix{ 1 # 2 ## 3 # 4 }",
+        "<math><mi>x</mi><mo>=</mo><mi>a</mi><mrow><mi>y</mi></mrow></math>": "x = a y",
+    }
+    for mml, expected in cases.items():
+        res = convert_mathml_to_starmath(ctx, mml)
+        assert res.ok, (mml, res.error_message)
+        assert res.starmath == expected, (mml, res.starmath)
+        assert "newline" not in res.starmath
+
+
+@native_test
+@with_native_doc("writer")
+def test_multiline_mathml_renders_multiline_embed_uno(ctx: Any, doc: Any) -> None:
+    """A converted multi-row formula embeds multi-line (taller than a flat control)."""
+    from plugin.writer.math.math_mml_export import iter_writer_math_objects
+
+    html = (
+        "<p>Before "
+        "<math><mrow><mi>x</mi><mo>=</mo><mi>a</mi></mrow><mrow><mi>y</mi><mo>=</mo><mi>c</mi></mrow></math>"
+        " after</p>"
+    )
+    html_replace.replace_full_document(doc, ctx, html)
+    assert _embed_count(doc) == 1
+    assert _first_math_formula(doc) == "stack { { x = a } # { y = c } }", _first_math_formula(doc)
+    body = doc.getText().getString()
+    assert "[Math import failed]" not in body
+    assert "Before" in body and "after" in body
+
+    text = doc.getText()
+    cur = text.createTextCursor()
+    cur.gotoEnd(False)
+    insert_writer_math_formula(doc, cur, "x = a", display_block=False)
+    heights = [hit.embed.getSize().Height for hit in iter_writer_math_objects(doc)]
+    assert len(heights) == 2, heights
+    assert heights[0] > heights[1] * 3 // 2, heights
+
+
+@native_test
+@with_native_doc("writer")
 def test_mixed_math_import_paragraphs_styles_lists_cells_and_inline_uno(ctx: Any, doc: Any) -> None:
     from unittest.mock import patch
 

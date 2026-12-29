@@ -58,6 +58,19 @@ def _with_mathml_namespace(root: str) -> str:
     return _MATH_OPEN_TAG_RE.sub(lambda m: '<math xmlns="%s"%s>' % (_MATHML_NS, _DEFAULT_XMLNS_RE.sub("", m.group(1))), root, count=1)
 
 
+_STACK_TAG_RE = re.compile(r"<(/?)ms(tack|row)\b([^>]*)>", re.IGNORECASE)
+
+
+def _mstack_tags_as_mtable(fragment: str) -> str:
+    """Rename ``<mstack>``/``<msrow>`` tags to ``<mtable>``/``<mtr>``.
+
+    The MathML importer has no mstack handling and serializes its cells as
+    ``newline`` tokens; as a table the same rows arrive as ``matrix{ ... }``,
+    which embedded formulas paint true to the stacked layout.
+    """
+    return _STACK_TAG_RE.sub(lambda m: "<%s%s%s>" % (m.group(1), "mtable" if m.group(2).lower() == "tack" else "mtr", m.group(3)), fragment)
+
+
 def math_root(fragment: str) -> str | None:
     """Extract a <math>...</math> root element from MathML markup."""
     m = MATH_ROOT_RE.search(fragment)
@@ -97,13 +110,30 @@ def exception_message(exc: Exception) -> str:
 _NEWLINE_WORD_RE = re.compile(r"\bnewline\b")
 
 
+def _is_single_braced_group(row: str) -> bool:
+    """True when *row* is exactly one balanced ``{ ... }`` group."""
+    if not row.startswith("{"):
+        return False
+    depth = 0
+    for i, char in enumerate(row):
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return i == len(row) - 1
+    return False
+
+
 def _adapt_newline_rows(s: str) -> str:
-    """Rewrite one brace level's ``newline`` row separators as a StarMath ``stack``.
+    """Adapt one brace level's ``newline`` row separators for embedded painting.
 
     Braced groups are adapted recursively first, so a ``newline`` inside a
-    sub-expression (a fraction numerator, say) stacks within its own braces
-    instead of breaking out of them. Empty rows are dropped; a level left
-    with a single row is returned braced-group-for-braced-group unchanged.
+    sub-expression (a fraction numerator, say) is handled within its own
+    braces instead of breaking out of them. Rows that are each a single
+    braced group are real lines and become a StarMath ``stack``; bare-token
+    rows are fragments of one flat expression that LO split per direct
+    ``<math>`` child, so they rejoin on one line. Empty rows are dropped.
     """
     # Walk atoms: plain text runs (split on newline) and whole braced groups.
     rows: list[list[str]] = [[]]
@@ -139,7 +169,9 @@ def _adapt_newline_rows(s: str) -> str:
     row_texts = [r for r in ("".join(parts).strip() for parts in rows) if r]
     if len(row_texts) <= 1:
         return "".join("".join(parts) for parts in rows)
-    return "stack { " + " # ".join(row_texts) + " }"
+    if all(_is_single_braced_group(row) for row in row_texts):
+        return "stack { " + " # ".join(row_texts) + " }"
+    return " ".join(row_texts)
 
 
 def adapt_starmath_for_writer_embed(starmath: str) -> str:
@@ -157,11 +189,14 @@ def adapt_starmath_for_writer_embed(starmath: str) -> str:
     Math editor still shows the word ``newline`` in the command text. Users
     never authored those rows; they come from LO's internal representation.
 
-    Policy: rows separated by ``newline`` at any brace level become a StarMath
-    ``stack { row # row }``, which embedded formulas paint as true multi-line
-    (centered rows). An ``<mtable>`` needs no adaptation — the importer already
-    emits ``matrix{ ... }`` — and passes through untouched, as does any
-    formula without ``newline`` tokens.
+    Policy, per brace level: rows that are each one braced group are real
+    lines (LO emits one ``{ ... }`` group per direct ``<mrow>`` child of the
+    ``<math>`` root) and become a StarMath ``stack { row # row }``, which
+    embedded formulas paint as true multi-line centered rows. Bare-token
+    rows are fragments of a single flat expression (LO also splits those per
+    direct child) and rejoin on one line. An ``<mtable>`` needs no
+    adaptation — the importer already emits ``matrix{ ... }`` — and passes
+    through untouched, as does any formula without ``newline`` tokens.
     """
     return re.sub(r" {2,}", " ", _adapt_newline_rows(starmath)).strip()
 
@@ -314,7 +349,7 @@ def _convert_mathml_via_libreoffice(ctx: Any, mathml_fragment: str) -> MathConve
     if not root:
         return MathConversionResult(False, None, "not_math_root")
 
-    payload = '<?xml version="1.0" encoding="UTF-8"?>\n' + _with_mathml_namespace(root)
+    payload = '<?xml version="1.0" encoding="UTF-8"?>\n' + _with_mathml_namespace(_mstack_tags_as_mtable(root))
     try:
         with with_temp_buffer(content=payload, ext=".mml") as (_path, url):
             desktop = get_desktop(ctx)
