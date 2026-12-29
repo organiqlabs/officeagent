@@ -960,9 +960,8 @@ See also: [Math extraction and edit loops](#math-extraction-and-edit-loops-roadm
 ## Open
 
 - `[fidelity L many]` Phase 3 robustness remaining: broader real-world HTML coverage and any spacing/baseline polish beyond LO-native embed painting. Done so far: matrix/stack multiline policy, aligned-family TeX → `matrix`, readable fallback text. (§ Phase 3: Robustness and quality)
-- `[eng S few]` Fill the minimum test matrix gaps: malformed MathML fixture, KaTeX-shaped HTML file fixture, table-with-math, plus an in-repo reviewer example document set. (§ Not done yet (still Phase 1 scope or immediate backlog))
+- `[eng S few]` In-repo reviewer example document set (sample documents exercising inline/display/table math for manual review). (§ Not done yet (still Phase 1 scope or immediate backlog))
 - `[idea L few]` Upstream fix so LibreOffice Writer renders `newline` in embedded Math objects, removing the need for the adaptation workaround. (§ Current status (read this first))
-- `[eng S few]` Optional `"".join` instead of `"\n".join` for list `content` in `apply_content`, and trim the DEBUG logging in the math import path. (§ Implementation notes (LibreOffice / Writer))
 - `math_run_symbolic` records in Record/Wait but still has no pending-review note for the model (`FU-RECORD-STYLE-7`).
 - A recorded search-replace of a heading with display math leaves the struck heading in place, so Accept All can leave an empty Heading 1 (`FU-RECORD-EDGES-4`); inserting display math at the start of a heading can drop a direct page break, or leave an empty heading above the formula (`FU-RECORD-EDGES-4`).
 - Group the 6–7 undo steps of display math when recording is off (`FU-RECORD-STYLE-7`).
