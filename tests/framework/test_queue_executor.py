@@ -93,6 +93,8 @@ def test_call_background(mock_poke, mock_get_async):
     t2 = run_in_background(bg_thread, 0, dedicated=True)
     t1.join(timeout=2.0)
     t2.join(timeout=2.0)
+    assert not t1.is_alive()
+    assert not t2.is_alive()
     assert results.get(5) == 50
     assert isinstance(exceptions.get(0), ValueError)
     assert str(exceptions[0]) == "Zero not allowed"
@@ -122,6 +124,7 @@ def test_call_timeout(mock_poke, mock_get_async):
 
     t = run_in_background(bg_thread, dedicated=True)
     t.join(timeout=1.0)
+    assert not t.is_alive()
     assert isinstance(exc_caught, TimeoutError)
     assert "slow_func" in str(exc_caught)
     assert "timed out after 0.1s" in str(exc_caught)
