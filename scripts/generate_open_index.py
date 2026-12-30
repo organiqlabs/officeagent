@@ -158,10 +158,21 @@ def render_md(items: list[Item]) -> str:
         rows = sorted((i for i in items if i.kind == kind), key=_sort_key)
         if not rows:
             continue
-        lines += ["", f"## {kind or 'untagged'}", "", "| Size | Users | When | Checked | Item | Source |", "| --- | --- | --- | --- | --- | --- |"]
-        for i in rows:
-            text = i.text.replace("|", "\\|")
-            lines.append(f"| {i.size} | {i.users} | {i.when} | {i.unverified} | {text} | [{i.source}]({i.source}#open) |")
+        lines += ["", f"## {kind or 'untagged'}", ""]
+        # Pad every column to its widest cell (header included): the same canonical
+        # shape `bun fmt` produces for Markdown tables, so generated output is
+        # formatter-stable and `--check` passes on a formatted checkout.
+        cells = [[i.size, i.users, i.when, i.unverified, i.text.replace("|", "\\|"), f"[{i.source}]({i.source}#open)"] for i in rows]
+        headers = ["Size", "Users", "When", "Checked", "Item", "Source"]
+        widths = [max([len(headers[c])] + [len(row[c]) for row in cells]) for c in range(len(headers))]
+
+        def _row(values: list[str]) -> str:
+            return "| " + " | ".join(v.ljust(widths[c]) for c, v in enumerate(values)) + " |"
+
+        lines.append(_row(headers))
+        lines.append(_row(["-" * w for w in widths]))
+        for row in cells:
+            lines.append(_row(row))
     return "\n".join(lines) + "\n"
 
 
