@@ -90,6 +90,20 @@ These are the most common findings in recent reviews (details and examples: [doc
 - **No investigation residue.** Remove timers, extra logging and debug dumps added while chasing a bug before committing.
 - **Public API, not private reach-ins.** Don't read another module's `_private` names; expose a property or function.
 
+## Correction rules (enforced)
+
+Recurring agent mistakes and what mechanically stops each from repeating. When a rule here
+is broken again, fix the enforcement at the highest level that works, then update this table.
+
+| Rule                                                                                                                   | Enforcement                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| No sleep-polling loops or `except ImportError: pytest.skip` in tests (use Events/Conditions and `pytest.importorskip`) | Ratchet guard `tests/framework/test_no_sleep_polling.py` (per-file baselines; only shrink them)         |
+| UNO service/enum string constants must match this LibreOffice build                                                    | Live-factory pin `test_factory_documents_match_document_services_uno` + probe-first (see Tests)         |
+| Generated `docs/OPEN.md` must stay formatter-stable                                                                    | `scripts/generate_open_index.py` pads tables like `bun fmt`; `generate_open_index.py --check` must pass |
+| Exposing a tool to a new document type needs a guard Action or `LEFT_OUT` entry                                        | `tests/edit_checks/test_guard.py`                                                                       |
+| Tool schema/description changes must regenerate scripting proxies                                                      | `make proxy-stubs-check`                                                                                |
+| No silent exception swallowing in public reads: log unexpected errors (disposal still raises)                          | Judgment + review (no mechanical check exists); see `log.exception` rule below                          |
+
 ---
 
 ## Area guides & coding rules
