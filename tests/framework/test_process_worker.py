@@ -425,9 +425,11 @@ def test_respawn_discards_child_when_shutdown_wins_during_popen(monkeypatch: pyt
     assert saw_pipe == [True]
 
 
-def test_execute_respawn_respects_request_deadline() -> None:
+def test_execute_respawn_respects_request_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
     from plugin.framework.child_runtime import Deadline
 
+    clock = _FakeClock()
+    monkeypatch.setattr("plugin.framework.child_runtime.time.monotonic", clock.monotonic)
     worker = BaseProcessWorker(1, "unused.py", start=False)
     assert not worker.is_alive()
 
@@ -450,8 +452,7 @@ def test_execute_respawn_respects_request_deadline() -> None:
     # a fresh 15s spawn budget.
     again = worker.execute({"code": "result = 1"}, timeout_sec=2.0)
     assert again.get("code") == "WORKER_SPAWN_FAILED"
-    assert len(respawn_left) == 1
-    assert 1.0 <= respawn_left[0] <= 2.0
+    assert respawn_left == [2.0]
 
 
 def test_execute_timeout_does_not_increment_tasks_executed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1764,16 +1765,17 @@ def test_respawn_passes_spawn_budget_to_supervisor(monkeypatch: pytest.MonkeyPat
         start(managed)
         return SpawnOutcome("refused")
 
+    clock = _FakeClock()
+    monkeypatch.setattr("plugin.framework.child_runtime.time.monotonic", clock.monotonic)
     monkeypatch.setattr(supervisor, "spawn", mock_spawn)
     worker = BaseProcessWorker(1, "unused.py", start=False)
     monkeypatch.setattr(worker, "_spawn_child", fake)
 
     # 1. Respawn with deadline should pass remaining spawn budget
-    worker.respawn(deadline=Deadline(5.0))
-    assert len(captured_timeouts) == 1
-    t = captured_timeouts[0]
-    assert t is not None
-    assert 4.0 <= t <= 5.0
+    deadline = Deadline(5.0)
+    clock.advance(1.25)
+    worker.respawn(deadline=deadline)
+    assert captured_timeouts == [3.75]
 
     # 2. Respawn without deadline should pass None (falls back to SPAWN_READY_TIMEOUT_SEC in supervisor.spawn)
     worker.respawn(deadline=None)
