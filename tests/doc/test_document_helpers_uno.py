@@ -261,3 +261,33 @@ def test_smath_document_classifies_as_math_uno(ctx):
         assert get_document_context_for_chat(doc, ctx=ctx) == "[Math formula]\na^2 + b^2 = c^2"
     finally:
         close_scratch_document(doc)
+
+
+@native_test
+def test_factory_documents_match_document_services_uno(ctx):
+    """Every DOCUMENT_SERVICES constant names a service its factory document really supports.
+
+    Regression: MATH_DOCUMENT_SERVICE named a nonexistent FormulaDocument service, so
+    real Math documents classified UNKNOWN (probed: smath supports FormulaProperties only).
+    """
+    from plugin.framework.doc_type import CALC_DOCUMENT_SERVICE, DRAW_DOCUMENT_SERVICE, IMPRESS_DOCUMENT_SERVICE, MATH_DOCUMENT_SERVICE, TEXT_DOCUMENT_SERVICE, DocumentType, get_document_type
+    from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
+    from plugin.framework.uno_context import get_desktop
+
+    desktop = get_desktop(ctx)
+    assert desktop is not None
+    cases = (
+        ("private:factory/swriter", TEXT_DOCUMENT_SERVICE, DocumentType.WRITER),
+        ("private:factory/scalc", CALC_DOCUMENT_SERVICE, DocumentType.CALC),
+        ("private:factory/simpress", IMPRESS_DOCUMENT_SERVICE, DocumentType.IMPRESS),
+        ("private:factory/sdraw", DRAW_DOCUMENT_SERVICE, DocumentType.DRAW),
+        ("private:factory/smath", MATH_DOCUMENT_SERVICE, DocumentType.MATH),
+    )
+    for factory, service, expected in cases:
+        doc = load_scratch_document(desktop, factory)
+        assert doc is not None, factory
+        try:
+            assert service in list(doc.getSupportedServiceNames()), (factory, service)
+            assert get_document_type(doc) == expected, factory
+        finally:
+            close_scratch_document(doc)
