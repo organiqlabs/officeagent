@@ -378,8 +378,7 @@ def test_execute_does_not_respawn_during_shutdown() -> None:
     after shutdown has begun, runs the cell, and then kills it.
     """
 
-    worker = BaseProcessWorker(1, "unused.py")
-    worker.kill()
+    worker = BaseProcessWorker(1, "unused.py", start=False)
     assert not worker.is_alive()
     worker._shutting_down = True
 
@@ -429,9 +428,7 @@ def test_respawn_discards_child_when_shutdown_wins_during_popen(monkeypatch: pyt
 def test_execute_respawn_respects_request_deadline() -> None:
     from plugin.framework.child_runtime import Deadline
 
-    worker = BaseProcessWorker(1, "unused.py")
-    # Simulate dead process
-    worker.kill()
+    worker = BaseProcessWorker(1, "unused.py", start=False)
     assert not worker.is_alive()
 
     respawn_left: list[float] = []
