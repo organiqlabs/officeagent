@@ -1008,8 +1008,10 @@ def test_draw_bridge_get_draw_page_runtime_exception_is_still_no_page():
     doc = MagicMock(spec=["getDrawPage"])
     doc.getDrawPage.side_effect = RuntimeException("uno")
 
-    with pytest.raises(RuntimeError, match="has no draw page"):
+    with pytest.raises(RuntimeError, match="has no draw page") as info:
         DrawBridge(doc)
+    assert isinstance(info.value.__cause__, RuntimeException)
+    assert str(info.value.__cause__) == "uno"
 
 
 def test_get_active_page_calc_branch_reraises_disposed():

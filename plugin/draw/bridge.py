@@ -262,14 +262,21 @@ def _own_page_name(page: Any) -> str:
     return "" if name == "page%d" % number else name
 
 
+_NO_DRAW_PAGE_MSG = "Provided document has no draw page (Draw/Impress, Writer, or Calc)."
+
+
 def _draw_page_container(doc: Any) -> Any | None:
     """Return an ``XDrawPages``-like object, or None if *doc* has no draw page."""
     if hasattr(doc, "getDrawPages"):
         return uno_read(lambda: doc.getDrawPages(), None)
     if hasattr(doc, "getDrawPage"):
         # getDrawPage on a closed document raises disposal. Propagate DOCUMENT_DISPOSED;
-        # other failures become a missing page (None).
-        page = uno_read(lambda: doc.getDrawPage(), None)
+        # other failures become a missing page, with the original kept as __cause__.
+        try:
+            page = doc.getDrawPage()
+        except Exception as exc:
+            reraise_if_disposed(exc)
+            raise RuntimeError(_NO_DRAW_PAGE_MSG) from exc
         if page is not None:
             return _SingleDrawPageContainer(page)
     return None
@@ -283,7 +290,7 @@ class DrawBridge:
         self._ctx: Any = ctx
         pages = _draw_page_container(doc)
         if pages is None:
-            raise RuntimeError("Provided document has no draw page (Draw/Impress, Writer, or Calc).")
+            raise RuntimeError(_NO_DRAW_PAGE_MSG)
         self._pages: Any = pages
 
     def _uno_ctx(self) -> Any | None:
