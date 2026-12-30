@@ -105,6 +105,8 @@ is broken again, fix the enforcement at the highest level that works, then updat
 | No silent exception swallowing in public reads: log unexpected errors (disposal still raises)                          | Judgment + review (no mechanical check exists); see `log.exception` rule below                              |
 | Join every thread a test starts; no unused `caplog`/`monkeypatch`/`tmp_path` parameters                                | `tests/framework/test_thread_and_fixture_guards.py` (zero-baseline AST guard)                               |
 | No raw `threading.Thread` in production code (use `run_in_background`/`AsyncProcess`)                                  | Semgrep rule `raw-uno-thread-ban` in `tests/semgrep/uno_thread_safety.yml` (`# nosemgrep` only with reason) |
+| Sequence UNO properties must be typed (`uno_any` via `uno.invoke`), never plain tuples to `setPropertyValue`           | `tests/framework/test_uno_call_guards.py` (zero-baseline AST guard)                                         |
+| `uno.getComponentContext()` only in the sanctioned `get_ctx` fallback (use the caller's ctx elsewhere)                 | `tests/framework/test_uno_call_guards.py` (allowlist: `uno_context.get_ctx`, test harness resolver)         |
 
 ---
 
