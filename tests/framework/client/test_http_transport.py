@@ -200,7 +200,8 @@ def test_transport_stop_during_connect_does_not_wait_or_send():
         assert started.wait(2)
         scope.cancel()
 
-    threading.Thread(target=_stop_later, daemon=True).start()
+    stopper = threading.Thread(target=_stop_later, daemon=True)
+    stopper.start()
     t0 = time.monotonic()
     transport.get_connection = lambda: mock_conn
     try:
@@ -211,6 +212,8 @@ def test_transport_stop_during_connect_does_not_wait_or_send():
         mock_conn.request.assert_not_called()
     finally:
         release.set()
+        stopper.join(timeout=2)
+        assert not stopper.is_alive()
 
 
 def test_transport_connect_timeout_does_not_wait_for_read_budget():

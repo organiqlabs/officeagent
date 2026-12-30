@@ -1410,11 +1410,14 @@ def test_read_cancel_does_not_wait_for_lint_budget() -> None:
         assert client._lint_cancel is not None
         client._lint_cancel.set()
 
-    threading.Thread(target=cancel_soon, daemon=True).start()
+    canceller = threading.Thread(target=cancel_soon, daemon=True)
+    canceller.start()
     started = time.monotonic()
     with pytest.raises(TimeoutError, match="cancelled"):
         client._read(time.monotonic() + 30.0)
     assert time.monotonic() - started < 2.0
+    canceller.join(timeout=2.0)
+    assert not canceller.is_alive()
 
 
 def test_off_caller_timeout_cancels_worker_and_releases_lock() -> None:

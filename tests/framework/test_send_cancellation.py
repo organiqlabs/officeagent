@@ -34,8 +34,11 @@ def test_wait_for_approval_stop_while_unset_returns_false():
 
 def test_wait_for_approval_without_checker_waits_until_set():
     event = threading.Event()
-    threading.Thread(target=event.set, daemon=True).start()
+    setter = threading.Thread(target=event.set, daemon=True)
+    setter.start()
     assert wait_for_approval(event, None, timeout=0.05) is True
+    setter.join(timeout=2)
+    assert not setter.is_alive()
 
 
 def test_wait_for_approval_should_stop_returns_false():
