@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 from tests.harness.strip_bundle import is_release_build, requires_asserts, skip_if_release_build
+import logging
 import threading
 import plugin.framework.queue_executor as lc
 import plugin.framework.send_cancellation as sc
@@ -400,10 +401,15 @@ def test_poke_vcl():
     main._poke_main_thread()
     main._async_callback_service.addCallback.assert_called_with(main._callback_instance, None)
     main._async_callback_service.addCallback.reset_mock()
-    main._async_callback_service.addCallback.side_effect = Exception("error")
+    failure = Exception("error")
+    main._async_callback_service.addCallback.side_effect = failure
     with patch("plugin.framework.queue_executor.log.log") as mock_warn:
         main._poke_main_thread()
         mock_warn.assert_called_once()
+    level, template, logged_error = mock_warn.call_args.args[:3]
+    assert level == logging.WARNING
+    assert template == "_poke_main_thread addCallback failed: %s %s"
+    assert logged_error is failure
     main._async_callback_service.addCallback.assert_called_once_with(main._callback_instance, None)
     main._async_callback_service = None
     main._poke_main_thread()
