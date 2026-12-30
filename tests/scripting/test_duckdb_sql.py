@@ -870,7 +870,7 @@ def test_looks_like_write_blocks_quoted_absolute_and_uri():
     assert _looks_like_write_or_escape("SELECT * FROM 'C:/secret/x.csv'") is True
 
 
-def test_run_sql_rejects_copy_and_escape_like_query_folder(tmp_path):
+def test_run_sql_rejects_copy_and_escape_like_query_folder():
     res = run_sql("COPY (SELECT 1) TO 'out.csv'")
     assert res["status"] == "error"
     assert res["code"] == "READONLY_VIOLATION"

@@ -141,7 +141,7 @@ def test_jedi_completions_caps_docstrings(monkeypatch):
     assert comps[20].docstring.call_count == 0
 
 
-def test_monaco_api_get_completions_drops_stale_request(monkeypatch):
+def test_monaco_api_get_completions_drops_stale_request():
     api = ej.EditorApi()
     mock_jedi_session = MagicMock()
 

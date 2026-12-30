@@ -1692,7 +1692,7 @@ def test_tool_supports_document_unrestricted_and_doc_types():
     assert tool_supports_document(both, doc_type="writer", uno_services_supported=calc_svcs) is True
 
 
-def test_execute_async_delegate_skips_uno_doc_probe(monkeypatch):
+def test_execute_async_delegate_skips_uno_doc_probe():
     from plugin.framework.thread_guard import guard_uno
     from plugin.doc.specialized_base import DelegateToSubagent
 

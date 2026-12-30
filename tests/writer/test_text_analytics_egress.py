@@ -156,7 +156,7 @@ def test_whole_scope_topics_still_uses_sections(monkeypatch):
     assert call_count == 3
 
 
-def test_selection_extraction_failure_returns_empty(monkeypatch):
+def test_selection_extraction_failure_returns_empty():
     class FakeDoc:
         def supportsService(self, service):
             return service == "com.sun.star.text.TextDocument"

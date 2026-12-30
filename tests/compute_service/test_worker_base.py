@@ -747,6 +747,8 @@ def test_compute_worker_spawn_runs_on_supervisor_spawner_thread(monkeypatch: pyt
         thread = threading.Thread(target=respawn_from_caller)
         thread.start()
         assert done.wait(timeout=30)
+        thread.join(timeout=10)
+        assert not thread.is_alive()
         assert caller_ident[0] != supervisor_obj.spawner_ident
         assert start_idents == [supervisor_obj.spawner_ident, supervisor_obj.spawner_ident]
     finally:

@@ -326,7 +326,7 @@ def test_form_create_control_disposal_from_create_instance_propagates():
         _create_control(ctx, control="text", name="fld")
 
 
-def test_commit_form_batch_rollback_failed_returns_owner_payload(monkeypatch):
+def test_commit_form_batch_rollback_failed_returns_owner_payload():
     from plugin.writer.specialized import forms
 
     doc = MagicMock()
@@ -951,7 +951,7 @@ def test_forms_create_rejects_duplicate_name_on_page(monkeypatch):
     assert "already exists on this page" in res["message"]
 
 
-def test_forms_generate_rejects_duplicate_name_in_batch(monkeypatch):
+def test_forms_generate_rejects_duplicate_name_in_batch():
     doc = MagicMock()
     mgr = MagicMock()
     mgr.isLocked.return_value = False

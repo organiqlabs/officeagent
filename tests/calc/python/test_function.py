@@ -255,7 +255,7 @@ def test_finalize_python_return_matrix_formula_does_not_spill() -> None:
     assert val == ("[][]any", ((1.0, 2.0), (3.0, 4.0)))
 
 
-def test_spill_collision_detection(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_spill_collision_detection() -> None:
     """Test that finalize_python_return returns #SPILL! when a cell in the spill target is occupied."""
     doc = CalcDocStub(url="file:///fake.ods", selection="B2")
     sheet = doc.getSheets().getByName("Sheet1")

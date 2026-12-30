@@ -1974,7 +1974,7 @@ def test_drop_egress_of_undone_formula_keeps_array_py_and_removes_empty():
     annotations.removeByIndex.assert_called_once_with(0)
 
 
-def test_drop_egress_of_undone_formula_matches_page_by_uno_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_drop_egress_of_undone_formula_matches_page_by_uno_identity() -> None:
     """A second PyUNO wrapper of the same draw page still counts as the page the plot was placed on."""
     from plugin.calc.python.image_egress import _drop_egress_of_undone_formula
 

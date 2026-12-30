@@ -212,7 +212,7 @@ def test_proxy_iter_asserts_before_raw_next():
     assert order == ["assert", "iter", "assert", "next"]
 
 
-def test_proxy_wraps_pyuno_and_asserts_on_access(monkeypatch):
+def test_proxy_wraps_pyuno_and_asserts_on_access():
     # Directly exercise the proxy class (its behaviors); _wrap decision is tested below.
     real = _make_pyuno_like()
     prox = tg._UnoThreadGuardProxy(real)
@@ -229,7 +229,7 @@ def test_proxy_wraps_pyuno_and_asserts_on_access(monkeypatch):
         assert res is real.foo.return_value
 
 
-def test_proxy_passthrough_plain_values_when_guard_on(monkeypatch):
+def test_proxy_passthrough_plain_values_when_guard_on():
     real = _make_pyuno_like()
     prox = tg._UnoThreadGuardProxy(real)
     with patch.object(tg, "assert_main_thread"):
@@ -255,7 +255,7 @@ def test_proxy_eq_and_hash_delegate_to_target():
     assert hash(prox) == hash(real)
 
 
-def test_proxy_str_repr_raise_off_thread(monkeypatch):
+def test_proxy_str_repr_raise_off_thread():
     from tests.harness.strip_bundle import skip_if_release_build
 
     skip_if_release_build("release stub proxy does not assert on str/repr")
@@ -353,7 +353,7 @@ def test_wrap_uno_one_level_sequences(monkeypatch):
         tg.GUARD_ON = was
 
 
-def test_wrap_decision_uses_is_pyuno_and_guard_flag(monkeypatch):
+def test_wrap_decision_uses_is_pyuno_and_guard_flag():
     real = _make_pyuno_like()
     # When guard off, never wraps even if pyuno
     was = tg.GUARD_ON
@@ -375,7 +375,7 @@ def test_wrap_decision_uses_is_pyuno_and_guard_flag(monkeypatch):
         tg.GUARD_ON = was
 
 
-def test_bypass_thread_guard_still_works_via_registry(monkeypatch):
+def test_bypass_thread_guard_still_works_via_registry():
     # This is a cross-check that the registry-level bypass still prevents hitting execute_safe's guard.
     # We import here to avoid import-order issues with the flag.
     from plugin.framework.tool import ToolRegistry, ToolContext
@@ -610,7 +610,7 @@ def test_proxy_dir():
     assert "_target" not in names
 
 
-def test_proxy_dir_raises_off_thread(monkeypatch):
+def test_proxy_dir_raises_off_thread():
     from tests.harness.strip_bundle import skip_if_release_build
 
     skip_if_release_build("release stub proxy does not assert on dir")
@@ -711,7 +711,7 @@ def test_stop_does_not_drop_violation_popup(monkeypatch):
             tg._violation_dialog_open = False
 
 
-def test_proxy_setattr_only_target_is_local(monkeypatch):
+def test_proxy_setattr_only_target_is_local():
     from tests.harness.strip_bundle import skip_if_release_build
 
     class Target:

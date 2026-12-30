@@ -104,7 +104,7 @@ def test_precedents_via_formula_query_caps_cell_snapshots(monkeypatch, uno_calc_
     assert (5, 9) not in calls
 
 
-def test_precedents_via_formula_query_uses_precedent_sheet(monkeypatch, uno_calc_stubs):
+def test_precedents_via_formula_query_uses_precedent_sheet(uno_calc_stubs):
     # queryPrecedents reports Sheet=1. The snapshot must read that sheet,
     # not the formula sheet, and the address must name it.
     class _Cell:

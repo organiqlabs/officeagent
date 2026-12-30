@@ -167,7 +167,7 @@ def test_async_callback_failure_is_not_sticky():
     assert qe._initialized is True
 
 
-def test_get_async_callback_success(monkeypatch):
+def test_get_async_callback_success():
     mock_ctx = MagicMock()
     mock_smgr = MagicMock()
     mock_ctx.ServiceManager = mock_smgr

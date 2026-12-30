@@ -1977,7 +1977,7 @@ print("ok")
         assert proc.returncode == 0, proc.stderr
         assert "ok" in proc.stdout
 
-    def test_check_dependencies_exit_on_failure(self, monkeypatch, capsys) -> None:
+    def test_check_dependencies_exit_on_failure(self, capsys) -> None:
         """check_dependencies should print error and exit with code 1 if worker pool reports failure."""
         from compute_service.server import check_dependencies
 

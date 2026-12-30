@@ -835,7 +835,7 @@ class TestFormulaPoolSupervisor:
         finally:
             pool.shutdown()
 
-    def test_reset_keeps_map_when_worker_reset_fails(self, caplog: pytest.LogCaptureFixture) -> None:
+    def test_reset_keeps_map_when_worker_reset_fails(self) -> None:
         """A non-ok reset must not forget a namespace the worker still holds."""
         pool = FormulaProcessPool(settings=ComputeSettings(workers=1, default_timeout_sec=15))
         try:

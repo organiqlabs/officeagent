@@ -351,7 +351,7 @@ def test_document_save_as_formats(tmp_path):
     assert any(p.Name == "InteractionHandler" for p in call_props)
 
 
-def test_document_save_lossy_warning(tmp_path):
+def test_document_save_lossy_warning():
     doc = _make_model(url="file:///tmp/notes.txt", uid="uid-txt")
     doc.getArgs.return_value = (SimpleNamespace(Name="FilterName", Value="Text"),)
     with patch("plugin.doc.document_research.system_path_from_url", return_value="/tmp/notes.txt"):

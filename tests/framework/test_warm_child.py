@@ -46,7 +46,7 @@ def _stdio_worker(tmp_path: Any, *, preamble: str = "", handler_body: str = "ret
     return str(script)
 
 
-def _spec(tmp_path: Any, script: str, **kwargs: Any) -> ChildSpec:
+def _spec(script: str, **kwargs: Any) -> ChildSpec:
     env = {k: v for k, v in os.environ.items() if isinstance(v, str)}
     return ChildSpec(name="warm-test", argv=[sys.executable, script], env=env, **kwargs)
 
@@ -68,7 +68,7 @@ def _wait_until(deadline: float, predicate: Callable[[], bool], *, interval: flo
 
 def test_spawn_runs_on_supervisor_spawner_thread(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, supervisor: Supervisor) -> None:
     script = _stdio_worker(tmp_path)
-    warm = WarmChild(_spec(tmp_path, script), supervisor=supervisor)
+    warm = WarmChild(_spec(script), supervisor=supervisor)
     start_idents: list[int] = []
     orig = ManagedSubprocess.start
 
@@ -89,7 +89,7 @@ def test_spawn_runs_on_supervisor_spawner_thread(tmp_path: Any, monkeypatch: pyt
 @pytest.mark.skipif(sys.platform != "linux", reason="PDEATHSIG is Linux-only")
 def test_pdeathsig_survives_short_lived_caller_thread(tmp_path: Any, supervisor: Supervisor) -> None:
     script = _stdio_worker(tmp_path)
-    warm = WarmChild(_spec(tmp_path, script), supervisor=supervisor)
+    warm = WarmChild(_spec(script), supervisor=supervisor)
     try:
 
         def brief() -> None:
@@ -110,7 +110,7 @@ def test_handshake_timeout_returns_error(tmp_path: Any, supervisor: Supervisor, 
     monkeypatch.setattr(warm_child_mod, "SPAWN_READY_TIMEOUT_SEC", 0.4)
     script = tmp_path / "slow_ready.py"
     script.write_text("import time\ntime.sleep(60)\n", encoding="utf-8")
-    warm = WarmChild(_spec(tmp_path, str(script)), supervisor=supervisor)
+    warm = WarmChild(_spec(str(script)), supervisor=supervisor)
     try:
         with warm.lease(Deadline(5)) as leased:
             assert isinstance(leased, dict)
@@ -124,7 +124,7 @@ def test_garbage_ready_frame_not_adopted(tmp_path: Any, supervisor: Supervisor) 
     root = _repo_root()
     script = tmp_path / "garbage_ready.py"
     script.write_text("\n".join(["import sys, time", f"sys.path.insert(0, {root!r})", "from plugin.framework.ipc import write_pickle_frame, claim_ipc_channel", "out = claim_ipc_channel()", "write_pickle_frame(out, {'status': 'booting'})", "time.sleep(60)"]), encoding="utf-8")
-    warm = WarmChild(_spec(tmp_path, str(script)), supervisor=supervisor)
+    warm = WarmChild(_spec(str(script)), supervisor=supervisor)
     try:
         with warm.lease(Deadline(10)) as leased:
             assert isinstance(leased, dict)
@@ -137,7 +137,7 @@ def test_garbage_ready_frame_not_adopted(tmp_path: Any, supervisor: Supervisor) 
 def test_kill_during_handshake_not_adopted(tmp_path: Any, supervisor: Supervisor) -> None:
     script = tmp_path / "hang_ready.py"
     script.write_text("import time\ntime.sleep(60)\n", encoding="utf-8")
-    warm = WarmChild(_spec(tmp_path, str(script)), supervisor=supervisor)
+    warm = WarmChild(_spec(str(script)), supervisor=supervisor)
     err: list[dict[str, Any] | None] = [None]
 
     def lease_thread() -> None:
@@ -153,7 +153,7 @@ def test_kill_during_handshake_not_adopted(tmp_path: Any, supervisor: Supervisor
     assert not t.is_alive()
     assert warm.child is None or not warm.is_alive()
     script2 = _stdio_worker(tmp_path)
-    warm2 = WarmChild(_spec(tmp_path, script2), supervisor=supervisor)
+    warm2 = WarmChild(_spec(script2), supervisor=supervisor)
     try:
         with warm2.lease(Deadline(10)) as leased:
             assert not isinstance(leased, dict)
@@ -167,7 +167,7 @@ def test_kill_during_handshake_not_adopted(tmp_path: Any, supervisor: Supervisor
 def test_external_sigkill_of_idle_child_respawns(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
     """Dead child's group is killed once and its pipes and registry entry are released."""
     script = _stdio_worker(tmp_path)
-    warm = WarmChild(_spec(tmp_path, script), supervisor=supervisor)
+    warm = WarmChild(_spec(script), supervisor=supervisor)
     child_pid: int | None = None
     try:
         with warm.lease(Deadline(10)) as leased:
@@ -199,7 +199,7 @@ def test_external_sigkill_of_idle_child_respawns(tmp_path: Any, supervisor: Supe
 def test_idle_reaper_finishes_dead_idle_child(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch, idle_ttl_sec: float | None) -> None:
     """Idle reaper kills the dead child's group once and releases its pipes and registry entry."""
     script = _stdio_worker(tmp_path)
-    warm = WarmChild(_spec(tmp_path, script, idle_ttl_sec=idle_ttl_sec), supervisor=supervisor)
+    warm = WarmChild(_spec(script, idle_ttl_sec=idle_ttl_sec), supervisor=supervisor)
     kills: list[int] = []
     try:
         with warm.lease(Deadline(10)) as leased:
@@ -229,7 +229,7 @@ def test_dead_idle_child_kills_descendants_left_in_its_group(tmp_path: Any, supe
     """Finishing a dead idle child SIGKILLs descendants still in its process group."""
     pid_file = tmp_path / "grandchild.pid"
     script = _stdio_worker(tmp_path, preamble=(f"import pathlib, subprocess\n_p = subprocess.Popen(['sleep', '300'])\npathlib.Path({str(pid_file)!r}).write_text(str(_p.pid), encoding='utf-8')"))
-    warm = WarmChild(_spec(tmp_path, script, idle_ttl_sec=None), supervisor=supervisor)
+    warm = WarmChild(_spec(script, idle_ttl_sec=None), supervisor=supervisor)
     gc_pid: int | None = None
     try:
         with warm.lease(Deadline(10)) as leased:
@@ -258,7 +258,7 @@ def test_dead_idle_child_kills_descendants_left_in_its_group(tmp_path: Any, supe
 def test_idle_reaper_leaves_dead_child_to_lease_holder(tmp_path: Any, supervisor: Supervisor) -> None:
     """Idle reaper skips dead children when _io_lock is held by a lease."""
     script = _stdio_worker(tmp_path)
-    warm = WarmChild(_spec(tmp_path, script, idle_ttl_sec=None), supervisor=supervisor)
+    warm = WarmChild(_spec(script, idle_ttl_sec=None), supervisor=supervisor)
     try:
         with warm.lease(Deadline(10)) as leased:
             assert not isinstance(leased, dict)
@@ -278,7 +278,7 @@ def test_idle_reaper_leaves_dead_child_to_lease_holder(tmp_path: Any, supervisor
 
 def test_idle_ttl_kills_idle_not_leased(tmp_path: Any, supervisor: Supervisor) -> None:
     script = _stdio_worker(tmp_path)
-    warm = WarmChild(_spec(tmp_path, script, idle_ttl_sec=0.2), supervisor=supervisor)
+    warm = WarmChild(_spec(script, idle_ttl_sec=0.2), supervisor=supervisor)
     try:
         with warm.lease(Deadline(10)) as leased:
             assert not isinstance(leased, dict)
@@ -294,7 +294,7 @@ def test_idle_ttl_kills_idle_not_leased(tmp_path: Any, supervisor: Supervisor) -
 
 def test_shutdown_all_kills_children_and_refuses_lease(tmp_path: Any, supervisor: Supervisor) -> None:
     script = _stdio_worker(tmp_path, preamble="import time", handler_body="time.sleep(60)\nreturn {'status': 'ok'}")
-    warm = WarmChild(_spec(tmp_path, script), supervisor=supervisor)
+    warm = WarmChild(_spec(script), supervisor=supervisor)
     with warm.lease(Deadline(10)) as leased:
         assert not isinstance(leased, dict)
         pid = leased.pid
@@ -310,7 +310,7 @@ def test_shutdown_all_kills_children_and_refuses_lease(tmp_path: Any, supervisor
         assert leased.get("code") == "SERVICE_SHUTDOWN"
 
 
-def test_shutdown_all_abandons_without_waiting(tmp_path: Any, supervisor: Supervisor) -> None:
+def test_shutdown_all_abandons_without_waiting(supervisor: Supervisor) -> None:
     from unittest.mock import MagicMock, patch
 
     class SlowPopen:
@@ -338,7 +338,7 @@ def test_shutdown_all_abandons_without_waiting(tmp_path: Any, supervisor: Superv
 
     proc = SlowPopen()
     managed = ManagedSubprocess.wrap_existing(proc, label="slow-child")
-    warm = WarmChild(_spec(tmp_path, "pass"), supervisor=supervisor)
+    warm = WarmChild(_spec("pass"), supervisor=supervisor)
     child = Child(managed, worker_name="test", worker_id=0)
     warm.child = child
 
@@ -550,7 +550,7 @@ def test_stderr_thread_name() -> None:
 
 def test_lease_cancel_aborts_wait_within_poll(tmp_path: Any, supervisor: Supervisor) -> None:
     script = _stdio_worker(tmp_path)
-    warm = WarmChild(_spec(tmp_path, script), supervisor=supervisor)
+    warm = WarmChild(_spec(script), supervisor=supervisor)
     holder_ready = threading.Event()
     release_holder = threading.Event()
 
@@ -583,7 +583,7 @@ def test_lease_cancel_aborts_wait_within_poll(tmp_path: Any, supervisor: Supervi
 
 def test_lease_refuse_aborts_wait_within_poll(tmp_path: Any, supervisor: Supervisor) -> None:
     script = _stdio_worker(tmp_path)
-    warm = WarmChild(_spec(tmp_path, script), supervisor=supervisor)
+    warm = WarmChild(_spec(script), supervisor=supervisor)
     holder_ready = threading.Event()
     release_holder = threading.Event()
 
@@ -629,7 +629,7 @@ def test_missing_interpreter_lease_raises_oserror(supervisor: Supervisor) -> Non
 
 def test_warm_ensure_live_interrupted_drops_child(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
     script = _stdio_worker(tmp_path)
-    warm = WarmChild(_spec(tmp_path, script), supervisor=supervisor)
+    warm = WarmChild(_spec(script), supervisor=supervisor)
     drops: list[Child] = []
     orig_drop = warm._drop_child
 
@@ -698,7 +698,7 @@ def test_supervisor_is_one_process_global() -> None:
 
 def test_blocked_start_lease_returns_worker_spawn_failed_within_budget(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
     script = _stdio_worker(tmp_path)
-    warm = WarmChild(_spec(tmp_path, script), supervisor=supervisor)
+    warm = WarmChild(_spec(script), supervisor=supervisor)
     started = threading.Event()
     stop_event = threading.Event()
 
@@ -964,7 +964,7 @@ def test_child_signal_kills_grandchild() -> None:
 @pytest.mark.parametrize("exc_type", [OSError, RuntimeError])
 def test_spawn_exception_after_publish_kills_child_and_reports(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch, exc_type: type[Exception]) -> None:
     script = _stdio_worker(tmp_path)
-    warm = WarmChild(_spec(tmp_path, script), supervisor=supervisor)
+    warm = WarmChild(_spec(script), supervisor=supervisor)
     recorded: list[Child] = []
 
     def _boom(child: Child, *_args: Any, **_kwargs: Any) -> Any:
@@ -987,7 +987,7 @@ def test_spawn_exception_after_publish_kills_child_and_reports(tmp_path: Any, su
 
 def test_spawn_start_runtime_error_before_publish_reports(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
     script = _stdio_worker(tmp_path)
-    warm = WarmChild(_spec(tmp_path, script), supervisor=supervisor)
+    warm = WarmChild(_spec(script), supervisor=supervisor)
 
     def _fail(*_args: Any, **_kwargs: Any) -> None:
         raise RuntimeError("Supervisor spawn timed out")
@@ -1004,7 +1004,7 @@ def test_spawn_start_runtime_error_before_publish_reports(tmp_path: Any, supervi
 
 
 def test_cancel_during_publish_is_not_lost(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path)), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path)), supervisor=supervisor)
     scope = SendCancellation()
     scope.register_on_cancel(warm.kill)
     spawned: list[_FakePopen] = []
@@ -1051,7 +1051,7 @@ def test_cancel_during_publish_is_not_lost(tmp_path: Any, supervisor: Supervisor
 
 
 def test_cancel_during_spawn_kills_the_unpublished_child(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path)), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path)), supervisor=supervisor)
     scope = SendCancellation()
     scope.register_on_cancel(warm.kill)
     orig_spawn = supervisor.spawn
@@ -1079,7 +1079,7 @@ def test_cancel_during_spawn_kills_the_unpublished_child(tmp_path: Any, supervis
 @pytest.mark.parametrize(("action", "expected_code"), [("kill", "WORKER_SPAWN_FAILED"), ("retire", "SERVICE_SHUTDOWN"), ("cancel", "CANCELLED"), ("shutdown_all", "SERVICE_SHUTDOWN")])
 def test_stop_during_handshake_reports_the_stop(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch, when: str, action: str, expected_code: str) -> None:
     preamble = "import time\ntime.sleep(60)" if when == "before_ready" else ""
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path, preamble=preamble)), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path, preamble=preamble)), supervisor=supervisor)
     scope = SendCancellation()
     scope.register_on_cancel(warm.kill)
 
@@ -1142,7 +1142,7 @@ def test_stop_during_handshake_reports_the_stop(tmp_path: Any, supervisor: Super
 def test_cancel_without_kill_hook_during_hung_handshake_reports_the_cancel(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
     # The venv worker leases with a scope that has no kill hook, so the flag alone
     # must end the read and the "timeout" branch is what kills the hung child.
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path, preamble="import time\ntime.sleep(60)")), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path, preamble="import time\ntime.sleep(60)")), supervisor=supervisor)
     scope = SendCancellation()
     orig_read_ready = warm_child_mod.read_ready_frame_during_io
     recorded_children: list[Child] = []
@@ -1175,7 +1175,7 @@ def test_cancel_without_kill_hook_during_hung_handshake_reports_the_cancel(tmp_p
 def test_cancel_during_hung_handshake_aborts_mid_wait(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
     import plugin.framework.ipc as ipc_mod
 
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path, preamble="import time\ntime.sleep(60)")), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path, preamble="import time\ntime.sleep(60)")), supervisor=supervisor)
     scope = SendCancellation()
     calls = 0
 
@@ -1217,7 +1217,7 @@ def test_stop_between_refusal_check_and_spawn_reports_the_stop(tmp_path: Any, su
     if missing_interpreter:
         spec = ChildSpec(name="warm-test", argv=["/nonexistent/writeragent-python", "unused.py"], env={}, log_start_failure=False)
     else:
-        spec = _spec(tmp_path, _stdio_worker(tmp_path))
+        spec = _spec(_stdio_worker(tmp_path))
     warm = WarmChild(spec, supervisor=supervisor)
     scope = SendCancellation()
     scope.register_on_cancel(warm.kill)
@@ -1244,7 +1244,7 @@ def test_stop_between_refusal_check_and_spawn_reports_the_stop(tmp_path: Any, su
 
 @pytest.mark.parametrize(("action", "expected_code"), [("kill", "WORKER_SPAWN_FAILED"), ("retire", "SERVICE_SHUTDOWN"), ("cancel", "CANCELLED")])
 def test_stop_between_ensure_live_and_lease_yields_error(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch, action: str, expected_code: str) -> None:
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path)), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path)), supervisor=supervisor)
     warm.child = Child(_managed_with_popen(), worker_name="warm-test", worker_id=1)
     scope: SendCancellation | None = None
     if action == "cancel":
@@ -1272,7 +1272,7 @@ def test_stop_between_ensure_live_and_lease_yields_error(tmp_path: Any, supervis
 
 
 def test_lease_refuses_signaled_child_not_yet_dropped(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path)), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path)), supervisor=supervisor)
     child = Child(_managed_with_popen(), worker_name="warm-test", worker_id=1)
     warm.child = child
 
@@ -1294,7 +1294,7 @@ def test_lease_refuses_signaled_child_not_yet_dropped(tmp_path: Any, supervisor:
 def test_cancel_before_lease_clears_the_slot_refuses_spawn(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
     from unittest.mock import MagicMock
 
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path)), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path)), supervisor=supervisor)
     scope = SendCancellation()
     scope.register_on_cancel(warm.kill)
     spawn_mock = MagicMock(wraps=supervisor.spawn)
@@ -1317,7 +1317,7 @@ def test_cancel_before_lease_clears_the_slot_refuses_spawn(tmp_path: Any, superv
 def test_cancel_of_idle_child_before_ensure_live_does_not_respawn(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
     from unittest.mock import MagicMock
 
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path)), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path)), supervisor=supervisor)
     try:
         with warm.lease(Deadline(10.0)) as first:
             assert not isinstance(first, dict)
@@ -1345,7 +1345,7 @@ def test_cancel_of_idle_child_before_ensure_live_does_not_respawn(tmp_path: Any,
 
 
 def test_cancelled_scope_of_one_lease_does_not_refuse_the_next(tmp_path: Any, supervisor: Supervisor) -> None:
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path)), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path)), supervisor=supervisor)
     scope1 = SendCancellation()
     scope1.register_on_cancel(warm.kill)
     try:
@@ -1363,7 +1363,7 @@ def test_cancelled_scope_of_one_lease_does_not_refuse_the_next(tmp_path: Any, su
 
 
 def test_lease_negative_wait_tries_once_like_zero(tmp_path: Any, supervisor: Supervisor) -> None:
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path)), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path)), supervisor=supervisor)
     warm._io_lock.acquire()
     try:
         with warm.lease(Deadline(10.0), wait=-1.0) as leased:
@@ -1421,7 +1421,7 @@ def test_spawner_skips_queued_requests_after_shutdown_all(supervisor: Supervisor
 
 
 def test_lease_without_spawn_reports_not_running(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path)), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path)), supervisor=supervisor)
 
     def _fail_spawn(*_args: object, **_kwargs: object) -> None:
         pytest.fail("lease(spawn=False) must not spawn")
@@ -1437,7 +1437,7 @@ def test_lease_without_spawn_reports_not_running(tmp_path: Any, supervisor: Supe
 
 
 def test_lease_without_deadline_shares_cold_start_budget(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
-    warm = WarmChild(_spec(tmp_path, _stdio_worker(tmp_path)), supervisor=supervisor)
+    warm = WarmChild(_spec(_stdio_worker(tmp_path)), supervisor=supervisor)
     now = [1000.0]
     monkeypatch.setattr(child_runtime_mod, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
 

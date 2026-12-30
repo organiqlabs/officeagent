@@ -630,7 +630,7 @@ def test_truncated_sheet_installs_empty_index_for_workbook(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def _reset_geo(monkeypatch=None):
+def _reset_geo():
     reset_geometric_runtime_for_tests()
     WorkbookState.reset_for_tests()
 
@@ -1231,7 +1231,7 @@ def test_dispatcher_delete_first_removes_field(monkeypatch):
     assert leftover == []
 
 
-def test_dispatcher_reentrancy_skips_nested_schedule(monkeypatch):
+def test_dispatcher_reentrancy_skips_nested_schedule():
     from types import SimpleNamespace
 
     from plugin.calc.python import geometric_recalc as geo
@@ -1277,7 +1277,7 @@ def test_data_edit_rebuilds_strip_safe_index(monkeypatch):
     assert _key("np.mean(data)", 2, wk) not in _RUNTIME.strip_safe
 
 
-def test_ensure_listener_is_idempotent(monkeypatch):
+def test_ensure_listener_is_idempotent():
     from tests.calc.python.calc_workbook_test_access import reset_calc_workbook_states
     from plugin.calc.python.sheet_modify import ensure_sheet_modify_listener, reset_sheet_modify_runtime_for_tests
     from plugin.tests.testing_utils import CalcDocStub

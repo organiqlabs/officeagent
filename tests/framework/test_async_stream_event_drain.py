@@ -217,7 +217,7 @@ def test_async_callback_rearm_runs_both_queued_slices(monkeypatch: pytest.Monkey
         rearm.close()
 
 
-def test_async_callback_for_drain_rearm_keeps_testing_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_async_callback_for_drain_rearm_keeps_testing_flag() -> None:
     """Mock-sidebar soffice sets WRITERAGENT_TESTING. Re-arm must still be possible."""
     from plugin.framework import queue_executor as qe
 

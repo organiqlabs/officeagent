@@ -185,7 +185,7 @@ def test_unstructured_and_unknown_locators_error():
         resolve_locator(doc, "paragraph:abc")
 
 
-def test_registered_writer_tree_is_the_resolver(monkeypatch):
+def test_registered_writer_tree_is_the_resolver():
     calls = {}
 
     class _Tree:
@@ -279,7 +279,7 @@ class _PosDoc:
         return [self._name]
 
 
-def test_live_bookmark_uses_the_tree_resolver(monkeypatch):
+def test_live_bookmark_uses_the_tree_resolver():
     """A bookmark that still exists must not skip TreeService.
 
     The old short-circuit called find_paragraph_for_range itself and returned

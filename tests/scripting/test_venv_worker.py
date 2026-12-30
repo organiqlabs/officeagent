@@ -267,7 +267,7 @@ def test_harness_main_loop_integration():
     proc_pickle.wait(timeout=5)
 
 
-def test_manager_real_spawn_drains_stderr_flood(tmp_path, monkeypatch):
+def test_manager_real_spawn_drains_stderr_flood(tmp_path):
     """The manager's actual Popen path must drain stderr before waiting for a response."""
     child = tmp_path / "stderr_flood_worker.py"
     child.write_text(
@@ -300,7 +300,7 @@ def test_manager_real_spawn_drains_stderr_flood(tmp_path, monkeypatch):
     assert not drain.is_alive
 
 
-def test_worker_crash_mid_request_retries_and_recovers(tmp_path, monkeypatch):
+def test_worker_crash_mid_request_retries_and_recovers(tmp_path):
     """A child that dies once mid-IPC must be recycled; the retried turn should succeed."""
     crash_once = tmp_path / "crash_once"
     crash_once.write_text("1", encoding="utf-8")
@@ -325,7 +325,7 @@ def test_worker_crash_mid_request_retries_and_recovers(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="SIGKILL idle-death check is Linux-only")
-def test_idle_worker_sigkill_recovers_on_next_execute(monkeypatch):
+def test_idle_worker_sigkill_recovers_on_next_execute():
     """Killing an idle real worker with SIGKILL respawns a fresh worker on the next execute."""
 
     mgr = PythonWorkerManager(sys.executable, {"PATH": os.environ.get("PATH", "")}, command_wrapper=lambda cmd, **_kwargs: cmd)
@@ -353,7 +353,7 @@ def test_idle_worker_sigkill_recovers_on_next_execute(monkeypatch):
         mgr._terminate_worker()
 
 
-def test_worker_child_dies_without_response_fails_promptly(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_worker_child_dies_without_response_fails_promptly(tmp_path: Any) -> None:
     """A child that dies without writing a response returns promptly with an error and retries once."""
     shutdown_venv_workers_for_tests()
     counter_file = tmp_path / "counter.txt"
@@ -382,7 +382,7 @@ def test_worker_child_dies_without_response_fails_promptly(tmp_path: Any, monkey
         mgr._terminate_worker()
 
 
-def test_worker_child_hung_zero_bytes_times_out_without_replay(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_worker_child_hung_zero_bytes_times_out_without_replay(tmp_path: Any) -> None:
     """A live child that hangs without writing times out within window and does not replay."""
     counter_file = tmp_path / "counter.txt"
     child = tmp_path / "hung_zero_worker.py"
@@ -408,7 +408,7 @@ def test_worker_child_hung_zero_bytes_times_out_without_replay(tmp_path: Any, mo
         mgr._terminate_worker()
 
 
-def test_worker_child_hung_partial_frame_times_out_without_replay(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_worker_child_hung_partial_frame_times_out_without_replay(tmp_path: Any) -> None:
     """A live child that writes a partial frame and hangs times out without replay."""
     counter_file = tmp_path / "counter.txt"
     child = tmp_path / "hung_partial_worker.py"
@@ -477,7 +477,7 @@ def test_terminate_worker_kills_grandchild(tmp_path, monkeypatch):
                 pass
 
 
-def test_blocked_stdin_write_times_out_and_releases_lock(tmp_path, monkeypatch):
+def test_blocked_stdin_write_times_out_and_releases_lock(tmp_path):
     """A child that never reads stdin must not hold the warm-child pipe lock forever."""
     from plugin.framework.warm_child import ChildSpec, WarmChild
 
@@ -1752,7 +1752,7 @@ def test_execute_lock_budget_is_worker_reentry(monkeypatch: pytest.MonkeyPatch) 
         thread.join(timeout=2)
 
 
-def test_execute_serialized_after_pipe_lock_release(monkeypatch):
+def test_execute_serialized_after_pipe_lock_release():
     mgr = PythonWorkerManager(sys.executable, {})
     proc = MagicMock(poll=MagicMock(return_value=None), stdin=io.BytesIO(), stdout=io.BytesIO())
     _install_mock_proc(mgr, proc)
@@ -2513,7 +2513,7 @@ def test_resolve_allowed_tools_failure_does_not_write(monkeypatch: pytest.Monkey
     assert mgr._terminate_worker.call_count == 0
 
 
-def test_invalid_pickle_request_frame_keeps_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_invalid_pickle_request_frame_keeps_worker() -> None:
     mgr, proc = _mock_mgr()
     mgr._write_frame_with_timeout = MagicMock()
     mgr._terminate_worker = MagicMock()

@@ -121,7 +121,7 @@ def test_generate_module_domain_with_slash_is_a_valid_identifier():
     assert ns["TOOL_METHODS"]["sql_query_folder"] == ("sql", "query_folder")
 
 
-def test_generator_script_runs_without_libreoffice(tmp_path):
+def test_generator_script_runs_without_libreoffice():
     """Outside LibreOffice bootstrap got a mock UNO context, init_config rejected its path and the
     script died; `make proxy-stubs` then left writeragent_api.py empty."""
     import subprocess

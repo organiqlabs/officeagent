@@ -180,7 +180,7 @@ def test_media_shape_playback_unavailable_without_player(tmp_path: Any):
     assert _run(MediaShapePlayback(), setup, shape="Clip", action="rewind")["code"] == "INVALID_PARAM"
 
 
-def test_get_rejects_non_media_shape(tmp_path: Any):
+def test_get_rejects_non_media_shape():
     page = FakePage()
     page.shapes.append(FakeMediaShape("com.sun.star.drawing.RectangleShape"))
     setup = _setup(page)
