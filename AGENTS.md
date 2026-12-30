@@ -95,14 +95,16 @@ These are the most common findings in recent reviews (details and examples: [doc
 Recurring agent mistakes and what mechanically stops each from repeating. When a rule here
 is broken again, fix the enforcement at the highest level that works, then update this table.
 
-| Rule                                                                                                                   | Enforcement                                                                                             |
-| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| No sleep-polling loops or `except ImportError: pytest.skip` in tests (use Events/Conditions and `pytest.importorskip`) | Ratchet guard `tests/framework/test_no_sleep_polling.py` (per-file baselines; only shrink them)         |
-| UNO service/enum string constants must match this LibreOffice build                                                    | Live-factory pin `test_factory_documents_match_document_services_uno` + probe-first (see Tests)         |
-| Generated `docs/OPEN.md` must stay formatter-stable                                                                    | `scripts/generate_open_index.py` pads tables like `bun fmt`; `generate_open_index.py --check` must pass |
-| Exposing a tool to a new document type needs a guard Action or `LEFT_OUT` entry                                        | `tests/edit_checks/test_guard.py`                                                                       |
-| Tool schema/description changes must regenerate scripting proxies                                                      | `make proxy-stubs-check`                                                                                |
-| No silent exception swallowing in public reads: log unexpected errors (disposal still raises)                          | Judgment + review (no mechanical check exists); see `log.exception` rule below                          |
+| Rule                                                                                                                   | Enforcement                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| No sleep-polling loops or `except ImportError: pytest.skip` in tests (use Events/Conditions and `pytest.importorskip`) | Ratchet guard `tests/framework/test_no_sleep_polling.py` (per-file baselines; only shrink them)             |
+| UNO service/enum string constants must match this LibreOffice build                                                    | Live-factory pin `test_factory_documents_match_document_services_uno` + probe-first (see Tests)             |
+| Generated `docs/OPEN.md` must stay formatter-stable                                                                    | `scripts/generate_open_index.py` pads tables like `bun fmt`; `generate_open_index.py --check` must pass     |
+| Exposing a tool to a new document type needs a guard Action or `LEFT_OUT` entry                                        | `tests/edit_checks/test_guard.py`                                                                           |
+| Tool schema/description changes must regenerate scripting proxies                                                      | `make proxy-stubs-check`                                                                                    |
+| No silent exception swallowing in public reads: log unexpected errors (disposal still raises)                          | Judgment + review (no mechanical check exists); see `log.exception` rule below                              |
+| Join every thread a test starts; no unused `caplog`/`monkeypatch`/`tmp_path` parameters                                | `tests/framework/test_thread_and_fixture_guards.py` (zero-baseline AST guard)                               |
+| No raw `threading.Thread` in production code (use `run_in_background`/`AsyncProcess`)                                  | Semgrep rule `raw-uno-thread-ban` in `tests/semgrep/uno_thread_safety.yml` (`# nosemgrep` only with reason) |
 
 ---
 
