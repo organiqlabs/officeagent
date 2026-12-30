@@ -171,7 +171,7 @@ def test_recycle_kill_exception_drops_lease(caplog: pytest.LogCaptureFixture) ->
     assert worker not in pool._idle
 
 
-def test_shutdown_kill_exception_continues() -> None:
+def test_shutdown_kill_exception_continues(caplog: pytest.LogCaptureFixture) -> None:
     second_killed = 0
 
     class _FirstSlot:
@@ -198,8 +198,13 @@ def test_shutdown_kill_exception_continues() -> None:
     second = _SecondSlot()
     pool.workers.extend([first, second])  # type: ignore[arg-type]
 
-    pool.shutdown()
+    with caplog.at_level(logging.ERROR, logger="compute_service.worker"):
+        pool.shutdown()
 
+    reap_records = [r for r in caplog.records if "Failed to reap" in r.getMessage()]
+    assert len(reap_records) == 1, caplog.text
+    assert reap_records[0].exc_info is not None and reap_records[0].exc_info[0] is RuntimeError
+    assert "first reap failed" in caplog.text
     assert second_killed == 1
     assert pool._is_shutdown is True
 
