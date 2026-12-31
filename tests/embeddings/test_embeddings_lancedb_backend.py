@@ -209,3 +209,74 @@ def test_ingest_logs_upsert_and_fallback_delete_failures(tmp_path, monkeypatch, 
     assert "lancedb fallback delete failed" in caplog.text
     assert "delete boom" in caplog.text
     fake_tbl.add.assert_called_once()
+
+
+def test_lancedb_delete_keys_logs_delete_failure(monkeypatch, caplog):
+    """A failed vector-row delete is logged instead of silently returning 0."""
+    import logging
+    from unittest.mock import MagicMock
+
+    fake_tbl = MagicMock()
+    fake_tbl.delete.side_effect = RuntimeError("delete boom")
+    monkeypatch.setattr(ld, "HAS_LANCEDB", True)
+    monkeypatch.setattr(ld, "_open_for_search", lambda _path: fake_tbl)
+
+    with caplog.at_level(logging.WARNING, logger=ld.__name__):
+        deleted = ld.lancedb_delete_keys("db", [{"doc_url": "file:///x.odt", "para_index": 0, "content_hash": "h"}])
+
+    assert deleted == 0
+    assert "lancedb delete failed for 1 key(s)" in caplog.text
+    assert "delete boom" in caplog.text
+
+
+def test_maintain_logs_dim_probe_refresh_delete_and_final_count(tmp_path, monkeypatch, caplog):
+    """Maintain logs probe, per-file refresh, and final-count failures before falling back."""
+    import json
+    import logging
+    from unittest.mock import MagicMock
+
+    import plugin.embeddings.embeddings_fs as fs
+    import plugin.embeddings.venv.embeddings_sqlite as sqlite_mod
+
+    meta_dir = tmp_path / "writeragent_embeddings"
+    meta_dir.mkdir()
+    (meta_dir / "corpus_meta.json").write_text(json.dumps({"schema_version": "v3", "chunk_count": 0, "embedding_model": "m"}))
+
+    entry = fs.WriterFileEntry(path=str(tmp_path / "x.odt"), url="file:///x.odt", modified=1.0, name="x.odt")
+    chunk = fs.ParagraphChunk(doc_url=entry.url, para_index=0, char_start=0, char_end=4, text="body", content_hash="h", file_mtime=1.0)
+    calls = {"n": 0}
+
+    def chunks_from_path(*_args, **_kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("probe boom")
+        return 1, [chunk]
+
+    monkeypatch.setattr(fs, "guess_indexable_paths", lambda _root: [entry])
+    monkeypatch.setattr(fs, "indexable_chunks_from_path", chunks_from_path)
+
+    fake_tbl = MagicMock()
+    fake_tbl.search.return_value.where.return_value.limit.return_value.to_list.return_value = []
+    fake_tbl.delete.side_effect = RuntimeError("refresh delete boom")
+    fake_tbl.__len__.side_effect = RuntimeError("count boom")
+    monkeypatch.setattr(ld, "HAS_LANCEDB", True)
+    monkeypatch.setattr(ld, "lancedb", MagicMock())
+    monkeypatch.setattr(ld, "_open_for_search", lambda _path: fake_tbl)
+    monkeypatch.setattr(ld, "lancedb_ingest_rows", lambda *_args, **_kwargs: {"upserted": 1})
+
+    fake_conn = MagicMock()
+    monkeypatch.setattr(sqlite_mod, "connect_corpus_db", lambda _path: fake_conn)
+    monkeypatch.setattr(sqlite_mod, "ensure_schema", lambda _conn, **_kwargs: None)
+    monkeypatch.setattr(sqlite_mod, "get_all_indexed_urls_in_db", lambda _conn: [])
+    monkeypatch.setattr(sqlite_mod, "remove_file_from_index_in_db", lambda _conn, _url: None)
+
+    with caplog.at_level(logging.WARNING, logger=ld.__name__):
+        out = ld.maintain_folder_lancedb(str(tmp_path), "m", mode="cold")
+
+    assert out["mode"] == "lancedb"
+    assert "lancedb dimension probe failed" in caplog.text
+    assert "probe boom" in caplog.text
+    assert "lancedb refresh delete failed for file:///x.odt" in caplog.text
+    assert "refresh delete boom" in caplog.text
+    assert "lancedb final count failed, publishing indexed count" in caplog.text
+    assert "count boom" in caplog.text

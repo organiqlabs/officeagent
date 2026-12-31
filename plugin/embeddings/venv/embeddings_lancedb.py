@@ -25,6 +25,7 @@ try:
 
     HAS_LANCEDB = True
 except Exception:
+    log.debug("lancedb/pyarrow import failed", exc_info=True)
     _lancedb = None  # type: ignore[assignment]
     _pa = None  # type: ignore[assignment]
     HAS_LANCEDB = False
@@ -60,8 +61,8 @@ def _get_or_create_table(db_path: str, dim: int) -> Any:
 
     try:
         tbl = db.open_table(table_name)
-    except Exception:
-        # Create fresh table
+    except Exception as e:
+        log.warning("LanceDB open_table failed; creating fresh table: %s", e)
         tbl = db.create_table(table_name, schema=schema)
         return tbl
 
@@ -161,7 +162,8 @@ def lancedb_delete_keys(db_path: str, keys: list[dict[str, Any]]) -> int:
         filter_expr = "id in (" + ", ".join(f"'{id_}'" for id_ in ids) + ")"
         tbl.delete(filter_expr)
         return len(ids)
-    except Exception:
+    except Exception as e:
+        log.warning("lancedb delete failed for %d key(s): %s", len(ids), e)
         return 0
 
 
@@ -269,7 +271,8 @@ def maintain_folder_lancedb(listing_root: str, embedding_model: str, *, mode: st
                     if v and v[0]:
                         dim = len(v[0])
                     break
-        except Exception:
+        except Exception as e:
+            log.warning("lancedb dimension probe failed for %s: %s", f.path, e)
             continue
     if dim <= 0:
         dim = 384
@@ -339,8 +342,8 @@ def maintain_folder_lancedb(listing_root: str, embedding_model: str, *, mode: st
         try:
             tbl = _open_for_search(coll_path)
             tbl.delete(f"doc_url = '{entry.url}'")
-        except Exception:
-            pass
+        except Exception as e:
+            log.warning("lancedb refresh delete failed for %s: %s", entry.url, e)
 
         if not rows:
             continue
@@ -355,7 +358,8 @@ def maintain_folder_lancedb(listing_root: str, embedding_model: str, *, mode: st
     try:
         tbl = _open_for_search(coll_path)
         final_count = len(tbl)
-    except Exception:
+    except Exception as e:
+        log.warning("lancedb final count failed, publishing indexed count: %s", e)
         final_count = indexed
 
     CorpusMeta.load(meta_path).update(schema_version=SCHEMA_VERSION, embedding_model=embedding_model, dim=dim, chunk_count=final_count, storage_backend="lancedb", updated_at=str(time.time())).save(meta_path)
