@@ -1727,7 +1727,7 @@ def test_sort_range_validation():
         assert prep_ok.error is None
         res_ok = calc_tool("sort_range").execute_safe(ctx, **prep_ok.kwargs)
         assert res_ok["status"] == "ok"
-        manipulator.plan_sort.assert_called_once_with("A1:B2", [(0, True)])
+        manipulator.plan_sort.assert_called_once_with("A1:B2", [(0, True)], has_header=True)
         manipulator.range_sort.assert_called_once_with(manipulator.plan_sort.return_value, has_header=True)
 
         manipulator.plan_sort.reset_mock()
@@ -1741,7 +1741,7 @@ def test_sort_range_validation():
         manipulator.range_sort.reset_mock()
         res_then_by = calc_tool("sort_range").execute_safe(ctx, range=["A1:B2"], sort_column=1, ascending=False, then_by=[{"column": 0, "ascending": True}], has_header=True)
         assert res_then_by["status"] == "ok"
-        manipulator.plan_sort.assert_called_once_with("A1:B2", [(1, False), (0, True)])
+        manipulator.plan_sort.assert_called_once_with("A1:B2", [(1, False), (0, True)], has_header=True)
         manipulator.range_sort.assert_called_once_with(manipulator.plan_sort.return_value, has_header=True)
 
         manipulator.range_sort.reset_mock()

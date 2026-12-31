@@ -1550,7 +1550,7 @@ class CellManipulator:
         hidden_cells = [qualify_a1(sheet_name, format_address(c, r)) for c, r in occupied[:_MAX_REPORTED_CELLS]]
         return MergeOutcome(True, len(occupied), hidden_cells)
 
-    def plan_sort(self, range_str: str, keys: Sequence[SortKey]) -> SortPlan:
+    def plan_sort(self, range_str: str, keys: Sequence[SortKey], has_header: bool = False) -> SortPlan:
         """Resolve *range_str* and validate *keys* against its width before any sort runs."""
         cell_range = self.bridge.resolve_range_or_address(range_str)
         addr = cell_range.getRangeAddress()
@@ -1562,7 +1562,45 @@ class CellManipulator:
         width_error = sort_keys_width_error(range_str, keys, width)
         if width_error is not None:
             raise CalcError(width_error, code="INVALID_PARAM")
+        self._guard_repeat_sort(range_str, addr, keys, has_header)
         return SortPlan(range_str, cell_range, height, keys)
+
+    def _autofilter_covers_sort_start(self, addr: Any, has_header: bool) -> bool:
+        """True when an AutoFilter DB range covers the sort's first data cell (LO's bAutoFilter gate)."""
+        first_data_row = int(addr.StartRow) + (1 if has_header else 0)
+        for name in self.bridge.doc.DatabaseRanges.getElementNames():
+            db_range = self.bridge.doc.DatabaseRanges.getByName(name)
+            if not db_range.getPropertyValue("AutoFilter"):
+                continue
+            area = db_range.getDataArea()
+            if int(area.Sheet) == int(addr.Sheet) and int(area.StartColumn) <= int(addr.StartColumn) <= int(area.EndColumn) and int(area.StartRow) <= first_data_row <= int(area.EndRow):
+                return True
+        return False
+
+    def _guard_repeat_sort(self, range_str: str, addr: Any, keys: Sequence[SortKey], has_header: bool) -> None:
+        """Refuse a different-key repeat sort that would abort LO 26.8 (gerrit 200890).
+
+        SortOrderReverser::addOrderIndices merges repeat-sort orders whenever the recorded
+        row bounds match — its key-state comparison always returns true — and aborts on
+        mismatched orders. It only records when an AutoFilter DB range covers the sort
+        start, so only that case needs the guard; the upstream fix is Collabora-branch only.
+        """
+        if not self._autofilter_covers_sort_start(addr, has_header):
+            return
+        # Local import: workbook_state lazy-loads calc modules on its own paths.
+        from plugin.calc.python.workbook_state import WorkbookState
+
+        state = WorkbookState.lookup(self.bridge.doc)
+        if state is None:
+            return
+        sheet_name = str(self.bridge.doc.getSheets().getByIndex(int(addr.Sheet)).getName())
+        first_data_row = int(addr.StartRow) + (1 if has_header else 0)
+        map_key = (sheet_name, int(addr.StartColumn), first_data_row, int(addr.EndColumn), int(addr.EndRow))
+        signature = (tuple(keys), has_header)
+        previous = state.sort_signatures.get(map_key)
+        if previous is not None and previous != signature:
+            raise CalcError(f"Sorting {range_str} again with different keys or header handling while AutoFilter is active would abort LibreOffice (26.8 SortOrderReverser bug, gerrit 200890); remove the AutoFilter or sort a copy in a new sheet.", code="INVALID_PARAM")
+        state.sort_signatures[map_key] = signature
 
     def range_sort(self, plan: SortPlan, has_header: bool) -> str:
         """Execute a ``SortPlan`` produced by ``plan_sort`` and report whether any row moved."""

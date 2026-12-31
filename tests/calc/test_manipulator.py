@@ -573,6 +573,30 @@ def test_sort_range_bounds_and_valid_types():
             assert "no rows moved" not in res_moved
 
 
+def test_sort_plan_autofilter_repeat_diff_keys_refused():
+    """With AutoFilter covering the sort start, a different-key repeat sort refuses (LO 26.8 abort guard)."""
+    from plugin.calc.python.workbook_state import WorkbookState
+
+    bridge = MagicMock()
+    mock_range = MagicMock()
+    mock_addr = SimpleNamespace(Sheet=0, StartColumn=0, EndColumn=1, StartRow=0, EndRow=10)
+    mock_range.getRangeAddress.return_value = mock_addr
+    bridge.resolve_range_or_address.return_value = mock_range
+    db_range = SimpleNamespace(getPropertyValue=lambda _name: True, getDataArea=lambda: SimpleNamespace(Sheet=0, StartColumn=0, StartRow=0, EndColumn=1, EndRow=10))
+    bridge.doc.DatabaseRanges.getElementNames.return_value = ["DB1"]
+    bridge.doc.DatabaseRanges.getByName.return_value = db_range
+    bridge.doc.getSheets().getByIndex.return_value.getName.return_value = "Sheet1"
+
+    manipulator = CellManipulator(bridge)
+    state = WorkbookState(key="test-sort-guard")
+    with patch.object(WorkbookState, "lookup", return_value=state):
+        manipulator.plan_sort("A1:B10", [(1, False)], has_header=True)
+        manipulator.plan_sort("A1:B10", [(1, False)], has_header=True)
+        with pytest.raises(CalcError, match="AutoFilter") as exc_info:
+            manipulator.plan_sort("A1:B10", [(0, True)], has_header=True)
+    assert exc_info.value.code == "INVALID_PARAM"
+
+
 def test_sort_range_skips_key_read_for_single_data_row():
     bridge = MagicMock()
     mock_range = MagicMock()

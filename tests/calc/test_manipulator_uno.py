@@ -441,6 +441,39 @@ def test_sort_range_bad_key_refused_before_any_sort(ctx, doc):
 
 @native_test
 @with_native_doc("calc")
+def test_sort_range_repeat_diff_keys_with_autofilter_refused(ctx, doc):
+    """A repeat sort with different keys on an AutoFilter range must refuse, not abort soffice.
+
+    LO 26.8 SortOrderReverser::addOrderIndices merges repeat-sort orders with an
+    always-true key-state comparison (fixed upstream only on the Collabora branch,
+    gerrit 200890); with AutoFilter present the merge aborts on mismatched orders.
+    """
+    sheet = doc.getCurrentController().getActiveSheet()
+    ranges = doc.DatabaseRanges
+    addr = sheet.getCellRangeByPosition(0, 0, 1, 5).getRangeAddress()
+    ranges.addNewByName("SortGuardData", addr)
+    ranges.getByName("SortGuardData").setPropertyValue("AutoFilter", True)
+    try:
+        res_w = _execute_calc_tool(doc, ctx, "write_range", {"range": ["A1:B6"], "values": [["Product", "Revenue"], ["Widget", 1200], ["Gadget", 850], ["Tool", 2100], ["Device", 1200], ["Bolt", 1200]]})
+        assert res_w.get("status") == "ok", res_w
+
+        first = _execute_calc_tool(doc, ctx, "sort_range", {"range": ["A1:B6"], "sort_column": 1, "ascending": False, "then_by": [{"column": 0, "ascending": True}], "has_header": True})
+        assert first.get("status") == "ok", first
+
+        again = _execute_calc_tool(doc, ctx, "sort_range", {"range": ["A1:B6"], "sort_column": 1, "ascending": False, "then_by": [{"column": 0, "ascending": True}], "has_header": True})
+        assert again.get("status") == "ok", again
+
+        refused = _execute_calc_tool(doc, ctx, "sort_range", {"range": ["A1:B6"], "sort_column": 0, "ascending": True, "has_header": True})
+        assert refused.get("status") == "error", refused
+        assert refused.get("code") == "INVALID_PARAM", refused
+        assert [sheet.getCellByPosition(0, r).getString() for r in range(6)] == ["Product", "Tool", "Bolt", "Device", "Widget", "Gadget"]
+    finally:
+        if ranges.hasByName("SortGuardData"):
+            ranges.removeByName("SortGuardData")
+
+
+@native_test
+@with_native_doc("calc")
 def test_sort_range_coerces_nested_then_by_strings_uno(ctx, doc):
     from plugin.calc.cells import SortRange
     from plugin.framework.tool import ToolContext, prepare_tool_call

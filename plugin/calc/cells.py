@@ -812,7 +812,7 @@ class SortRange(ToolCalcRangeBase):
             _("OfficeAgent: Sort range"),
             lambda plan: manipulator.range_sort(plan, has_header=has_header),
             format_result=(lambda results: make_tool_ok(message=" ".join(results))) if len(rn) > 1 else None,
-            plan_one=lambda r: manipulator.plan_sort(r, keys),
+            plan_one=lambda r: manipulator.plan_sort(r, keys, has_header=has_header),
             bridge=bridge,
             resolve_range=_sort_target,
         )
