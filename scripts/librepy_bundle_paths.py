@@ -176,6 +176,7 @@ LIBREPY_PLUGIN_FILES: tuple[str, ...] = (
     "plugin/framework/dev_build.py",
     "plugin/framework/send_cancellation.py",
     "plugin/framework/llm_lanes.py",
+    "plugin/framework/model_lru.py",
     "plugin/framework/uno_listeners.py",
     "plugin/framework/module_base.py",
     "plugin/framework/module_graph.py",
