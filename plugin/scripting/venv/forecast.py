@@ -123,7 +123,10 @@ class Calendar:
     def compute(cls, series: Any) -> Calendar:
         import pandas as pd
 
-        freq = pd.infer_freq(series.index)
+        # Ask for the pandas 4 BaseOffset directly so infer_freq does not warn; freqstr is its label.
+        with pd.option_context("future.infer_freq_returns_offset", True):
+            inferred = pd.infer_freq(series.index)
+        freq = getattr(inferred, "freqstr", inferred)
         if freq is not None:
             step = pd.tseries.frequencies.to_offset(freq)
             label = str(freq)
