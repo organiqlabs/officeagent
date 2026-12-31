@@ -178,3 +178,49 @@ Wrap `infer_freq` in the option context and read the label via `getattr(..., "fr
 - **Resolved**: 2026-12-31
 - **Commit/PR**: 0d8880f
 - **Notes**: Forecast label produced via freqstr under the future option; no warning.
+
+---
+
+## [LRN-20261231-005] best_practice
+
+**Logged**: 2026-12-31T13:22:07+01:00
+**Priority**: medium
+**Status**: resolved
+**Area**: tests
+
+### Summary
+
+Cancel/timeout tests must gate on entered-events and bracket deadlines; never cancel on a timer and hope the worker started.
+
+### Details
+
+`test_run_lint_off_caller_thread_closes_client_on_cancel_timeout` cancelled after a fixed 50ms join; under load the worker had not run yet, `linting_client` was still None, and `abort_lint()` closed nothing. Deterministic pattern: fake-wait blocks on an `entered` event set inside the blocked call, the test waits a `returned` event before asserting lock state, and deadline assertions use `before + budget <= deadline <= after + budget` brackets instead of elapsed windows. The wall-clock guard now exempts bracketed compares (`before <= x <= after`) for the same reason. Production `abort_lint` was already safe: a late-starting worker sees the pre-set cancel event and raises before any pipe I/O.
+
+### Suggested Action
+
+In threaded tests, signal entry with `threading.Event` and wait on it before cancelling/aborting; assert deadlines with brackets, never `elapsed < bound`.
+
+### Metadata
+
+- Source: error
+- Related Files: tests/writer/locale/test_harper.py, plugin/writer/locale/harper.py, tests/framework/test_wall_clock_assert_guard.py
+- Tags: threading, cancellation, flaky-tests, events
+- See Also: ERR-20261231-002
+- Recurrence-Count: 1
+- First-Seen: 2026-12-31
+- Last-Seen: 2026-12-31
+
+### Context Maintenance
+
+- Decay-Type: decision
+- Decay-Rate: durable (threading semantics do not change)
+- Authority: repo code + test evidence; Owner: maintainers
+- Revalidation: re-check when harper cancel path changes; invalidating trigger: lint_now/abort_lint contract change
+- Validation: verified; Last-Validated: 2026-12-31; Evidence: commit 31f147a, 10/10 stress runs, test-bot 101 passed
+- Disposition: retain; Application: applied
+
+### Resolution
+
+- **Resolved**: 2026-12-31
+- **Commit/PR**: 31f147a
+- **Notes**: Four harper cancel tests converted to event gates; both ratchet baselines for the file removed.

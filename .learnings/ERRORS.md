@@ -50,7 +50,7 @@ Fix annotations/unused-report sites (done); see LRN-20261231-002/003.
 
 **Logged**: 2026-12-31T13:22:07+01:00
 **Priority**: medium
-**Status**: pending
+**Status**: resolved
 **Area**: tests
 
 ### Summary
@@ -80,4 +80,10 @@ Reproduce under load; if it recurs, add event-based synchronization instead of t
 
 - Reproducible: unknown
 - Related Files: tests/writer/locale/test_harper.py, plugin/writer/locale/harper.py
-- See Also: none
+- See Also: LRN-20261231-005
+
+### Resolution
+
+- **Resolved**: 2026-12-31
+- **Commit/PR**: 31f147a
+- **Notes**: Root cause was the test cancelling before the worker started (`linting_client` still None, so `abort_lint()` closed nothing). Fixed with entered/returned event gates; sibling cancel tests converted from sleep-polling to `Event.wait`, wall-clock asserts replaced with bracketed deadlines. 10/10 stress runs pass; harper baselines in both ratchet guards removed.
