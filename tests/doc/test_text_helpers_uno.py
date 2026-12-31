@@ -714,7 +714,7 @@ def test_content_control_and_in_content_metadata_visible_reads_uno(ctx, doc):
         assert read_visible_body(doc)[0] == "xx CL yy"
         full_txt = html_to_search_text(document_to_content(doc, ctx, scope="full")).strip()
         range_txt = html_to_search_text(document_to_content(doc, ctx, scope="range", range_start=0, range_end=8)).strip()
-        assert full_txt == "xx CL yy"
+        assert full_txt == "xx CL yy", repr(full_txt)
         assert range_txt == full_txt
         tree = build_heading_tree(doc)
         assert [c["text"] for c in tree["children"]] == ["xx CL yy"]
