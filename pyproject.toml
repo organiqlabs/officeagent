@@ -55,6 +55,14 @@ filterwarnings = [
   "ignore:Precision loss occurred in moment calculation:RuntimeWarning:scipy.*",
   "ignore::statsmodels.tools.sm_exceptions.ValueWarning",
   "ignore:invalid value encountered in sqrt:RuntimeWarning:sklearn.*",
+  "ignore::DeprecationWarning:data_profiling.*",
+  "ignore::pandas.errors.Pandas4Warning:data_profiling.*",
+  "ignore::pandas.errors.Pandas4Warning:pandas_montecarlo.*",
+  "ignore:Data Validation extension is not supported:UserWarning:openpyxl.*",
+  "ignore:Maximum number of iterations.*:sklearn.exceptions.ConvergenceWarning:sklearn.*",
+  "ignore::RuntimeWarning:statsmodels.*",
+  "ignore::statsmodels.tools.sm_exceptions.ConvergenceWarning:statsmodels.*",
+  "ignore::statsmodels.tools.sm_exceptions.EstimationWarning:statsmodels.*",
 ]
 
 [build-system]
