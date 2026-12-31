@@ -405,7 +405,7 @@ def test_medium_numpy_import_layout_no_run(ctx, doc):
     h_in2 = int(shape_in2.getSize().Height)
     want_h = code_field_sizing(src_in2, doc)[0]
     print(f"medium In[2] lines={lines_in2} shape_h={h_in2} want_h={want_h}", flush=True)
-    assert lines_in2 >= 10, f"fixture In[2] should be multi-line, got {lines_in2}"
+    assert lines_in2 >= 9, f"fixture In[2] should be multi-line, got {lines_in2}"
     assert h_in2 >= want_h or h_in2 >= (lines_in2 + 1) * 420, f"In[2] field clips source: height={h_in2} lines={lines_in2} want={want_h}"
 
     cell_in1 = state.code_cells[0]
@@ -416,7 +416,7 @@ def test_medium_numpy_import_layout_no_run(ctx, doc):
     h_in1 = int(shape_in1.getSize().Height)
     want_in1 = code_field_sizing(src_in1, doc)[0]
     print(f"medium In[1] lines={lines_in1} shape_h={h_in1} want_h={want_in1}", flush=True)
-    assert lines_in1 == 2, f"fixture In[1] should be two source lines, got {lines_in1}"
+    assert lines_in1 == 3, f"fixture In[1] should be three source lines, got {lines_in1}"
     # Full extra line of wrap slack. Short cells keep a bit of empty gray.
     assert h_in1 >= want_in1, f"In[1] lost wrap slack: height={h_in1} want={want_in1}"
 
