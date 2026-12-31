@@ -106,7 +106,7 @@ def test_convert_cells_uno(ctx, doc):
         assert [f.lower() for f in changed] == [f.lower() for f in (*_CHANGED.values(), *before[len(_CHANGED) :])]
         assert sheet.getCellRangeByName("C1").getFormula().upper() == "{=FEE(A1:A2)}"
         assert dates.getCellRangeByName("B1").getFormula().upper() == "=FEE($A$1)"
-        assert get_calc_init_script(doc).startswith("x = 5\n\n\n# --- VBA functions, converted by OfficeAgent ---\nimport writeragent.scripting.vba as vba\n")
+        assert get_calc_init_script(doc).startswith("x = 5\n\n\n# --- VBA functions, converted by OfficeAgent ---\nimport writeragent.scripting.vba as vba\n"), repr(get_calc_init_script(doc))
         undo.undo()
         assert now() == before and get_calc_init_script(doc) == "x = 5"
         undo.redo()

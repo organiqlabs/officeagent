@@ -47,9 +47,11 @@ Formulas = dict[tuple[str, str], str]
 
 # The imports of the converted functions, which do no harm to a script that has them too.
 _IMPORTS = {("math", None), ("statistics", None), ("writeragent.scripting.vba", "vba")}
-_START = "# --- VBA functions, converted by WriterAgent ---"
+_START = "# --- VBA functions, converted by OfficeAgent ---"
+# Header lines written before the WriterAgent→OfficeAgent rename: reconversion must still strip those blocks.
+_START_LEGACY = "# --- VBA functions, converted by WriterAgent ---"
 _END = "# --- end of the VBA functions ---"
-_BLOCK_RE = re.compile(rf"\n*{_START}\n.*?{_END}\n?", re.DOTALL)
+_BLOCK_RE = re.compile(rf"\n*(?:{_START}|{_START_LEGACY})\n.*?{_END}\n?", re.DOTALL)
 _CELL_RE = re.compile(r"\s*(?:\$?(?:'(?P<quoted>(?:[^']|'')+)'|(?P<sheet>\w+))\.)?(?P<cell>\$?[A-Z]{1,3}\$?[0-9]+)(?P<end>:\$?[A-Z]{1,3}\$?[0-9]+)?\s*")
 # Functions that give a range, also to a function that wants one.
 _GIVES_RANGE_RE = re.compile(r"\s*(?:CHOOSE|INDEX|INDIRECT|OFFSET)\s*", re.IGNORECASE)
