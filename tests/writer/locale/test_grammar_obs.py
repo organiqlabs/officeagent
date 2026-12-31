@@ -68,7 +68,7 @@ def test_grammar_metrics_snapshot_math() -> None:
     assert snap["cache_misses"] == 1
     assert snap["cache_hit_rate"] == 0.75
     assert snap["superseded"] == 2
-    assert snap["latency_samples"] == 100
+    assert snap["schedule_to_cache_samples"] == 100
     assert snap["schedule_to_cache_p50_ms"] == 50.0
     assert snap["schedule_to_cache_p95_ms"] == 95.0
     assert snap["schedule_to_cache_p99_ms"] == 99.0
@@ -104,6 +104,37 @@ def test_enqueue_misses_stamps_scheduled_at() -> None:
         enqueue_misses(_FakeQueue(), MagicMock(), "doc1", "en-US", [(0, 8, "Hello.")], "llm", "llm:test", "")
     assert len(captured) == 1
     assert before <= captured[0].scheduled_at <= time.monotonic()
+
+
+def test_grammar_metrics_segment_percentiles_and_throughput() -> None:
+    metrics = go.GrammarMetrics()
+    empty = metrics.snapshot()
+    assert empty["queue_wait_p50_ms"] is None
+    assert empty["provider_p95_ms"] is None
+    assert empty["enqueued"] == 0
+    for i in range(1, 101):
+        metrics.record_queue_wait(i / 1000.0)
+        metrics.record_provider_time(2 * i / 1000.0)
+    metrics.record_enqueued(3)
+    metrics.record_completed(2)
+    metrics.record_completed(0)
+    snap = metrics.snapshot()
+    assert snap["enqueued"] == 3
+    assert snap["completed"] == 2
+    assert snap["queue_wait_samples"] == 100
+    assert snap["queue_wait_p50_ms"] == 50.0
+    assert snap["queue_wait_p95_ms"] == 95.0
+    assert snap["queue_wait_p99_ms"] == 99.0
+    assert snap["provider_samples"] == 100
+    assert snap["provider_p50_ms"] == 100.0
+    assert snap["provider_p95_ms"] == 190.0
+
+
+def test_queue_enqueue_records_enqueued() -> None:
+    q = GrammarWorkQueue()
+    with patch.object(q, "_ensure_workers"):
+        q.enqueue(_item(key="a", seq=1))
+    assert go.grammar_metrics.snapshot()["enqueued"] == 1
 
 
 def test_queue_metrics_snapshot_includes_queue_depth() -> None:

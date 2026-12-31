@@ -818,7 +818,8 @@ def test_process_grammar_results_records_schedule_latency_and_superseded() -> No
     from plugin.writer.locale.grammar_worker import process_grammar_results
 
     grammar_metrics.reset()
-    scheduled_item = replace(_item("They is here.", doc_id="doc-1"), scheduled_at=time.monotonic() - 0.25)
+    base = time.monotonic()
+    scheduled_item = replace(_item("They is here.", doc_id="doc-1"), scheduled_at=base - 0.5, dispatched_at=base - 0.25)
     stale_item = _item("Stale sentence here.", doc_id="doc-1", inflight_key="k2")
     gq = GrammarWorkQueue()
     gq._latest_seq["k2"] = 99
@@ -834,14 +835,39 @@ def test_process_grammar_results_records_schedule_latency_and_superseded() -> No
     ):
         process_grammar_results([(scheduled_item, scheduled_item.text), (stale_item, stale_item.text)], [[err], [err]], "en-US", "", 100, ec)
         snap = grammar_metrics.snapshot()
-        assert snap["latency_samples"] == 1
-        assert snap["schedule_to_cache_p50_ms"] >= 250.0
+        assert snap["schedule_to_cache_samples"] == 1
+        assert snap["schedule_to_cache_p50_ms"] >= 500.0
+        assert snap["queue_wait_samples"] == 1
+        assert snap["queue_wait_p50_ms"] >= 250.0
+        assert snap["provider_samples"] == 1
+        assert snap["provider_p50_ms"] >= 250.0
+        assert snap["completed"] == 1
         assert snap["superseded"] == 1
 
         # An item built outside the queue (scheduled_at=0.0) adds no latency sample.
         plain_item = _item("Plain sentence here.", doc_id="doc-1", inflight_key="k3")
         process_grammar_results([(plain_item, plain_item.text)], [[err]], "en-US", "", 100, ec)
-        assert grammar_metrics.snapshot()["latency_samples"] == 1
+        snap = grammar_metrics.snapshot()
+        assert snap["schedule_to_cache_samples"] == 1
+        assert snap["provider_samples"] == 1
+        assert snap["completed"] == 2
+
+
+def test_worker_ready_items_stamps_dispatched_at() -> None:
+    import time
+
+    from plugin.writer.locale import grammar_proofread_cache as gc
+    from plugin.writer.locale.grammar_worker import _worker_ready_items
+
+    gc.grammar_registry.clear_all()
+    scheduled_at = time.monotonic() - 1.0
+    item = replace(_item("Ready items stamp sentence.", doc_id="doc-ready", inflight_key="k-ready", checker_identity="llm:test"), scheduled_at=scheduled_at)
+    ready = _worker_ready_items([(item, item.text)], GrammarWorkQueue(), "en-US")
+    assert len(ready) == 1
+    stamped = ready[0][0]
+    assert stamped.scheduled_at == scheduled_at
+    assert stamped.dispatched_at >= scheduled_at
+    assert stamped.dispatched_at > 0.0
 
 
 def test_call_grammar_llm_and_cache_cap_prefix() -> None:

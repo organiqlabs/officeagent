@@ -150,9 +150,14 @@ def process_grammar_results(chunk: list[tuple[GrammarWorkItem, str]], results: l
         checker_ident = _item_cache_identity(item)
         active_errors = grammar_proofread_cache.store_sentence_result(ec.ctx, item.doc_id, bcp47, text, errors, checker_ident, alt_locale=original_bcp47, ignore_set=ignore_set)
         if item.scheduled_at:
-            grammar_metrics.record_schedule_to_cache(time.monotonic() - item.scheduled_at)
+            now = time.monotonic()
+            grammar_metrics.record_schedule_to_cache(now - item.scheduled_at)
+            if item.dispatched_at:
+                grammar_metrics.record_queue_wait(item.dispatched_at - item.scheduled_at)
+                grammar_metrics.record_provider_time(now - item.dispatched_at)
         summary.record(text, len(active_errors))
     grammar_metrics.record_superseded(superseded)
+    grammar_metrics.record_completed(summary.n_written)
 
     if summary.n_written:
         preview_src = summary.preview_source()
@@ -592,7 +597,7 @@ def _worker_ready_items(chunk: list[tuple[GrammarWorkItem, str]], gq: GrammarWor
             continue
         cached = grammar_proofread_cache.cache_get_sentence(grammar_bcp47, text, doc_id=item.doc_id, checker_identity=_item_cache_identity(item))
         if cached is None:
-            ready.append((item, text))
+            ready.append((replace(item, dispatched_at=time.monotonic()), text))
         else:
             orig_bcp47 = item.original_bcp47 or item.grammar_bcp47
             if orig_bcp47 and not grammar_bcp47_tags_match(orig_bcp47, grammar_bcp47):

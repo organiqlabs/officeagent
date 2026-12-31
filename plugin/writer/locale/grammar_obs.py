@@ -38,14 +38,21 @@ def _percentile_ms(sorted_samples: list[float], q: float) -> float | None:
     return round(sorted_samples[idx] * 1000.0, 3)
 
 
+def _segment_fields(prefix: str, samples: list[float]) -> dict[str, Any]:
+    """Snapshot keys for one latency segment: sample count plus p50/p95/p99 in ms."""
+    return {f"{prefix}_samples": len(samples), f"{prefix}_p50_ms": _percentile_ms(samples, 0.50), f"{prefix}_p95_ms": _percentile_ms(samples, 0.95), f"{prefix}_p99_ms": _percentile_ms(samples, 0.99)}
+
+
 @final
 class GrammarMetrics:
-    """Grammar cache hit-rate, supersede, and schedule-to-cache latency counters (P11).
+    """Grammar cache hit-rate, supersede, throughput, and segment-latency counters (P11).
 
     Recording is a few increments per lookup or batch, so it always runs; only the
-    DEBUG snapshot line is verbose-gated. Latency samples keep the most recent 1024
-    schedule-to-cache durations, bounding memory while p50/p95/p99 stay over a
-    recent window instead of the process lifetime.
+    DEBUG snapshot line is verbose-gated. Each latency segment keeps the most recent
+    1024 durations, bounding memory while p50/p95/p99 stay over a recent window
+    instead of the process lifetime. Schedule-to-cache is split at dispatch (the
+    worker's last ready check) into queue wait and provider-plus-store time, so the
+    fixed debounce/coalesce cost is never conflated with provider response time.
     """
 
     _MAX_SAMPLES = 1024
@@ -55,7 +62,11 @@ class GrammarMetrics:
         self._hits = 0
         self._misses = 0
         self._superseded = 0
+        self._enqueued = 0
+        self._completed = 0
         self._latencies: deque[float] = deque(maxlen=self._MAX_SAMPLES)
+        self._queue_waits: deque[float] = deque(maxlen=self._MAX_SAMPLES)
+        self._provider_times: deque[float] = deque(maxlen=self._MAX_SAMPLES)
 
     def record_cache_lookup(self, hit: bool) -> None:
         with self._lock:
@@ -70,27 +81,55 @@ class GrammarMetrics:
         with self._lock:
             self._superseded += count
 
+    def record_enqueued(self, count: int = 1) -> None:
+        if count <= 0:
+            return
+        with self._lock:
+            self._enqueued += count
+
+    def record_completed(self, count: int = 1) -> None:
+        if count <= 0:
+            return
+        with self._lock:
+            self._completed += count
+
     def record_schedule_to_cache(self, seconds: float) -> None:
         if seconds < 0:
             return
         with self._lock:
             self._latencies.append(seconds)
 
+    def record_queue_wait(self, seconds: float) -> None:
+        if seconds < 0:
+            return
+        with self._lock:
+            self._queue_waits.append(seconds)
+
+    def record_provider_time(self, seconds: float) -> None:
+        if seconds < 0:
+            return
+        with self._lock:
+            self._provider_times.append(seconds)
+
     def snapshot(self) -> dict[str, Any]:
         """Current counters; percentiles are ``None`` until a queued result is cached."""
         with self._lock:
             hits, misses, superseded = self._hits, self._misses, self._superseded
+            enqueued, completed = self._enqueued, self._completed
             samples = sorted(self._latencies)
+            queue_waits = sorted(self._queue_waits)
+            provider_times = sorted(self._provider_times)
         lookups = hits + misses
         return {
             "cache_hits": hits,
             "cache_misses": misses,
             "cache_hit_rate": round(hits / lookups, 4) if lookups else None,
             "superseded": superseded,
-            "latency_samples": len(samples),
-            "schedule_to_cache_p50_ms": _percentile_ms(samples, 0.50),
-            "schedule_to_cache_p95_ms": _percentile_ms(samples, 0.95),
-            "schedule_to_cache_p99_ms": _percentile_ms(samples, 0.99),
+            "enqueued": enqueued,
+            "completed": completed,
+            **_segment_fields("schedule_to_cache", samples),
+            **_segment_fields("queue_wait", queue_waits),
+            **_segment_fields("provider", provider_times),
         }
 
     def log_snapshot(self) -> dict[str, Any] | None:
@@ -106,7 +145,11 @@ class GrammarMetrics:
             self._hits = 0
             self._misses = 0
             self._superseded = 0
+            self._enqueued = 0
+            self._completed = 0
             self._latencies.clear()
+            self._queue_waits.clear()
+            self._provider_times.clear()
 
 
 grammar_metrics = GrammarMetrics()

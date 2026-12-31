@@ -97,6 +97,8 @@ class GrammarWorkItem:
     paragraph_text: str = ""
     # time.monotonic() at enqueue; 0.0 for items built outside the queue (no latency sample).
     scheduled_at: float = 0.0
+    # time.monotonic() at the worker's last ready check, just before the provider call.
+    dispatched_at: float = 0.0
 
 
 def grammar_inflight_key(a_document_identifier: str, loc_key: str, sent_text: str, is_complete: bool) -> str:
@@ -260,6 +262,7 @@ class GrammarWorkQueue:
 
         if item.doc_id and item.grammar_bcp47:
             grammar_persistence.grammar_registry.record_enqueued_locale(item.doc_id, item.grammar_bcp47)
+        grammar_metrics.record_enqueued()
         self._q.put(item)
         self._ensure_workers()
 
