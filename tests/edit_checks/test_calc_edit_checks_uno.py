@@ -138,7 +138,9 @@ def test_calc_planted_faults_uno(ctx: Any) -> None:
 @native_test
 def test_calc_insert_then_sort_chain_uno(ctx: Any) -> None:
     """A row insert followed by a sort still finds SalesData and the moved rows."""
-    with TestingFactory.native_doc(ctx, doc_type="calc", hidden=False) as doc:
+    # Fresh doc: the pooled doc's SheetView still holds sort orders from earlier
+    # actions in this suite, and LO 26.8 aborts merging a post-insert sort into them.
+    with TestingFactory.native_doc(ctx, doc_type="calc", hidden=False, reuse=False) as doc:
         _rebuild(ctx, doc)
         failures = check_edits(ctx, doc, CALC_APP, [INSERT_ROW, SORT_RANGE], seed=_SEED, check_save=False)
     assert not failures, "insert-then-sort chain failures:\n" + "\n".join(f"{item.action} [{item.check}]: {item.details}" for item in failures)

@@ -126,9 +126,9 @@ class WorkbookState:
     # Pending spill generations keyed by (sheet, row, col) so an already-posted write
     # cannot overwrite a newer result; off-main codes track pending posts before locate.
     pending_spills: dict[tuple[str, int, int], int] = field(default_factory=dict)
-    # Last AutoFilter-era sort per (sheet, first_col, first_data_row, last_col, last_row):
-    # (keys, has_header). Guards the LO 26.8 SortOrderReverser merge abort (gerrit 200890).
-    sort_signatures: dict[tuple[str, int, int, int, int], tuple[tuple[tuple[int, bool], ...], bool]] = field(default_factory=dict)
+    # Last AutoFilter-era sort per sheet name: (data bounds, data row count).
+    # Guards the LO 26.8 SortOrderReverser merge abort (gerrit 200890).
+    sort_signatures: dict[str, tuple[tuple[int, int, int, int], int]] = field(default_factory=dict)
     pending_off_main_codes: set[str] = field(default_factory=set)
     _spill_seq: int = 0
     # The document's settings block for =PY() calls (plugin.calc.python.doc_settings), read once;

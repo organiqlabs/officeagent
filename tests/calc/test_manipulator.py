@@ -591,9 +591,12 @@ def test_sort_plan_autofilter_repeat_diff_keys_refused():
     state = WorkbookState(key="test-sort-guard")
     with patch.object(WorkbookState, "lookup", return_value=state):
         manipulator.plan_sort("A1:B10", [(1, False)], has_header=True)
-        manipulator.plan_sort("A1:B10", [(1, False)], has_header=True)
+        # Same row count: repeat merges stay in bounds whatever the keys.
+        manipulator.plan_sort("A1:B10", [(0, True)], has_header=True)
+        # Overlapping bounds with a different row count would index past the stored order.
+        mock_addr.EndRow = 5
         with pytest.raises(CalcError, match="AutoFilter") as exc_info:
-            manipulator.plan_sort("A1:B10", [(0, True)], has_header=True)
+            manipulator.plan_sort("A1:B6", [(0, True)], has_header=True)
     assert exc_info.value.code == "INVALID_PARAM"
 
 

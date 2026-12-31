@@ -463,7 +463,8 @@ def test_sort_range_repeat_diff_keys_with_autofilter_refused(ctx, doc):
         again = _execute_calc_tool(doc, ctx, "sort_range", {"range": ["A1:B6"], "sort_column": 1, "ascending": False, "then_by": [{"column": 0, "ascending": True}], "has_header": True})
         assert again.get("status") == "ok", again
 
-        refused = _execute_calc_tool(doc, ctx, "sort_range", {"range": ["A1:B6"], "sort_column": 0, "ascending": True, "has_header": True})
+        # Different row count on overlapping bounds: LO would merge past the stored order and abort.
+        refused = _execute_calc_tool(doc, ctx, "sort_range", {"range": ["A1:B4"], "sort_column": 0, "ascending": True, "has_header": True})
         assert refused.get("status") == "error", refused
         assert refused.get("code") == "INVALID_PARAM", refused
         assert [sheet.getCellByPosition(0, r).getString() for r in range(6)] == ["Product", "Tool", "Bolt", "Device", "Widget", "Gadget"]

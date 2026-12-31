@@ -1578,13 +1578,16 @@ class CellManipulator:
         return False
 
     def _guard_repeat_sort(self, range_str: str, addr: Any, keys: Sequence[SortKey], has_header: bool) -> None:
-        """Refuse a different-key repeat sort that would abort LO 26.8 (gerrit 200890).
+        """Refuse a repeat sort whose row count differs from the last AutoFilter-era sort (gerrit 200890).
 
         SortOrderReverser::addOrderIndices merges repeat-sort orders whenever the recorded
-        row bounds match — its key-state comparison always returns true — and aborts on
-        mismatched orders. It only records when an AutoFilter DB range covers the sort
-        start, so only that case needs the guard; the upstream fix is Collabora-branch only.
+        row bounds match — its key-state comparison always returns true — and aborts when
+        the new order indexes past the stored order (row count changed, e.g. after a row
+        insert or a header-handling change). It only records when an AutoFilter DB range
+        covers the sort start, so only that case needs the guard; the upstream fix is
+        Collabora-branch only. Same-size repeat sorts cannot index out of bounds.
         """
+        del keys
         if not self._autofilter_covers_sort_start(addr, has_header):
             return
         # Local import: workbook_state lazy-loads calc modules on its own paths.
@@ -1595,12 +1598,15 @@ class CellManipulator:
             return
         sheet_name = str(self.bridge.doc.getSheets().getByIndex(int(addr.Sheet)).getName())
         first_data_row = int(addr.StartRow) + (1 if has_header else 0)
-        map_key = (sheet_name, int(addr.StartColumn), first_data_row, int(addr.EndColumn), int(addr.EndRow))
-        signature = (tuple(keys), has_header)
-        previous = state.sort_signatures.get(map_key)
-        if previous is not None and previous != signature:
-            raise CalcError(f"Sorting {range_str} again with different keys or header handling while AutoFilter is active would abort LibreOffice (26.8 SortOrderReverser bug, gerrit 200890); remove the AutoFilter or sort a copy in a new sheet.", code="INVALID_PARAM")
-        state.sort_signatures[map_key] = signature
+        bounds = (int(addr.StartColumn), first_data_row, int(addr.EndColumn), int(addr.EndRow))
+        data_size = bounds[3] - bounds[1] + 1
+        previous = state.sort_signatures.get(sheet_name)
+        if previous is not None:
+            prev_bounds, prev_size = previous
+            overlaps = bounds[0] <= prev_bounds[2] and prev_bounds[0] <= bounds[2] and bounds[1] <= prev_bounds[3] and prev_bounds[1] <= bounds[3]
+            if overlaps and data_size != prev_size:
+                raise CalcError(f"Sorting {range_str} with a different row count while AutoFilter is active would abort LibreOffice (26.8 SortOrderReverser bug, gerrit 200890); remove the AutoFilter or sort a copy in a new sheet.", code="INVALID_PARAM")
+        state.sort_signatures[sheet_name] = (bounds, data_size)
 
     def range_sort(self, plan: SortPlan, has_header: bool) -> str:
         """Execute a ``SortPlan`` produced by ``plan_sort`` and report whether any row moved."""
