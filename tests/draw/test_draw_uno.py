@@ -425,7 +425,7 @@ def test_list_pages_reports_lo_default_names(ctx, doc):
 
     out = ListPages().execute(tctx)
     assert out.get("status") == "ok", out
-    assert out["pages"] == [{"index": 0, "name": "page1", "title": "", "default_name": True}, {"index": 1, "name": "page2", "title": "", "default_name": True}, {"index": 2, "name": "page3", "title": "", "default_name": True}]
+    assert out["pages"] == [{"index": 0, "name": "page1", "title": "", "default_name": True, "visible": True}, {"index": 1, "name": "page2", "title": "", "default_name": True, "visible": True}, {"index": 2, "name": "page3", "title": "", "default_name": True, "visible": True}], out["pages"]
 
 
 @native_test
