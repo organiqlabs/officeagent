@@ -132,3 +132,38 @@ Guard repeat sorts in `plan_sort` (done): refuse different-signature repeat on s
 - **Resolved**: 2026-12-31
 - **Commit/PR**: ef8e311
 - **Notes**: New UNO test pins refusal; same-key re-sort still allowed. Remove guard when LO fix ships in the bundled/fedora build.
+
+---
+
+## [ERR-20261231-004] writer HTML fallback cluster from missing libreoffice-xsltfilter
+
+**Logged**: 2026-12-31T13:22:07+01:00
+**Priority**: high
+**Status**: pending
+**Area**: backend
+
+### Summary
+
+~185 writer UNO failures (legacy HTML fallback export) on Fedora LO 26.8.4.1: the XHTML Writer File XSLT filter is absent because the libreoffice-xsltfilter package is not installed.
+
+### Error
+
+```
+com.sun.star.io.IOException: SfxBaseModel::impl_store <file:///tmp/tmpXXX.xhtml> failed: 0x81a(Error Area:Io Class:Parameter Code:26)
+range_to_content_via_temp_doc (XHTML) failed; falling back to StarWriter
+```
+
+### Context
+
+- Probe (throwaway UNO test, since removed): storeToURL fails identically for pre-created/fresh paths with/without Overwrite; FilterFactory lists no XHTML filter; /usr/lib64/libreoffice/share/xslt absent; XmlFilterAdaptor unregistered in main.xcd. Master still ships XHTML_Writer_File.xcu (XSLT opendoc2xhtml). Fedora splits it into libreoffice-xsltfilter (available in updates, not installed).
+- Same root cause explains doc.test_text_helpers_uno content-control \x01 leak (legacy fallback markup in search text).
+
+### Suggested Fix
+
+Install the package on this machine: `sudo dnf install libreoffice-xsltfilter`, then rerun writer suites. No code change in repo; CI Ubuntu LO includes the filter.
+
+### Metadata
+
+- Reproducible: yes (every semantic export on this build)
+- Related Files: plugin/writer/html_export.py
+- See Also: ERR-20261231-003
