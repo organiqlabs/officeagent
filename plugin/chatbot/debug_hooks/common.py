@@ -20,11 +20,11 @@ import time
 from typing import Any
 
 
-def _tmp_state_path(name: str) -> str:
+def tmp_state_path(name: str) -> str:
     return os.path.join(tempfile.gettempdir(), name)
 
 
-def _read_json_dict(path: str, *, retry: bool = False) -> dict[str, Any]:
+def read_json_dict(path: str, *, retry: bool = False) -> dict[str, Any]:
     attempts = 2 if retry else 1
     for attempt in range(attempts):
         if not os.path.isfile(path):
@@ -59,12 +59,12 @@ def write_json_state(path: str, data: Any) -> None:
             time.sleep(0.01)
 
 
-def _remove_quiet(path: str) -> None:
+def remove_quiet(path: str) -> None:
     with contextlib.suppress(OSError):
         os.remove(path)
 
 
-def _fake_child_python() -> str:
+def fake_child_python() -> str:
     """Python that the fake recorder / TTS children run under.
 
     Tip: inside LibreOffice on macOS, sys.executable is soffice, not Python, so
@@ -75,17 +75,17 @@ def _fake_child_python() -> str:
     return resolve_libreoffice_python() or sys.executable
 
 
-def _fresh_or_update_fake_state(state: dict[str, Any], mode: str, saved: dict[str, Any] | None, **extra: Any) -> dict[str, Any]:
+def fresh_or_update_fake_state(state: dict[str, Any], mode: str, saved: dict[str, Any] | None, **extra: Any) -> dict[str, Any]:
     saved_copy = dict(saved) if saved is not None else None
     if not state or state.get("mode") != mode:
-        new_state: dict[str, Any] = {"mode": mode, "interpreter": _fake_child_python(), "spawn_count": 0, "pids": [], "alive": [], "returncodes": {}, "overlap_spawns": 0, "max_alive": 0, "argv0s": [], "requested_basenames": [], "saved": saved_copy}
+        new_state: dict[str, Any] = {"mode": mode, "interpreter": fake_child_python(), "spawn_count": 0, "pids": [], "alive": [], "returncodes": {}, "overlap_spawns": 0, "max_alive": 0, "argv0s": [], "requested_basenames": [], "saved": saved_copy}
         new_state.update(extra)
         return new_state
     state["saved"] = saved_copy
     return state
 
 
-def _restore_saved_config(saved: dict[str, Any]) -> None:
+def restore_saved_config(saved: dict[str, Any]) -> None:
     from plugin.framework.config import save
 
     if saved:

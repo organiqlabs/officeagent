@@ -161,7 +161,7 @@ class StorageBackend(Protocol):
 
 
 class _SqliteVecBackend(StorageBackend):
-    name = "sqlite_vec"
+    name: str = "sqlite_vec"
 
     def ingest(self, store: StoreRef, model_name: str, rows: list[dict[str, Any]], *, build_fts: bool, build_vectors: bool, heartbeat_fn: Any | None = None) -> dict[str, Any]:
         from plugin.embeddings.venv.embeddings_ingest_graph import ingest_paragraphs
@@ -199,7 +199,7 @@ class _SqliteVecBackend(StorageBackend):
 
 
 class _LlamaIndexBackend(StorageBackend):
-    name = "llama_index"
+    name: str = "llama_index"
 
     def ingest(self, store: StoreRef, model_name: str, rows: list[dict[str, Any]], *, build_fts: bool, build_vectors: bool, heartbeat_fn: Any | None = None) -> dict[str, Any]:
         from plugin.embeddings.venv.embeddings_llama_index import llama_index_ingest
@@ -224,7 +224,7 @@ class _LlamaIndexBackend(StorageBackend):
 
 
 class _ZvecBackend(StorageBackend):
-    name = "zvec"
+    name: str = "zvec"
 
     def ingest(self, store: StoreRef, model_name: str, rows: list[dict[str, Any]], *, build_fts: bool, build_vectors: bool, heartbeat_fn: Any | None = None) -> dict[str, Any]:
         from plugin.embeddings.venv.embeddings_zvec import zvec_ingest_rows
@@ -248,7 +248,7 @@ class _ZvecBackend(StorageBackend):
 
 
 class _LanceDbBackend(StorageBackend):
-    name = "lancedb"
+    name: str = "lancedb"
 
     def ingest(self, store: StoreRef, model_name: str, rows: list[dict[str, Any]], *, build_fts: bool, build_vectors: bool, heartbeat_fn: Any | None = None) -> dict[str, Any]:
         from plugin.embeddings.venv.embeddings_lancedb import lancedb_ingest_rows

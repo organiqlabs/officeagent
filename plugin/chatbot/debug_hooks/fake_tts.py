@@ -17,7 +17,7 @@ from plugin.framework.errors import best_effort
 if TYPE_CHECKING:
     import subprocess
 from plugin.framework.worker_pool import run_in_background
-from plugin.chatbot.debug_hooks.common import _fake_child_python, _fresh_or_update_fake_state, _read_json_dict, _remove_quiet, _restore_saved_config, _tmp_state_path, write_json_state
+from plugin.chatbot.debug_hooks.common import fake_child_python, fresh_or_update_fake_state, read_json_dict, remove_quiet, restore_saved_config, tmp_state_path, write_json_state
 
 from plugin.chatbot.debug_hooks.registry import register_op_handler
 
@@ -31,11 +31,11 @@ _FAKE_TTS_STATE: dict[str, Any] = {}
 
 
 def fake_tts_state_path() -> str:
-    return _tmp_state_path(_FAKE_TTS_NAME)
+    return tmp_state_path(_FAKE_TTS_NAME)
 
 
 def read_fake_tts_state() -> dict[str, Any]:
-    return _read_json_dict(fake_tts_state_path(), retry=True)
+    return read_json_dict(fake_tts_state_path(), retry=True)
 
 
 def _fake_tts_refresh_locked() -> None:
@@ -49,7 +49,7 @@ def _fake_tts_refresh_locked() -> None:
             rcs[str(pid)] = rc
     _FAKE_TTS_STATE["alive"] = alive
     _FAKE_TTS_STATE["mode"] = _FAKE_TTS_MODE
-    _FAKE_TTS_STATE["interpreter"] = _fake_child_python()
+    _FAKE_TTS_STATE["interpreter"] = fake_child_python()
     _FAKE_TTS_STATE.setdefault("spawn_count", 0)
     _FAKE_TTS_STATE.setdefault("pids", [])
     _FAKE_TTS_STATE.setdefault("overlap_spawns", 0)
@@ -77,7 +77,7 @@ def _fake_tts_note_spawn_locked(requested: list[str], proc: subprocess.Popen[Any
     _FAKE_TTS_PROCS[pid] = proc
     _FAKE_TTS_STATE.setdefault("pids", []).append(pid)
     _FAKE_TTS_STATE["spawn_count"] = _FAKE_TTS_STATE.get("spawn_count", 0) + 1
-    _FAKE_TTS_STATE.setdefault("argv0s", []).append(_fake_child_python())
+    _FAKE_TTS_STATE.setdefault("argv0s", []).append(fake_child_python())
     base = os.path.basename(requested[0]) if requested else ""
     _FAKE_TTS_STATE.setdefault("requested_basenames", []).append(base)
     _fake_tts_refresh_locked()
@@ -120,10 +120,10 @@ def _clear_fake_tts_in_process() -> None:
             _FAKE_TTS_ORIG = None
 
         if _FAKE_TTS_SAVED is not None:
-            _restore_saved_config(_FAKE_TTS_SAVED)
+            restore_saved_config(_FAKE_TTS_SAVED)
             _FAKE_TTS_SAVED = None
 
-        _remove_quiet(fake_tts_state_path())
+        remove_quiet(fake_tts_state_path())
 
         _FAKE_TTS_MODE = "off"
         _FAKE_TTS_PROCS = {}
@@ -156,7 +156,7 @@ def _apply_fake_tts(mode: str) -> None:
         save({"audio.tts_enabled": True, "audio.tts_provider": "system", "audio.tts_sentence_mode": False})
 
         _FAKE_TTS_MODE = mode
-        _FAKE_TTS_STATE = _fresh_or_update_fake_state(_FAKE_TTS_STATE, mode, _FAKE_TTS_SAVED, speak_calls=0, speaking=False)
+        _FAKE_TTS_STATE = fresh_or_update_fake_state(_FAKE_TTS_STATE, mode, _FAKE_TTS_SAVED, speak_calls=0, speaking=False)
 
         if _FAKE_TTS_ORIG is None:
             _FAKE_TTS_ORIG = {"popen_for_speech": tts_service.popen_for_speech, "which": tts_service.shutil.which, "stop_speech": tts_service.stop_speech, "speak_system": tts_service.speak_system, "end_utterance": tts_service.end_utterance}
@@ -174,7 +174,7 @@ def _apply_fake_tts(mode: str) -> None:
                     return None
                 if _FAKE_TTS_MODE in ("hold", "crash"):
                     if os.path.basename(cmd) == "espeak":
-                        return _fake_child_python()
+                        return fake_child_python()
                 return orig_which(cmd, *args, **kwargs)
 
             setattr(fake_which, "_writeragent_fake_tts", True)
@@ -191,7 +191,7 @@ def _apply_fake_tts(mode: str) -> None:
                 else:
                     return orig_popen_for_speech(cmd, cancel, **kwargs)
 
-                new_cmd = [_fake_child_python(), "-c", script]
+                new_cmd = [fake_child_python(), "-c", script]
                 proc = orig_popen_for_speech(new_cmd, cancel, **kwargs)
                 if proc is not None:
                     with _FAKE_TTS_LOCK:

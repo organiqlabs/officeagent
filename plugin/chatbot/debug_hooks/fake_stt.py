@@ -14,7 +14,7 @@ import threading
 import time
 from typing import Any
 from plugin.framework.worker_pool import run_in_background
-from plugin.chatbot.debug_hooks.common import _fake_child_python, _fresh_or_update_fake_state, _read_json_dict, _remove_quiet, _restore_saved_config, _tmp_state_path, write_json_state
+from plugin.chatbot.debug_hooks.common import fake_child_python, fresh_or_update_fake_state, read_json_dict, remove_quiet, restore_saved_config, tmp_state_path, write_json_state
 
 from plugin.chatbot.debug_hooks.registry import register_op_handler
 
@@ -39,7 +39,7 @@ def read_fake_stt_delay() -> float:
 
 
 def read_fake_stt_state() -> dict[str, Any]:
-    return _read_json_dict(_tmp_state_path(_FAKE_STT_NAME), retry=True)
+    return read_json_dict(tmp_state_path(_FAKE_STT_NAME), retry=True)
 
 
 def _fake_stt_note_spawn_locked(cmd: list[str], proc: subprocess.Popen[Any]) -> None:
@@ -56,7 +56,7 @@ def _fake_stt_note_spawn_locked(cmd: list[str], proc: subprocess.Popen[Any]) -> 
     if current_alive > _FAKE_STT_STATE.get("max_alive", 0):
         _FAKE_STT_STATE["max_alive"] = current_alive
 
-    write_json_state(_tmp_state_path(_FAKE_STT_NAME), _FAKE_STT_STATE)
+    write_json_state(tmp_state_path(_FAKE_STT_NAME), _FAKE_STT_STATE)
 
     # The URP test process polls this file for reaping (S5/S6), so publish
     # the exit when the child goes, not only on the next spawn.
@@ -70,7 +70,7 @@ def _fake_stt_watch_exit(proc: subprocess.Popen[Any]) -> None:
             return
         _FAKE_STT_STATE["alive"] = [p for p, pr in _FAKE_STT_PROCS.items() if pr.poll() is None]
         _FAKE_STT_STATE.setdefault("returncodes", {})[str(proc.pid)] = returncode
-        write_json_state(_tmp_state_path(_FAKE_STT_NAME), _FAKE_STT_STATE)
+        write_json_state(tmp_state_path(_FAKE_STT_NAME), _FAKE_STT_STATE)
 
 
 def _clear_fake_stt_in_process() -> None:
@@ -96,10 +96,10 @@ def _clear_fake_stt_in_process() -> None:
             _FAKE_STT_ORIG = None
 
         if _FAKE_STT_SAVED is not None:
-            _restore_saved_config(_FAKE_STT_SAVED)
+            restore_saved_config(_FAKE_STT_SAVED)
             _FAKE_STT_SAVED = None
 
-        _remove_quiet(_tmp_state_path(_FAKE_STT_NAME))
+        remove_quiet(tmp_state_path(_FAKE_STT_NAME))
 
         _FAKE_STT_MODE = "off"
         _FAKE_STT_PROCS = {}
@@ -194,7 +194,7 @@ def _apply_fake_stt(mode: str) -> None:
         # Keep existing config for STT provider to allow testing both local and endpoint.
 
         _FAKE_STT_MODE = mode
-        _FAKE_STT_STATE = _fresh_or_update_fake_state(_FAKE_STT_STATE, mode, _FAKE_STT_SAVED)
+        _FAKE_STT_STATE = fresh_or_update_fake_state(_FAKE_STT_STATE, mode, _FAKE_STT_SAVED)
 
         if _FAKE_STT_ORIG is None:
             _FAKE_STT_ORIG = {"Popen": subprocess.Popen, "run_cmd": stt_service.run_cmd, "resolve_recording_python": audio_recorder.resolve_recording_python, "transcribe": stt_service.transcribe}
@@ -218,7 +218,7 @@ def _apply_fake_stt(mode: str) -> None:
                 elif _FAKE_STT_MODE in ("silence", "noisy", "hold"):
                     script = _fake_recorder_script(_FAKE_STT_MODE, _fake_recorder_output(requested_cmd))
 
-                new_cmd = [_fake_child_python(), "-c", script]
+                new_cmd = [fake_child_python(), "-c", script]
                 new_args = list(args)
                 if new_args:
                     new_args[0] = new_cmd
@@ -254,7 +254,7 @@ def _apply_fake_stt(mode: str) -> None:
             # The fake replaces the child command anyway, so hand back the
             # interpreter the fake children run under.
             def fake_resolve_recording_python() -> tuple[str | None, str]:
-                return _fake_child_python(), ""
+                return fake_child_python(), ""
 
             setattr(audio_recorder, "resolve_recording_python", fake_resolve_recording_python)
 
@@ -269,7 +269,7 @@ def _apply_fake_stt(mode: str) -> None:
 
             setattr(stt_service, "transcribe", fake_transcribe)
 
-        write_json_state(_tmp_state_path(_FAKE_STT_NAME), _FAKE_STT_STATE)
+        write_json_state(tmp_state_path(_FAKE_STT_NAME), _FAKE_STT_STATE)
 
 
 def install_fake_stt(mode: str) -> None:
@@ -285,7 +285,7 @@ def clear_fake_stt() -> None:
     from plugin.chatbot.sidebar_test_hooks import _clear_fake, _require_debug
 
     _require_debug()
-    _clear_fake("FAKE_STT_OFF", _apply_fake_stt, read_fake_stt_state, _tmp_state_path(_FAKE_STT_NAME))
+    _clear_fake("FAKE_STT_OFF", _apply_fake_stt, read_fake_stt_state, tmp_state_path(_FAKE_STT_NAME))
 
 
 @register_op_handler

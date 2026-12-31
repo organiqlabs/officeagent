@@ -17,24 +17,24 @@ from __future__ import annotations
 from typing import Any
 
 
-class NativeDocPool(dict):
+class NativeDocPool(dict[Any, Any]):
     """Pool for native LibreOffice documents, tracking clean state across tests."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.clean_doc_ids: set = set()
+        self.clean_doc_ids: set[int] = set()
 
-    def clear(self):
+    def clear(self) -> None:
         super().clear()
         self.clean_doc_ids.clear()
 
-    def mark_clean(self, doc, clean: bool = True) -> None:
+    def mark_clean(self, doc: Any, clean: bool = True) -> None:
         if clean:
             self.clean_doc_ids.add(id(doc))
         else:
             self.clean_doc_ids.discard(id(doc))
 
-    def is_clean(self, doc) -> bool:
+    def is_clean(self, doc: Any) -> bool:
         return id(doc) in self.clean_doc_ids
 
 
@@ -47,7 +47,13 @@ class HarnessState:
     Leftover paste Writers are never closed because ``close(True)`` hangs 30s on Windows.
     """
 
-    __slots__ = ("keeper_uid", "keeper_doc", "leftover_open", "hidden_open_bitmap", "notebook_host", "math_ole_uids")
+    keeper_uid: str
+    keeper_doc: Any
+    leftover_open: int
+    hidden_open_bitmap: bool
+    notebook_host: bool
+    math_ole_uids: set[str]
+    __slots__: tuple[str, ...] = ("keeper_uid", "keeper_doc", "leftover_open", "hidden_open_bitmap", "notebook_host", "math_ole_uids")
 
     def __init__(self) -> None:
         self.keeper_uid = ""
@@ -55,13 +61,13 @@ class HarnessState:
         self.leftover_open = 0
         self.hidden_open_bitmap = False
         self.notebook_host = False
-        self.math_ole_uids: set[str] = set()
+        self.math_ole_uids = set()
 
 
 STATE = HarnessState()
 
 
-def set_harness_keeper_uid(uid: str, doc=None) -> None:
+def set_harness_keeper_uid(uid: str, doc: Any = None) -> None:
     """Record the hidden keeper Writer (uid + doc) for later setActiveFrame."""
     uid_s = str(uid or "")
     if uid_s == "-":

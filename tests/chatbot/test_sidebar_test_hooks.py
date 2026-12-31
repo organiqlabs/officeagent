@@ -1409,7 +1409,7 @@ def _fake_hook_env(monkeypatch, tmp_path) -> None:
     import plugin.framework.config as cfg
 
     monkeypatch.setattr(sidebar_test_hooks, "_require_debug", lambda: None)
-    monkeypatch.setattr(sidebar_test_hooks, "_tmp_state_path", lambda name: str(tmp_path / name))
+    monkeypatch.setattr(sidebar_test_hooks, "tmp_state_path", lambda name: str(tmp_path / name))
     monkeypatch.setattr(cfg, "get_config", lambda _k, default=None: default)
     monkeypatch.setattr(cfg, "save", lambda _d: None)
 

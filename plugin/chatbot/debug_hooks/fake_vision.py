@@ -10,7 +10,7 @@ import threading
 import time
 from typing import Any
 from plugin.framework.errors import user_stopped_payload
-from plugin.chatbot.debug_hooks.common import _read_json_dict, _remove_quiet, _tmp_state_path, write_json_state
+from plugin.chatbot.debug_hooks.common import read_json_dict, remove_quiet, tmp_state_path, write_json_state
 
 from plugin.chatbot.debug_hooks.registry import register_op_handler
 
@@ -32,11 +32,11 @@ FAKE_VISION_MODES = ("ok", "fail_second", "timeout", "slow", "export_fail", "una
 
 def read_fake_vision_state() -> dict[str, Any]:
     """URP side: ``{"mode", "calls": [{"image_name", "status"}...]}`` or ``{}``."""
-    return _read_json_dict(_tmp_state_path(_FAKE_VISION_NAME))
+    return read_json_dict(tmp_state_path(_FAKE_VISION_NAME))
 
 
 def _write_fake_vision_state() -> None:
-    write_json_state(_tmp_state_path(_FAKE_VISION_NAME), _FAKE_VISION_STATE)
+    write_json_state(tmp_state_path(_FAKE_VISION_NAME), _FAKE_VISION_STATE)
 
 
 def fake_ocr_text(image_name: str) -> str:
@@ -62,7 +62,7 @@ def _apply_fake_vision(mode: str) -> None:
         _FAKE_VISION_ORIG.clear()
         _FAKE_VISION_STATE.clear()
         if mode == "off":
-            _remove_quiet(_tmp_state_path(_FAKE_VISION_NAME))
+            remove_quiet(tmp_state_path(_FAKE_VISION_NAME))
             return
         _FAKE_VISION_STATE.update({"mode": mode, "calls": []})
         _write_fake_vision_state()

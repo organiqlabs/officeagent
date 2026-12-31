@@ -354,7 +354,7 @@ class HttpTransport:
     """
 
     def __init__(self, handler: Any) -> None:
-        self._handler = handler
+        self._handler: Any = handler
         self._sse_sock: Any = None
 
     def __getattr__(self, name: str) -> Any:

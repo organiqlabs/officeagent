@@ -40,7 +40,7 @@ from plugin.framework.worker_pool import run_in_background
 from plugin.chatbot.debug_hooks import fake_stt as _fake_stt_hooks
 from plugin.chatbot.debug_hooks import fake_tts as _fake_tts_hooks
 from plugin.chatbot.debug_hooks import fake_vision as _fake_vision_hooks  # noqa: F401  # pyright: ignore[reportUnusedImport]  # registers FAKE_VISION ops
-from plugin.chatbot.debug_hooks.common import _tmp_state_path, _read_json_dict, write_json_state, _remove_quiet, _restore_saved_config
+from plugin.chatbot.debug_hooks.common import tmp_state_path, read_json_dict, write_json_state, remove_quiet, restore_saved_config
 from plugin.chatbot.debug_hooks.registry import dispatch_debug_op, register_op_handler
 
 if TYPE_CHECKING:
@@ -87,7 +87,7 @@ def _require_debug() -> None:
 
 
 def debug_sidebar_snapshot_path() -> str:
-    return _tmp_state_path(_DEBUG_SNAPSHOT_NAME)
+    return tmp_state_path(_DEBUG_SNAPSHOT_NAME)
 
 
 def _history_user_tail(sl: Any) -> str:
@@ -195,11 +195,11 @@ def _is_recorder_cmd(requested_cmd: list[str]) -> bool:  # pyright: ignore[repor
 
 def stub_recorder_control_path() -> str:
     """Cross-process Packet G control file (URP tests vs soffice OXT)."""
-    return _tmp_state_path("writeragent_stub_recorder.json")
+    return tmp_state_path("writeragent_stub_recorder.json")
 
 
 def read_stub_recorder_control() -> dict[str, Any]:
-    return _read_json_dict(stub_recorder_control_path())
+    return read_json_dict(stub_recorder_control_path())
 
 
 def write_stub_recorder_control(**fields: Any) -> None:
@@ -213,7 +213,7 @@ def write_stub_recorder_control(**fields: Any) -> None:
 
 
 def clear_stub_recorder_control() -> None:
-    _remove_quiet(stub_recorder_control_path())
+    remove_quiet(stub_recorder_control_path())
 
 
 def _write_stub_injected_wav(recorder: Any, inject: str | None) -> None:
@@ -345,8 +345,8 @@ def _clear_fake_out_of_process(op: str, read_state: Callable[[], dict[str, Any]]
                     pass
         saved = st.get("saved")
         if isinstance(saved, dict):
-            _restore_saved_config(saved)
-        _remove_quiet(path)
+            restore_saved_config(saved)
+        remove_quiet(path)
 
 
 def _clear_fake(op: str, apply: Callable[[str], None], read_state: Callable[[], dict[str, Any]], path: str) -> None:  # pyright: ignore[reportUnusedFunction]
@@ -396,7 +396,7 @@ def _terminate_listener_installed() -> bool:
 
 
 def _read_debug_snapshot() -> dict[str, Any]:
-    return _read_json_dict(debug_sidebar_snapshot_path(), retry=True)
+    return read_json_dict(debug_sidebar_snapshot_path(), retry=True)
 
 
 def _parse_debug_sidebar_command(command: str) -> tuple[str, str]:
@@ -2213,7 +2213,7 @@ def inject_wav(path_or_bytes: Any, *, listener: Any = None) -> None:
 
     wav_path = path_or_bytes
     if isinstance(path_or_bytes, (bytes, bytearray)):
-        dest = _tmp_state_path("writeragent_stub_inject.wav")
+        dest = tmp_state_path("writeragent_stub_inject.wav")
         with open(dest, "wb") as handle:
             handle.write(path_or_bytes)
         wav_path = dest
