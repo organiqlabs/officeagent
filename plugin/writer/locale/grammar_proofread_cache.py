@@ -18,6 +18,7 @@ from plugin.framework.grammar_rule_ids import grammar_bcp47_tags_match
 from plugin.framework.uno_context import get_active_document
 from plugin.writer.locale import grammar_settings
 from .grammar_ignore_rules import IgnoreSet
+from .grammar_obs import grammar_metrics
 from .grammar_persistence import DocumentPersistence, SentenceCacheEntry, get_persistence, grammar_registry, persistence_for_model
 from .grammar_proofread_locale import MAX_CACHE_SIZE, MAX_RECENT_INCOMPLETE_SCAN, fingerprint_for_text, looks_complete_sentence, normalize_for_sentence_cache, sentence_identity_fp
 from .grammar_proofread_text import normalize_errors_for_text
@@ -144,6 +145,7 @@ def cache_get_sentence(locale_key: str, sentence: str, doc_id: str | None = None
         _align_persistence_identity(p, ident)
 
     if result is not None:
+        grammar_metrics.record_cache_lookup(True)
         if p:
             p.mark_accessed(fp, locale_key)
         return result
@@ -153,9 +155,11 @@ def cache_get_sentence(locale_key: str, sentence: str, doc_id: str | None = None
         # other CharLocale's errors, including a good (empty) row.
         persisted = p.get(fp, locale_key)
         if persisted is not None:
+            grammar_metrics.record_cache_lookup(True)
             _populate_memory_cache_only(locale_key, sentence, persisted, ident)
             return list(persisted)
 
+    grammar_metrics.record_cache_lookup(False)
     return None
 
 

@@ -72,7 +72,7 @@ from typing import Any
 from plugin.framework import worker_pool
 from plugin.framework.quit_hooks import register_quit_hook
 from . import grammar_persistence, grammar_proofread_locale
-from .grammar_obs import get_grammar_status, grammar_obs, slice_preview_debug
+from .grammar_obs import get_grammar_status, grammar_metrics, grammar_obs, slice_preview_debug
 from .grammar_proofread_locale import looks_complete_sentence
 
 
@@ -95,6 +95,8 @@ class GrammarWorkItem:
     n_start: int = 0
     checker_identity: str = ""
     paragraph_text: str = ""
+    # time.monotonic() at enqueue; 0.0 for items built outside the queue (no latency sample).
+    scheduled_at: float = 0.0
 
 
 def grammar_inflight_key(a_document_identifier: str, loc_key: str, sent_text: str, is_complete: bool) -> str:
@@ -129,7 +131,11 @@ def enqueue_misses(work_queue: Any, ctx: Any, a_doc_id: str, loc_key: str, uncac
         complete_sentence = looks_complete_sentence(sent_text)
         inflight_key = grammar_inflight_key(a_doc_id, loc_key, sent_text, complete_sentence)
         grammar_obs("do_proofreading_enqueue", doc_id=a_doc_id, grammar_bcp47=loc_key, inflight_key=inflight_key, enqueue_seq=seq, n_start=sent_start, n_end=sent_end, slice_len=len(sent_text), partial_sentence_arg=not complete_sentence)
-        work_queue.enqueue(GrammarWorkItem(ctx=ctx, text=sent_text, grammar_bcp47=loc_key, partial_sentence=not complete_sentence, doc_id=a_doc_id, inflight_key=inflight_key, enqueue_seq=seq, provider=provider, n_start=sent_start, checker_identity=checker_identity, paragraph_text=paragraph_text))
+        work_queue.enqueue(
+            GrammarWorkItem(
+                ctx=ctx, text=sent_text, grammar_bcp47=loc_key, partial_sentence=not complete_sentence, doc_id=a_doc_id, inflight_key=inflight_key, enqueue_seq=seq, provider=provider, n_start=sent_start, checker_identity=checker_identity, paragraph_text=paragraph_text, scheduled_at=time.monotonic()
+            )
+        )
 
 
 class GrammarWorkQueue:
@@ -164,8 +170,13 @@ class GrammarWorkQueue:
                 continue
             groups[(item.doc_id, item.grammar_bcp47, item.provider, item.checker_identity)].append(item)
         if stale_count > 0:
+            grammar_metrics.record_superseded(stale_count)
             grammar_obs("batch_stats", sentences_stale_skipped=stale_count, survivor_count=sum(len(v) for v in groups.values()))
         return dict(groups)
+
+    def metrics_snapshot(self) -> dict[str, Any]:
+        """P11 counters plus the live queue depth at snapshot time."""
+        return {**grammar_metrics.snapshot(), "queue_depth": self._q.qsize()}
 
     def note_inflight_generation(self, inflight_key: str, enqueue_seq: int, checker_identity: str) -> bool:
         """Record a retargeted generation. True when this seq is already stale.

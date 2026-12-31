@@ -30,7 +30,7 @@ import uno
 from plugin.writer.locale import grammar_settings
 from . import grammar_proofread_cache, grammar_proofread_json, grammar_proofread_locale, grammar_persistence
 from .grammar_ignore_rules import IgnoreSet, collect_ignored_reasons
-from .grammar_obs import get_grammar_status, grammar_obs, slice_preview_debug
+from .grammar_obs import get_grammar_status, grammar_metrics, grammar_obs, slice_preview_debug
 from plugin.framework.grammar_rule_ids import bcp47_to_uno_lang_country, grammar_bcp47_tags_match, grammar_english_name_for_bcp47, normalize_detected_bcp47
 from .grammar_work_queue import GrammarWorkItem, GrammarWorkQueue, grammar_inflight_key, next_enqueue_seq
 
@@ -142,18 +142,24 @@ def process_grammar_results(chunk: list[tuple[GrammarWorkItem, str]], results: l
     summary = _BatchResultSummary()
     doc_id = chunk[0][0].doc_id
     ignore_set = IgnoreSet.for_document(doc_id) if doc_id else None
+    superseded = 0
     for (item, text), errors in zip(chunk, results):
         if ec.gq.inflight_superseded(item.inflight_key, item.enqueue_seq):
+            superseded += 1
             continue
         checker_ident = _item_cache_identity(item)
         active_errors = grammar_proofread_cache.store_sentence_result(ec.ctx, item.doc_id, bcp47, text, errors, checker_ident, alt_locale=original_bcp47, ignore_set=ignore_set)
+        if item.scheduled_at:
+            grammar_metrics.record_schedule_to_cache(time.monotonic() - item.scheduled_at)
         summary.record(text, len(active_errors))
+    grammar_metrics.record_superseded(superseded)
 
     if summary.n_written:
         preview_src = summary.preview_source()
         iw = "issue" if summary.total_issues == 1 else "issues"
         sw = "sentence" if summary.n_written == 1 else "sentences"
         get_grammar_status().record_done_status(preview_src, result=f"{summary.total_issues} {iw}, {summary.n_written} {sw}", elapsed_ms=elapsed_ms, preview_source=preview_src, length_hint=summary.chars_checked)
+        grammar_metrics.log_snapshot()
     else:
         get_grammar_status().record_done_status("batch", result="skipped (superseded)", elapsed_ms=elapsed_ms)
 
@@ -578,8 +584,10 @@ def _worker_batch_gates(items: list[GrammarWorkItem], provider_name: str) -> boo
 
 def _worker_ready_items(chunk: list[tuple[GrammarWorkItem, str]], gq: GrammarWorkQueue, grammar_bcp47: str) -> list[tuple[GrammarWorkItem, str]]:
     ready: list[tuple[GrammarWorkItem, str]] = []
+    superseded = 0
     for item, text in chunk:
         if gq.inflight_superseded(item.inflight_key, item.enqueue_seq):
+            superseded += 1
             grammar_obs("worker_skip", reason="superseded_before_process", enqueue_seq=item.enqueue_seq, inflight_key=item.inflight_key)
             continue
         cached = grammar_proofread_cache.cache_get_sentence(grammar_bcp47, text, doc_id=item.doc_id, checker_identity=_item_cache_identity(item))
@@ -589,6 +597,7 @@ def _worker_ready_items(chunk: list[tuple[GrammarWorkItem, str]], gq: GrammarWor
             orig_bcp47 = item.original_bcp47 or item.grammar_bcp47
             if orig_bcp47 and not grammar_bcp47_tags_match(orig_bcp47, grammar_bcp47):
                 _apply_language_retag(item, grammar_bcp47)
+    grammar_metrics.record_superseded(superseded)
     return ready
 
 

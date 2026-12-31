@@ -7,8 +7,10 @@
 from __future__ import annotations
 
 import logging
+import math
 import threading
-from typing import Any, cast
+from collections import deque
+from typing import Any, cast, final
 
 from plugin.framework.event_bus import get_event_bus
 from plugin.framework.i18n import _
@@ -26,6 +28,88 @@ def grammar_obs(event: str, **fields: Any) -> None:
         return
     kv = " ".join(f"{k}={v!r}" for k, v in fields.items())
     log.debug("[grammar] obs %s %s", event, kv)
+
+
+def _percentile_ms(sorted_samples: list[float], q: float) -> float | None:
+    """Nearest-rank percentile of latency samples in seconds, returned in milliseconds."""
+    if not sorted_samples:
+        return None
+    idx = min(len(sorted_samples) - 1, max(0, math.ceil(q * len(sorted_samples)) - 1))
+    return round(sorted_samples[idx] * 1000.0, 3)
+
+
+@final
+class GrammarMetrics:
+    """Grammar cache hit-rate, supersede, and schedule-to-cache latency counters (P11).
+
+    Recording is a few increments per lookup or batch, so it always runs; only the
+    DEBUG snapshot line is verbose-gated. Latency samples keep the most recent 1024
+    schedule-to-cache durations, bounding memory while p50/p95/p99 stay over a
+    recent window instead of the process lifetime.
+    """
+
+    _MAX_SAMPLES = 1024
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._hits = 0
+        self._misses = 0
+        self._superseded = 0
+        self._latencies: deque[float] = deque(maxlen=self._MAX_SAMPLES)
+
+    def record_cache_lookup(self, hit: bool) -> None:
+        with self._lock:
+            if hit:
+                self._hits += 1
+            else:
+                self._misses += 1
+
+    def record_superseded(self, count: int = 1) -> None:
+        if count <= 0:
+            return
+        with self._lock:
+            self._superseded += count
+
+    def record_schedule_to_cache(self, seconds: float) -> None:
+        if seconds < 0:
+            return
+        with self._lock:
+            self._latencies.append(seconds)
+
+    def snapshot(self) -> dict[str, Any]:
+        """Current counters; percentiles are ``None`` until a queued result is cached."""
+        with self._lock:
+            hits, misses, superseded = self._hits, self._misses, self._superseded
+            samples = sorted(self._latencies)
+        lookups = hits + misses
+        return {
+            "cache_hits": hits,
+            "cache_misses": misses,
+            "cache_hit_rate": round(hits / lookups, 4) if lookups else None,
+            "superseded": superseded,
+            "latency_samples": len(samples),
+            "schedule_to_cache_p50_ms": _percentile_ms(samples, 0.50),
+            "schedule_to_cache_p95_ms": _percentile_ms(samples, 0.95),
+            "schedule_to_cache_p99_ms": _percentile_ms(samples, 0.99),
+        }
+
+    def log_snapshot(self) -> dict[str, Any] | None:
+        """Emit one DEBUG ``metrics_snapshot`` obs line; ``None`` when DEBUG is off."""
+        if not log.isEnabledFor(logging.DEBUG):
+            return None
+        snap = self.snapshot()
+        grammar_obs("metrics_snapshot", **snap)
+        return snap
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits = 0
+            self._misses = 0
+            self._superseded = 0
+            self._latencies.clear()
+
+
+grammar_metrics = GrammarMetrics()
 
 
 def slice_preview_debug(text: str, max_len: int = 72) -> str:

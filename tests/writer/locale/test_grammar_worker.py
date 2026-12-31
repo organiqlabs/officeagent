@@ -13,6 +13,7 @@ import pytest
 from unittest.mock import MagicMock, patch
 
 import plugin.writer.locale.grammar_worker as grammar_worker
+from plugin.writer.locale.grammar_obs import grammar_metrics
 from plugin.writer.locale.grammar_worker import _detect_lang_instruction, _detected_target_bcp47, GrammarWorkerContext, call_grammar_llm, detect_languages_for_chunk, language_detect_llm_sync, run_grammar_check, run_llm_and_cache_batch
 from plugin.writer.locale.grammar_proofread_text import NormalizedProofError
 from plugin.writer.locale.grammar_work_queue import GrammarWorkItem, GrammarWorkQueue
@@ -25,6 +26,7 @@ def _item(text: str = "They is here.", *, doc_id: str = "d1", seq: int = 1, infl
 @pytest.fixture(autouse=True)
 def _reset_grammar_client_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(grammar_worker, "_grammar_worker_tls", threading.local())
+    grammar_metrics.reset()
 
 
 def _ec(client: MagicMock | None = None, *, detect_lang_mode: str = "llm", gq: GrammarWorkQueue | None = None) -> GrammarWorkerContext:
@@ -808,6 +810,38 @@ def test_process_grammar_results_caches_raw_ignored_rule() -> None:
         assert payload2[0]["rule_identifier"] == "wa_g_rule||agr"
 
         mock_status.record_done_status.assert_called_once()
+
+
+def test_process_grammar_results_records_schedule_latency_and_superseded() -> None:
+    import time
+
+    from plugin.writer.locale.grammar_worker import process_grammar_results
+
+    grammar_metrics.reset()
+    scheduled_item = replace(_item("They is here.", doc_id="doc-1"), scheduled_at=time.monotonic() - 0.25)
+    stale_item = _item("Stale sentence here.", doc_id="doc-1", inflight_key="k2")
+    gq = GrammarWorkQueue()
+    gq._latest_seq["k2"] = 99
+    ec = _ec(gq=gq)
+    err = {"wrong": "They is", "correct": "They are", "type": "grammar", "reason": "agr", "rule_identifier": "wa_g_rule||agr"}
+    norm_err = NormalizedProofError(n_error_start=0, n_error_length=7, suggestions=("They are",), short_comment="agr", full_comment="agr", rule_identifier="wa_g_rule||agr")
+
+    with (
+        patch("plugin.writer.locale.grammar_worker.get_grammar_status", return_value=MagicMock()),
+        patch("plugin.writer.locale.grammar_proofread_cache.normalize_errors_for_text", return_value=[norm_err]),
+        patch("plugin.writer.locale.grammar_ignore_rules.doc_ignored_rules", return_value=set()),
+        patch("plugin.writer.locale.grammar_proofread_cache.cache_put_sentence"),
+    ):
+        process_grammar_results([(scheduled_item, scheduled_item.text), (stale_item, stale_item.text)], [[err], [err]], "en-US", "", 100, ec)
+        snap = grammar_metrics.snapshot()
+        assert snap["latency_samples"] == 1
+        assert snap["schedule_to_cache_p50_ms"] >= 250.0
+        assert snap["superseded"] == 1
+
+        # An item built outside the queue (scheduled_at=0.0) adds no latency sample.
+        plain_item = _item("Plain sentence here.", doc_id="doc-1", inflight_key="k3")
+        process_grammar_results([(plain_item, plain_item.text)], [[err]], "en-US", "", 100, ec)
+        assert grammar_metrics.snapshot()["latency_samples"] == 1
 
 
 def test_call_grammar_llm_and_cache_cap_prefix() -> None:

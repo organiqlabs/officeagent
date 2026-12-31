@@ -21,8 +21,10 @@ from plugin.writer.locale.grammar_work_queue import GrammarWorkItem, GrammarWork
 @pytest.fixture(autouse=True)
 def _reset_status_indicator():
     go.set_grammar_status(None)
+    go.grammar_metrics.reset()
     with patch("plugin.writer.locale.grammar_settings.is_grammar_enabled", return_value=True):
         yield
+    go.grammar_metrics.reset()
     go.set_grammar_status(None)
 
 
@@ -45,6 +47,71 @@ def test_filter_stale_and_group_drops_stale_items() -> None:
     q._latest_seq["a"] = 2
     groups = q.filter_stale_and_group(items)
     assert groups == {("d1", "en-US", items[1].provider, items[1].checker_identity): [items[1]]}
+    assert go.grammar_metrics.snapshot()["superseded"] == 1
+
+
+def test_grammar_metrics_snapshot_math() -> None:
+    metrics = go.GrammarMetrics()
+    empty = metrics.snapshot()
+    assert empty["cache_hit_rate"] is None
+    assert empty["schedule_to_cache_p50_ms"] is None
+    metrics.record_cache_lookup(True)
+    metrics.record_cache_lookup(True)
+    metrics.record_cache_lookup(True)
+    metrics.record_cache_lookup(False)
+    metrics.record_superseded(2)
+    metrics.record_superseded(0)
+    for i in range(1, 101):
+        metrics.record_schedule_to_cache(i / 1000.0)
+    snap = metrics.snapshot()
+    assert snap["cache_hits"] == 3
+    assert snap["cache_misses"] == 1
+    assert snap["cache_hit_rate"] == 0.75
+    assert snap["superseded"] == 2
+    assert snap["latency_samples"] == 100
+    assert snap["schedule_to_cache_p50_ms"] == 50.0
+    assert snap["schedule_to_cache_p95_ms"] == 95.0
+    assert snap["schedule_to_cache_p99_ms"] == 99.0
+
+
+def test_cache_get_sentence_records_hit_and_miss() -> None:
+    from plugin.writer.locale import grammar_proofread_cache as gc
+
+    gc.grammar_registry.clear_all()
+    sentence = "Metrics cache lookup sentence."
+    assert gc.cache_get_sentence("en-US", sentence) is None
+    gc.cache_put_sentence("en-US", sentence, [{"n_error_start": 0, "n_error_length": 1}])
+    assert gc.cache_get_sentence("en-US", sentence) is not None
+    snap = go.grammar_metrics.snapshot()
+    assert snap["cache_hits"] == 1
+    assert snap["cache_misses"] == 1
+    assert snap["cache_hit_rate"] == 0.5
+
+
+def test_enqueue_misses_stamps_scheduled_at() -> None:
+    import time
+
+    from plugin.writer.locale.grammar_work_queue import enqueue_misses
+
+    captured: list[GrammarWorkItem] = []
+
+    class _FakeQueue:
+        def enqueue(self, item: GrammarWorkItem) -> None:
+            captured.append(item)
+
+    before = time.monotonic()
+    with patch("plugin.writer.locale.grammar_work_queue.get_grammar_status", return_value=MagicMock()):
+        enqueue_misses(_FakeQueue(), MagicMock(), "doc1", "en-US", [(0, 8, "Hello.")], "llm", "llm:test", "")
+    assert len(captured) == 1
+    assert before <= captured[0].scheduled_at <= time.monotonic()
+
+
+def test_queue_metrics_snapshot_includes_queue_depth() -> None:
+    q = GrammarWorkQueue()
+    q._q.put(_item(key="a", seq=1))
+    snap = q.metrics_snapshot()
+    assert snap["queue_depth"] == 1
+    assert snap["cache_hits"] == 0
 
 
 def test_sidebar_grammar_status_emits_event_bus_payload() -> None:
