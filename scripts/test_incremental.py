@@ -7,7 +7,9 @@
 
 Used by ``make test-bot``, ``make test-uno``, and ``make test`` to scope pytest (or ``--uno`` for
 ``testing_runner.py``) to branch changes relative to ``origin/main`` (falling back to
-``main``, then uncommitted changes) plus staged, unstaged, and untracked files:
+``main``, then uncommitted changes) plus staged, unstaged, and untracked files. On the
+default branch (``main``/``master``) only staged, unstaged, and untracked changes count:
+local commits on ``main`` are not a branch diff against a stale ``origin/main``:
 - Changed ``test_*.py`` files under ``tests/`` (excluding ``*_uno.py`` in pytest
   mode; selecting only ``test_*_uno.py`` in ``--uno`` mode) run directly.
 - Changed non-test ``.py`` modules (e.g. ``plugin/a/b/foo.py``) map by filename
@@ -51,6 +53,7 @@ from scripts.typecheck_incremental import (  # noqa: E402
 )
 
 _BASE_REFS = ("origin/main", "main")
+_DEFAULT_BRANCHES = frozenset({"main", "master"})
 
 _FULL_RUN_CONFIGS = frozenset({"pyproject.toml", "Makefile"})
 # Keep in sync with _USER_PROFILE_ONLY_UNO | _DEMO_ONLY_UNO in plugin/testing_runner.py:
@@ -188,6 +191,11 @@ def _git_stdout(repo_root: Path, args: list[str]) -> str | None:
     return proc.stdout.strip()
 
 
+def current_branch(repo_root: Path = REPO_ROOT) -> str | None:
+    """Return the checked-out branch name, or None when HEAD is detached."""
+    return _git_stdout(repo_root, ["symbolic-ref", "--short", "-q", "HEAD"])
+
+
 def merge_base(repo_root: Path, refs: tuple[str, ...] = _BASE_REFS) -> str | None:
     """Return the merge-base of HEAD and the first existing base ref."""
     for ref in refs:
@@ -205,9 +213,14 @@ def get_branch_changed_files(repo_root: Path = REPO_ROOT) -> list[str]:
     Uses ``git diff --diff-filter=ACMR`` against the merge-base with
     ``origin/main`` (falling back to ``main``, then to ``get_changed_files``
     for uncommitted/untracked files only) so branch diffs exclude later commits on
-    the base ref and omit deleted paths.
+    the base ref and omit deleted paths. On ``main``/``master`` only uncommitted
+    changes count, so a local main ahead of a stale ``origin/main`` does not turn
+    every historical commit into a "branch change".
     """
     paths: set[str] = set()
+    if current_branch(repo_root) in _DEFAULT_BRANCHES:
+        paths.update(get_changed_files(repo_root))
+        return sorted(paths)
     base = merge_base(repo_root)
     if base is not None:
         paths.update(_git_z_paths(repo_root, ["diff", "-z", "--name-only", "--diff-filter=ACMR", base]))

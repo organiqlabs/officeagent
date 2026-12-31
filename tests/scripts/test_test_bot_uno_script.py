@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 import textwrap
 from pathlib import Path
@@ -55,6 +56,17 @@ def test_list_branch_uno_files_omits_deleted_uno_tests(tmp_path: Path) -> None:
     git(tmp_path, "rm", "tests/writer/test_base_uno.py")
     git(tmp_path, "commit", "-m", "remove uno")
     assert tbu.list_branch_uno_files(tmp_path) == []
+
+
+def test_list_branch_uno_files_default_branch_ignores_commits_ahead_of_stale_origin_main(tmp_path: Path) -> None:
+    _init_repo(tmp_path)
+    base_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+    git(tmp_path, "update-ref", "refs/remotes/origin/main", base_sha)
+    _touch(tmp_path, "tests/writer/test_committed_uno.py")
+    git(tmp_path, "add", "tests/writer/test_committed_uno.py")
+    git(tmp_path, "commit", "-m", "local main uno commit")
+    _touch(tmp_path, "tests/writer/test_dirty_uno.py")
+    assert tbu.list_branch_uno_files(tmp_path) == ["tests/writer/test_dirty_uno.py"]
 
 
 def test_main_print_files_and_skip_when_probe_missing(tmp_path: Path, monkeypatch) -> None:

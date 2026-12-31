@@ -278,6 +278,27 @@ def test_main_includes_committed_branch_changes_vs_main_and_origin_main(tmp_path
     assert capsys.readouterr().out == ""
 
 
+def test_main_default_branch_ignores_commits_ahead_of_stale_origin_main(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """On main, a long local history ahead of origin/main must not select every historical test."""
+    _init_repo(tmp_path)
+    base_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+    git(tmp_path, "update-ref", "refs/remotes/origin/main", base_sha)
+    _write(tmp_path, "plugin/committed_mod.py", "x = 1\n")
+    _write(tmp_path, "tests/test_committed_mod.py", "x = 1\n")
+    git(tmp_path, "add", "plugin/committed_mod.py", "tests/test_committed_mod.py")
+    git(tmp_path, "commit", "-m", "local main commit")
+    _touch(tmp_path, "plugin/dirty_mod.py")
+    _write(tmp_path, "tests/test_dirty_mod.py", "x = 2\n")
+
+    assert tst.current_branch(tmp_path) == "main"
+    assert tst.get_branch_changed_files(tmp_path) == ["plugin/dirty_mod.py", "tests/test_dirty_mod.py"]
+    rc = tst.main(["--print-filter"], repo_root=tmp_path)
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert captured.out.strip() == "tests/test_dirty_mod.py"
+    assert "running pytest on 1 file(s)" in captured.err
+
+
 def test_main_fallback_is_not_sticky_after_conftest_commit_and_handles_no_base_ref(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _init_repo(tmp_path)
     git(tmp_path, "checkout", "-b", "feature")
