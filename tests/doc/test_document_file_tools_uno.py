@@ -728,8 +728,6 @@ def test_document_open_as_template_creates_impress_from_otp_uno(ctx):
 @native_test
 def test_math_sxm_filter_unavailable_uno(ctx):
     """The legacy StarOffice XML (Math) filter cannot store on this build (IOException code 26, probed LO 26.8.4.1)."""
-    import pytest as _pytest
-
     from plugin.framework.scratch_writer import close_scratch_document, load_scratch_document
 
     desktop = get_desktop(ctx)
@@ -738,8 +736,12 @@ def test_math_sxm_filter_unavailable_uno(ctx):
     try:
         doc.Formula = "x + 1"
         with tempfile.TemporaryDirectory(prefix="wa-sxm-") as tmp_dir:
-            with _pytest.raises(Exception) as excinfo:
+            # No pytest import: UNO tests run under LibreOffice's Python, which has none.
+            try:
                 doc.storeToURL(path_to_file_url(os.path.join(tmp_dir, "formula.sxm")), (create_property_value("FilterName", "StarOffice XML (Math)"), create_property_value("Overwrite", True)))
-            assert "Code:26" in str(excinfo.value), excinfo.value
+            except Exception as exc:
+                assert "Code:26" in str(exc), exc
+            else:
+                raise AssertionError("StarOffice XML (Math) store unexpectedly succeeded")
     finally:
         close_scratch_document(doc)
