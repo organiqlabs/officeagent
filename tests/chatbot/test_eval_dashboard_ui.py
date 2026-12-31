@@ -243,7 +243,7 @@ def test_populate_locks_endpoint_so_edits_are_not_ignored() -> None:
     assert 'dlg:readonly="true"' in endpoint_line
 
 
-def test_closed_dialog_skips_late_paint_and_clears_running(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_closed_dialog_skips_late_paint_and_clears_running() -> None:
     """Close disposes the dialog while the suite can still post. Ignore that window."""
 
     from plugin.framework.queue_executor import Policy, main

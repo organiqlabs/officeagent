@@ -394,6 +394,8 @@ def test_terminate_stt_tree_kills_session_group(tmp_path: Path) -> None:
     proc.wait(timeout=5.0)
     assert proc.returncode is not None
     assert _wait_grandchild_gone(gpid, time.monotonic() + 5.0), "grandchild in STT session group should die with kill_tree"
+    thread.join(timeout=5.0)
+    assert not thread.is_alive()
 
 
 def test_running_stt_killed_by_shutdown_all() -> None:

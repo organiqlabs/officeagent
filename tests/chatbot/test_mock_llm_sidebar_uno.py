@@ -2857,8 +2857,11 @@ def test_m1_worker_gc_during_stream_does_not_freeze(ctx):
 
     before = _start_until_stop_enabled(_M_RAMBLE, delay_ms=40)
     try:
-        threading.Thread(target=_worker, daemon=True).start()
+        worker = threading.Thread(target=_worker, daemon=True)
+        worker.start()
         assert done.wait(5.0), "M1 worker hung freeing a PyUNO proxy while the stream drained"
+        worker.join(timeout=5.0)
+        assert not worker.is_alive()
         _wait_idle_after_send(before, timeout=30.0)
     finally:
         _reset_mock_runtime()

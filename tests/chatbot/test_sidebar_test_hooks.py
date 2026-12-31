@@ -771,7 +771,7 @@ def test_wait_controls_send_finished_wait_for_ignores_prior_turns(monkeypatch) -
     assert ok is False
 
 
-def test_post_to_soffice_vcl_inits_async_callback(monkeypatch) -> None:
+def test_post_to_soffice_vcl_inits_async_callback() -> None:
     inited: list[bool] = []
     posted: list = []
     qe = SimpleNamespace(_get_async_callback=lambda: inited.append(True), post=lambda fn, *a, **k: posted.append(fn))

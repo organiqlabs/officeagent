@@ -922,7 +922,7 @@ def test_is_async_uses_long_running_path():
     assert payload.get("from_long_running") is True
 
 
-def test_initialize_with_supported_older_version_passes(mcp_server, monkeypatch):
+def test_initialize_with_supported_older_version_passes(mcp_server):
     """Test 1: initialize with 2025-06-18 then a POST with that MCP-Protocol-Version header passes."""
     import urllib.request
 
@@ -944,7 +944,7 @@ def test_initialize_with_supported_older_version_passes(mcp_server, monkeypatch)
         assert response2.status == 200
 
 
-def test_initialize_with_unsupported_version_returns_server_version(mcp_server, monkeypatch):
+def test_initialize_with_unsupported_version_returns_server_version(mcp_server):
     """Test 2: initialize with foo returns the server version."""
     import urllib.request
     from plugin.mcp_server.wire_types import MCP_PROTOCOL_VERSION

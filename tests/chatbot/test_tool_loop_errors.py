@@ -79,7 +79,7 @@ class MockDummyToolCallingClass(ToolCallingMixin):
 
 
 @pytest.fixture
-def mock_get_tools(monkeypatch):
+def mock_get_tools():
     with patch("plugin.app.get_tools", create=True) as mock_gt:
         registry = MagicMock()
         mock_gt.return_value = registry

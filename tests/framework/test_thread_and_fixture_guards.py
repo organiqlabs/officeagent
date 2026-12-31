@@ -6,8 +6,8 @@
 
 Both are recurring copy-paste mistakes (declared-but-unused ``caplog``/
 ``monkeypatch``/``tmp_path`` parameters, and threads a test starts but never
-joins, silencing failures on the thread). Enforcement is AST-based so the
-patterns cannot creep back in scoped test directories.
+joins, silencing failures on the thread). Enforcement is AST-based over the
+whole tests tree so the patterns cannot creep back in any test directory.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-_ROOTS = ("framework", "compute_service", "writer", "draw", "calc", "scripting", "doc")
 _REPO_TESTS = Path(__file__).resolve().parents[1]
 _FIXTURES = ("caplog", "monkeypatch", "tmp_path")
 
@@ -54,13 +53,14 @@ def _unjoined_thread_starts(tree: ast.AST) -> list[str]:
 
 def test_no_unused_fixtures_or_unjoined_test_threads() -> None:
     failures: list[str] = []
-    for root_name in _ROOTS:
-        for path in sorted((_REPO_TESTS / root_name).rglob("*.py")):
-            try:
-                tree = ast.parse(path.read_text(encoding="utf-8"))
-            except (SyntaxError, UnicodeDecodeError):
-                continue
-            rel = path.relative_to(_REPO_TESTS.parent).as_posix()
-            failures.extend(f"{rel}: {item}" for item in _unused_fixtures(tree))
-            failures.extend(f"{rel}: {item}" for item in _unjoined_thread_starts(tree))
+    for path in sorted(_REPO_TESTS.rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+        rel = path.relative_to(_REPO_TESTS.parent).as_posix()
+        failures.extend(f"{rel}: {item}" for item in _unused_fixtures(tree))
+        failures.extend(f"{rel}: {item}" for item in _unjoined_thread_starts(tree))
     assert not failures, "Unused fixtures / unjoined test threads:\n" + "\n".join(failures)

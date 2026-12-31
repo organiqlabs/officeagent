@@ -113,7 +113,7 @@ def test_schedule_once_skips_unknown_product():
     reset_extension_update_check_schedule_for_tests()
 
 
-def test_run_extension_update_check_dialog_formatting(monkeypatch):
+def test_run_extension_update_check_dialog_formatting():
     # MainThread.post inlines under Policy.test_inline; otherwise MagicMock uno
     # "succeeds" at AsyncCallback and the dialog callback never drains.
     main.install(Policy.test_inline)

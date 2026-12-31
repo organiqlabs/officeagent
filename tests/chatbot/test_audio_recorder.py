@@ -903,7 +903,7 @@ def test_host_callback_max_duration(monkeypatch):
         _settle(recorder)
 
 
-def test_start_recording_returns_before_ready_timeout(monkeypatch):
+def test_start_recording_returns_before_ready_timeout():
     proc = MagicMock()
     r, w = os.pipe()
     proc.stdout = os.fdopen(r, "r")

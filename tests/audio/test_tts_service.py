@@ -483,7 +483,7 @@ def _wait_until(deadline: float, predicate, *, interval: float = 0.02) -> bool:
     return False
 
 
-def test_stop_during_synthesis_plays_nothing(tmp_path):
+def test_stop_during_synthesis_plays_nothing():
     """Stop while synthesis is blocked must not play or fall back to system speech."""
 
     synth_entered = threading.Event()
@@ -912,7 +912,7 @@ def test_windows_player_nonzero_exit_triggers_os_fallback():
         tts.stop_speech()
 
 
-def test_piper_timeout_scaling_and_reap(tmp_path):
+def test_piper_timeout_scaling_and_reap():
     """Bug 2: Piper timeout scales with text length; killed process is reaped."""
     from plugin.audio.tts_service import _piper_audio_file
 

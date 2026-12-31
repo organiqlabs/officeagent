@@ -287,7 +287,7 @@ def test_begin_relaunch_kills_dead_client_before_spawning_new_one(tmp_path, monk
         close_firefox_bidi()
 
 
-def test_begin_raises_on_15s_deadline(tmp_path, monkeypatch):
+def test_begin_raises_on_15s_deadline():
     clock = {"now": 100.0}
 
     def fake_time():

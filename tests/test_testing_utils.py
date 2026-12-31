@@ -946,7 +946,7 @@ def test_create_native_doc_posix_does_not_prepare_writer_factory(monkeypatch):
     assert calls == []
 
 
-def test_create_native_doc_skips_load_when_bridge_already_dead(monkeypatch):
+def test_create_native_doc_skips_load_when_bridge_already_dead():
     from unittest.mock import MagicMock, patch
 
     import plugin.testing_runner as tr
@@ -969,7 +969,7 @@ def test_create_native_doc_skips_load_when_bridge_already_dead(monkeypatch):
     tr.current_office().reset_lifecycle_breadcrumb()
 
 
-def test_create_native_doc_wraps_disposed_exception(monkeypatch):
+def test_create_native_doc_wraps_disposed_exception():
     from unittest.mock import MagicMock, patch
 
     import plugin.testing_runner as tr
