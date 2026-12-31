@@ -296,10 +296,8 @@ def test_collect_diagnostics_sentinel_is_not_clean() -> None:
 def test_collect_diagnostics_dead_process_is_not_clean() -> None:
     client = _bare_harper_client()
     client.proc.poll.return_value = 1
-    started = time.monotonic()
     with pytest.raises(RuntimeError, match="died before publishDiagnostics"):
         client._collect_diagnostics(1, time.monotonic() + 30)
-    assert time.monotonic() - started < 1.0
 
 
 def test_collect_diagnostics_expired_deadline_is_not_clean() -> None:
@@ -1261,13 +1259,11 @@ def test_harper_close_does_not_block_on_stuck_stdin() -> None:
     client.stdout_thread = None
     mock_proc = MagicMock()
     mock_proc.poll.return_value = None
-    mock_proc.stdin.write.side_effect = lambda *_a, **_k: time.sleep(30)
+    mock_proc.stdin.write.side_effect = AssertionError("close must not write to harper-ls stdin")
     mock_proc.stdout = MagicMock()
     client.proc = mock_proc
 
-    started = time.monotonic()
     client.close()
-    assert time.monotonic() - started < 2.0
     mock_proc.stdin.write.assert_not_called()
     mock_proc.stdin.close.assert_called()
     mock_proc.terminate.assert_called()
@@ -1402,20 +1398,25 @@ def test_read_loop_uses_captured_stream_not_current_proc() -> None:
 def test_read_cancel_does_not_wait_for_lint_budget() -> None:
     client = HarperLSClient.__new__(HarperLSClient)
     client.proc = MagicMock()
-    client.stdout_queue = queue.Queue()
+    entered_read = threading.Event()
+
+    class _SignalingQueue(queue.Queue):
+        def get(self, block: bool = True, timeout: float | None = None):  # type: ignore[override]
+            entered_read.set()
+            return super().get(block, timeout)
+
+    client.stdout_queue = _SignalingQueue()
     client._lint_cancel = threading.Event()
 
-    def cancel_soon() -> None:
-        time.sleep(0.05)
+    def cancel_when_reading() -> None:
+        assert entered_read.wait(5.0)
         assert client._lint_cancel is not None
         client._lint_cancel.set()
 
-    canceller = threading.Thread(target=cancel_soon, daemon=True)
+    canceller = threading.Thread(target=cancel_when_reading, daemon=True)
     canceller.start()
-    started = time.monotonic()
     with pytest.raises(TimeoutError, match="cancelled"):
         client._read(time.monotonic() + 30.0)
-    assert time.monotonic() - started < 2.0
     canceller.join(timeout=2.0)
     assert not canceller.is_alive()
 
@@ -1430,26 +1431,22 @@ def test_off_caller_timeout_cancels_worker_and_releases_lock() -> None:
     def lint(text: str, bcp47: str = "en-US", *, deadline: float | None = None, cancel_event: threading.Event | None = None) -> list[object]:
         del text, bcp47, deadline
         started.set()
-        limit = time.monotonic() + 5.0
-        while cancel_event is None or not cancel_event.is_set():
-            if time.monotonic() > limit:
-                raise AssertionError("worker was not cancelled")
-            time.sleep(0.02)
+        assert cancel_event is not None
+        if not cancel_event.wait(5.0):
+            raise AssertionError("worker was not cancelled")
         raise TimeoutError("Harper LSP operation cancelled")
 
     client.lint.side_effect = lint
 
     def fake_wait(done: threading.Event, ctx: object, *, timeout: float) -> bool:
         del done, ctx, timeout
-        assert started.wait(2.0)
+        assert started.wait(5.0)
         return False
 
     _ready_runtime(client)
 
-    t0 = time.monotonic()
     with patch("plugin.framework.vcl_pumping.wait_while_pumping", fake_wait):
         assert harper_try_lint("Hi.", "/tmp", bcp47="en-US", ctx=object()) is None
-    assert time.monotonic() - t0 < 3.0
     assert harper_module.runtime.lock.acquire(timeout=0.5)
     harper_module.runtime.lock.release()
 
@@ -1462,24 +1459,22 @@ def test_harper_try_lint_main_thread_budget_cancels() -> None:
         del text, bcp47
         if deadline is not None:
             recorded_deadline.append(deadline)
-        limit = time.monotonic() + 5.0
-        while cancel_event is None or not cancel_event.is_set():
-            if time.monotonic() > limit:
-                raise AssertionError("cancel_event was not set")
-            time.sleep(0.02)
+        assert cancel_event is not None
+        if not cancel_event.wait(5.0):
+            raise AssertionError("cancel_event was not set")
         cancel_seen.set()
         raise TimeoutError("Harper LSP operation cancelled")
 
-    t0 = time.monotonic()
     # The main thread uses _DIALOG_LINT_BUDGET_SEC, not the 15 s _LINT_BUDGET_SEC.
+    # Bracket the call so the deadline assertion holds however long the worker takes to start.
+    before = time.monotonic()
     with patch("plugin.framework.queue_executor.main.is_current", return_value=True), patch("plugin.writer.locale.harper._DIALOG_LINT_BUDGET_SEC", 0.2), patch.object(harper_module.runtime, "lint_now", side_effect=fake_lint_now), patch("plugin.writer.locale.harper.harper_ensure_ready_async"):
         res = harper_try_lint("Hi.", "/tmp", bcp47="en-US", ctx=object())
-    elapsed = time.monotonic() - t0
+    after = time.monotonic()
 
-    assert elapsed < 2.5
     assert cancel_seen.is_set()
     assert len(recorded_deadline) == 1
-    assert 0.1 < recorded_deadline[0] - t0 < 1.0
+    assert before + 0.2 <= recorded_deadline[0] <= after + 0.2
     assert res is None
 
 
@@ -1541,16 +1536,23 @@ def test_run_lint_off_caller_thread_closes_client_on_cancel_timeout() -> None:
     client = MagicMock()
     client.is_alive.return_value = True
     unblock = threading.Event()
+    entered_lint = threading.Event()
+    returned_lint = threading.Event()
 
     def blocked_lint(*args: object, **kwargs: object) -> list[object]:
         del args, kwargs
+        entered_lint.set()
         unblock.wait(5.0)
+        returned_lint.set()
         return []
 
     client.lint.side_effect = blocked_lint
 
     def fake_wait(done: threading.Event, ctx: object, *, timeout: float) -> bool:
         del done, ctx, timeout
+        # Cancel only once the worker is inside lint (linting_client set), so the
+        # join timeout and abort_lint close do not race worker startup under load.
+        assert entered_lint.wait(5.0)
         return False
 
     _ready_runtime(client)
@@ -1559,8 +1561,9 @@ def test_run_lint_off_caller_thread_closes_client_on_cancel_timeout() -> None:
         assert harper_try_lint("Hi.", "/tmp", bcp47="en-US", ctx=object()) is None
 
     unblock.set()
+    assert returned_lint.wait(5.0)
     client.close.assert_called_once()
-    assert harper_module.runtime.lock.acquire(timeout=0.5)
+    assert harper_module.runtime.lock.acquire(timeout=5.0)
     harper_module.runtime.lock.release()
 
 

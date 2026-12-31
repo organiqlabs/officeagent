@@ -49,7 +49,6 @@ _WALL_CLOCK_BASELINE: dict[str, int] = {
     "tests/scripting/test_venv_sandbox.py": 1,
     "tests/scripting/test_venv_worker.py": 11,
     "tests/scripts/test_eval_scheduler.py": 2,
-    "tests/writer/locale/test_harper.py": 7,
     "tests/writer/math/test_html_math_segment.py": 2,
 }
 
@@ -87,6 +86,9 @@ def _collect_clock_names(fn: ast.AST) -> set[str]:
 
 def _is_upper_bound_compare(compare: ast.Compare, clock_names: set[str]) -> bool:
     operands = [compare.left, *compare.comparators]
+    # Bracket asserts (`before <= value <= after`) widen with scheduling delay instead of flaking.
+    if len(compare.ops) >= 2 and _expr_clock_derived(operands[0], clock_names) and _expr_clock_derived(operands[-1], clock_names):
+        return False
     for i, op in enumerate(compare.ops):
         if isinstance(op, (ast.Lt, ast.LtE)) and _expr_clock_derived(operands[i], clock_names):
             return True
@@ -134,6 +136,11 @@ def test_guard_detects_past_wall_clock_assertion_forms() -> None:
 
 
 def test_guard_ignores_non_clock_math_and_lower_bounds() -> None:
-    safe_sources = ("def test_x():\n    duration = 3\n    assert duration < 5\n", "import time\ndef test_x():\n    started = time.monotonic()\n    assert time.monotonic() - started >= 0.5\n", "import time\ndef test_x():\n    started = time.monotonic()\n    assert started > 0\n")
+    safe_sources = (
+        "def test_x():\n    duration = 3\n    assert duration < 5\n",
+        "import time\ndef test_x():\n    started = time.monotonic()\n    assert time.monotonic() - started >= 0.5\n",
+        "import time\ndef test_x():\n    started = time.monotonic()\n    assert started > 0\n",
+        "import time\ndef test_x():\n    before = time.monotonic()\n    deadline = before + 0.2\n    after = time.monotonic()\n    assert before + 0.2 <= deadline <= after + 0.2\n",
+    )
     for source in safe_sources:
         assert _wall_clock_assert_lines(ast.parse(source)) == [], source

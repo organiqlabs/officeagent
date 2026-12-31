@@ -58,7 +58,6 @@ _SLEEP_POLL_BASELINE: dict[str, int] = {
     "tests/scripts/test_lo_paths.py": 1,
     "tests/scripts/test_lo_profile.py": 1,
     "tests/scripts/test_uno_parallel.py": 1,
-    "tests/writer/locale/test_harper.py": 2,
     "tests/writer/test_editselection.py": 1,
 }
 
