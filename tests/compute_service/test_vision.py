@@ -442,8 +442,9 @@ class TestVisionHttpEndpoint:
             shutdown_vision_pool()
 
     @pytest.fixture(scope="class")
-    def vision_server(self):
-        with self._running_server() as url:
+    @classmethod
+    def vision_server(cls):
+        with cls._running_server() as url:
             yield url
 
     def _post(self, url: str, meta: dict, image: bytes | None = None, headers: dict | None = None) -> tuple[int, dict]:

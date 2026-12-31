@@ -19,7 +19,9 @@ def run(formula: str, data=None):
     res = translate_formula(formula, "Z1")
     assert res.ok, res.reason
     locs = {"data": [] if data is None else data, "np": np, "calc": calc, "math": math}
-    exec(f"result = {res.code}", locs)
+    # Overflow cases (EXP(1000)) intentionally produce inf, which the checks map to #NUM!.
+    with np.errstate(over="ignore"):
+        exec(f"result = {res.code}", locs)
     return locs["result"]
 
 

@@ -1059,6 +1059,7 @@ def _file_fixture(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, p
     return p, src, d, {"p": repr(str(p)), "src": repr(str(src)), "d": repr(str(d))}
 
 
+@pytest.mark.filterwarnings("ignore:codecs\\.open\\(\\) is deprecated:DeprecationWarning")
 @pytest.mark.parametrize("code", _FILE_WRITES)
 def test_sandbox_runtime_file_writes_blocked_unless_files(code: str, tmp_path: pathlib.Path) -> None:
     p, src, d, names = _file_fixture(tmp_path)
@@ -1126,6 +1127,7 @@ _FILE_READS = [
 ]
 
 
+@pytest.mark.filterwarnings("ignore:codecs\\.open\\(\\) is deprecated:DeprecationWarning")
 @pytest.mark.parametrize("code", _FILE_READS)
 def test_sandbox_runtime_file_reads_gated(code: str, tmp_path: pathlib.Path) -> None:
     _p, _src, _d, names = _file_fixture(tmp_path)
