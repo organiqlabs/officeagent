@@ -34,3 +34,9 @@ def test_check_fails_when_open_md_is_missing_or_stale(tmp_path: Path) -> None:
 
     _write_plan(tmp_path, "- `[eng S few]` Another item.\n")
     assert main(["--check"], docs=tmp_path) == 1
+
+
+def test_repo_open_md_is_current() -> None:
+    """The tracked docs/OPEN.md must match the generator output (CI freshness gate)."""
+    repo_docs = Path(__file__).resolve().parents[2] / "docs"
+    assert main(["--check"], docs=repo_docs) == 0, "docs/OPEN.md is stale; run `make open-index`"
