@@ -112,6 +112,7 @@ is broken again, fix the enforcement at the highest level that works, then updat
 | Every `plugin/*.py` ships in some bundle or is dev-only (new modules must be consciously placed)                      | `tests/framework/test_uno_call_guards.py::test_every_plugin_module_is_shipped_or_dev_only`; per-bundle closure in `tests/scripts/test_librepy_import_graph.py` / `test_librepy_compute_bundle.py` / `test_build_libreharper_oxt.py` |
 | Guard helpers must not mutate `sys.path`/`sys.modules` (load scripts by file path; `conftest.py` owns the path insert) | `tests/framework/test_uno_call_guards.py::test_guard_helpers_do_not_mutate_global_state` (zero-baseline AST guard over the five guard files)                                                    |
 | Chatbot legal-import matrix and `spawn_scope` capture (no `chat_session`/`chat_sidebar_mode`→panel imports; no direct `_send_cancellation` reads outside `panel.py`/`send_state.py`) | `tests/chatbot/test_panel_factory.py::test_module_import_boundaries` (parametrized AST guard) and `::test_send_paths_read_cancellation_via_spawn_scope` |
+| Scripting invariants: host values only via `context_store`, single `DANGEROUS_MODULES` owner, explicit `DEFAULT_MAX_PAYLOAD_BYTES` on pickle reads | `tests/scripting/test_scripting_invariants.py` (zero-baseline AST guards)                                                                 |
 
 ---
 
