@@ -134,11 +134,19 @@ def test_garbage_ready_frame_not_adopted(tmp_path: Any, supervisor: Supervisor) 
         warm.retire()
 
 
-def test_kill_during_handshake_not_adopted(tmp_path: Any, supervisor: Supervisor) -> None:
+def test_kill_during_handshake_not_adopted(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
     script = tmp_path / "hang_ready.py"
     script.write_text("import time\ntime.sleep(60)\n", encoding="utf-8")
     warm = WarmChild(_spec(str(script)), supervisor=supervisor)
     err: list[dict[str, Any] | None] = [None]
+    spawn_started = threading.Event()
+    real_read = warm_child_mod.read_pickle_frame
+
+    def _signaling_read(*args: Any, **kwargs: Any) -> Any:
+        spawn_started.set()
+        return real_read(*args, **kwargs)
+
+    monkeypatch.setattr("plugin.framework.warm_child.read_pickle_frame", _signaling_read)
 
     def lease_thread() -> None:
         with warm.lease(Deadline(30)) as leased:
@@ -147,10 +155,11 @@ def test_kill_during_handshake_not_adopted(tmp_path: Any, supervisor: Supervisor
 
     t = threading.Thread(target=lease_thread)
     t.start()
-    time.sleep(0.3)
+    assert spawn_started.wait(timeout=10)
     warm.kill()
     t.join(timeout=10)
     assert not t.is_alive()
+    assert err[0] is not None and err[0].get("code") == "WORKER_SPAWN_FAILED", err
     assert warm.child is None or not warm.is_alive()
     script2 = _stdio_worker(tmp_path)
     warm2 = WarmChild(_spec(script2), supervisor=supervisor)
