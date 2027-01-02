@@ -29,13 +29,30 @@ Recurring PyUNO mistakes, all silent or late:
 from __future__ import annotations
 
 import ast
-import sys
+import importlib.util
 from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 _REPO = Path(__file__).resolve().parents[2]
 _PLUGIN = _REPO / "plugin"
 _TESTS = _REPO / "tests"
 _SKIP_DIRS = {"lib", "contrib"}
+
+
+def _load_script_module(name: str, rel: str) -> ModuleType:
+    """Load a ``scripts/*.py`` collector without mutating ``sys.path`` or ``sys.modules``.
+
+    Guard tests must not leak path/state into the real session (a bare
+    ``sys.path.insert`` here would persist for every later test). Loading by
+    file path keeps the sweep hermetic; the collectors only read the tree.
+    """
+    spec = importlib.util.spec_from_file_location(name, _REPO / rel)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 
 # The only sanctioned getComponentContext() call sites: the get_ctx fallback itself
 # and the UNO test harness. Everything else must use get_ctx()/ctx from the caller.
@@ -74,6 +91,37 @@ def test_no_plain_tuple_sequence_property_writes() -> None:
             if len(node.args) == 2 and isinstance(node.args[1], ast.Tuple):
                 failures.append(f"{rel}:{node.lineno}: setPropertyValue with a plain tuple value; sequence properties need a typed uno.Any via uno.invoke (uno_any)")
     assert not failures, "Plain-tuple sequence writes:\n" + "\n".join(failures)
+
+
+def test_guard_helpers_do_not_mutate_global_state() -> None:
+    """Guard tests are imported into real sessions; they must not leak state.
+
+    A module-level (or test-level) ``sys.path``/``sys.modules`` mutation in a
+    guard helper persists for every later test in the session, masking import
+    bugs and making failures order-dependent. ``conftest.py`` owns the one
+    sanctioned repo-root path insert; guard files load what they need by file
+    path (see ``_load_script_module``).
+    """
+    offenders: list[str] = []
+    guard_files = ["tests/framework/test_uno_call_guards.py", "tests/framework/test_no_sleep_polling.py", "tests/framework/test_wall_clock_assert_guard.py", "tests/framework/test_silent_exception_guard.py", "tests/framework/test_thread_and_fixture_guards.py"]
+    for rel in guard_files:
+        path = _REPO / rel
+        if not path.is_file():
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("insert", "append"):
+                target = node.func.value
+                if isinstance(target, ast.Attribute) and target.attr == "path" and isinstance(target.value, ast.Name) and target.value.id == "sys":
+                    offenders.append(f"{rel}:{node.lineno}: sys.path mutation in a guard helper; load scripts by file path instead of inserting into sys.path")
+            if isinstance(node, ast.Assign):
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Subscript) and isinstance(tgt.value, ast.Attribute) and tgt.value.attr == "modules" and isinstance(tgt.value.value, ast.Name) and tgt.value.value.id == "sys":
+                        offenders.append(f"{rel}:{node.lineno}: sys.modules assignment in a guard helper; guard state must not leak into the session")
+    assert not offenders, "Guard helpers mutating global state:\n" + "\n".join(offenders)
 
 
 def test_no_pytest_import_in_uno_tests() -> None:
@@ -126,12 +174,12 @@ def test_every_plugin_module_is_shipped_or_dev_only() -> None:
     consciously shipped or consciously dev-only, so a new file cannot drift
     into an allowlist bundle's consumers without being listed.
     """
-    if str(_REPO) not in sys.path:
-        sys.path.insert(0, str(_REPO))
-    from scripts.build_compute_bundle import collect_compute_plugin_paths
-    from scripts.build_oxt import collect_files, get_always_include_plugin
-    from scripts.libreharper_bundle_paths import collect_libreharper_plugin_paths
-    from scripts.librepy_bundle_paths import collect_librepy_plugin_paths
+    collect_compute_plugin_paths: Any = _load_script_module("scripts.build_compute_bundle", "scripts/build_compute_bundle.py").collect_compute_plugin_paths
+    build_oxt = _load_script_module("scripts.build_oxt", "scripts/build_oxt.py")
+    collect_files: Any = build_oxt.collect_files
+    get_always_include_plugin: Any = build_oxt.get_always_include_plugin
+    collect_libreharper_plugin_paths: Any = _load_script_module("scripts.libreharper_bundle_paths", "scripts/libreharper_bundle_paths.py").collect_libreharper_plugin_paths
+    collect_librepy_plugin_paths: Any = _load_script_module("scripts.librepy_bundle_paths", "scripts/librepy_bundle_paths.py").collect_librepy_plugin_paths
 
     shipped: set[str] = set()
     for rel in collect_files(str(_REPO), get_always_include_plugin(str(_REPO)), with_tests=False):
