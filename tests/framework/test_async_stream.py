@@ -5,6 +5,7 @@
 """Tests for async_stream core drain loop and basic worker."""
 
 import queue
+import threading
 import time
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -260,14 +261,23 @@ def test_worker_error_put_then_raise_queues_single_error(caplog):
         shared.put((StreamQueueKind.STREAM_DONE, None))
         return True
 
-    with caplog.at_level(logging.ERROR, logger="plugin.framework.async_stream"):
-        with patch("plugin.framework.async_stream.get_toolkit", return_value=toolkit):
-            run_async_worker_with_drain(ctx, worker, lambda text, _is_thinking: applied.append(text), lambda _item: None, on_error, q=shared)
-        deadline = time.monotonic() + 2.0
-        while time.monotonic() < deadline:
-            if any(r.exc_info is not None for r in caplog.records):
-                break
-            time.sleep(0.01)
+    logged_exc = threading.Event()
+
+    class _ExcInfoHandler(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            if record.exc_info is not None:
+                logged_exc.set()
+
+    async_logger = logging.getLogger("plugin.framework.async_stream")
+    handler = _ExcInfoHandler()
+    async_logger.addHandler(handler)
+    try:
+        with caplog.at_level(logging.ERROR, logger="plugin.framework.async_stream"):
+            with patch("plugin.framework.async_stream.get_toolkit", return_value=toolkit):
+                run_async_worker_with_drain(ctx, worker, lambda text, _is_thinking: applied.append(text), lambda _item: None, on_error, q=shared)
+            assert logged_exc.wait(timeout=10)
+    finally:
+        async_logger.removeHandler(handler)
 
     assert any(r.exc_info is not None for r in caplog.records)
     assert len(errors) == 1
