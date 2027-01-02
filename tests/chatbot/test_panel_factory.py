@@ -15,6 +15,8 @@ _SEND_HANDLERS = _REPO_ROOT / "plugin" / "chatbot" / "send_handlers.py"
 _TOOL_LOOP = _REPO_ROOT / "plugin" / "chatbot" / "tool_loop.py"
 _TOOL_LOOP_ACTIONS = _REPO_ROOT / "plugin" / "chatbot" / "tool_loop_actions.py"
 _COMPACTION = _REPO_ROOT / "plugin" / "chatbot" / "compaction.py"
+_CHAT_SESSION = _REPO_ROOT / "plugin" / "chatbot" / "chat_session.py"
+_CHAT_SIDEBAR_MODE = _REPO_ROOT / "plugin" / "chatbot" / "chat_sidebar_mode.py"
 
 _NO_CTX_BUILDER = ("get_document_context_for_chat", "plugin.doc.document_helpers.get_document_context_for_chat")
 _NO_FACTORY = ("plugin.chatbot.panel_factory", "panel_factory")
@@ -35,6 +37,27 @@ def _imported_names(path: Path) -> set[str]:
             for alias in node.names:
                 names.add(alias.name)
     return names
+
+
+def _reads_attribute(path: Path, attr_name: str, *, exclude_functions: frozenset[str] = frozenset()) -> list[int]:
+    """Line numbers where an attribute named ``attr_name`` is read (``x.attr_name`` as a value)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+
+    def _enclosing(node: ast.AST) -> str:
+        cur = node
+        while cur in parents:
+            cur = parents[cur]
+            if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                return cur.name
+        return "<module>"
+
+    hits: list[int] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr == attr_name and isinstance(node.ctx, ast.Load):
+            if _enclosing(node) not in exclude_functions:
+                hits.append(node.lineno)
+    return hits
 
 
 def _calls_name(path: Path, func_name: str) -> bool:
@@ -62,6 +85,10 @@ _IMPORT_BOUNDARY_CASES = [
     (_SEND_HANDLERS, _NO_CTX_BUILDER, None),
     (_TOOL_LOOP, _NO_CTX_BUILDER, None),
     (_TOOL_LOOP_ACTIONS, _NO_CTX_BUILDER, None),
+    # ChatSession must not import the panel layer (factory owns listeners/sidebar).
+    (_CHAT_SESSION, ("plugin.chatbot.panel", "panel", "plugin.chatbot.panel_factory", "panel_factory"), None),
+    # chat_sidebar_mode is a leaf of pure helpers; it must not import panel.
+    (_CHAT_SIDEBAR_MODE, ("plugin.chatbot.panel", "panel"), None),
     # Compaction is pure; it runs from both the sidebar and the headless path.
     (_COMPACTION, ("uno", "plugin.chatbot.panel", "panel", "plugin.chatbot.tool_loop", "tool_loop", "llm_request_lane"), "llm_request_lane"),
 ]
@@ -75,6 +102,22 @@ def test_module_import_boundaries(path: Path, forbidden: tuple[str, ...], check_
         assert name not in imported
     if check_call is not None:
         assert not _calls_name(path, check_call)
+
+
+def test_send_paths_read_cancellation_via_spawn_scope() -> None:
+    """Stop scope must be captured via spawn_scope(), never re-read from the live field.
+
+    The drain clears ``_send_cancellation`` and the next send replaces it, so a
+    worker/drain that re-reads ``host._send_cancellation`` follows the wrong
+    scope and misses Stop. ``spawn_scope`` in send_state.py is the one supported
+    capture; panel.py owns the field itself and is exempt.
+    """
+    send_state = _REPO_ROOT / "plugin" / "chatbot" / "send_state.py"
+    for path in (_SEND_HANDLERS, _TOOL_LOOP):
+        hits = _reads_attribute(path, "_send_cancellation")
+        assert hits == [], f"{path.name}:{hits}: read of _send_cancellation; use spawn_scope(host) captured at spawn time instead"
+    # spawn_scope itself is the sole sanctioned reader outside panel.py.
+    assert _reads_attribute(send_state, "_send_cancellation") != []
 
 
 @pytest.mark.parametrize(("rel_path", "logger_name"), [("plugin/chatbot/panel_factory.py", "plugin.chatbot.panel_factory"), ("plugin/librepy/panel_factory.py", "plugin.librepy.panel_factory")])
