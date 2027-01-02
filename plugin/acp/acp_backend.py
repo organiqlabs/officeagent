@@ -827,7 +827,8 @@ class ACPBackend(AgentBackend):
             cmd_line.extend(self._extra_args)
             cmd_line.extend(self._managed_log_args())
 
-            # Pass only the extra variables. ACPConnection.start merges them over os.environ.
+            # Pass only the extra variables. ManagedSubprocess (via ACPConnection)
+            # merges them over os.environ; see merge order in managed_subprocess.py.
             conn = ACPConnection(cmd_line=cmd_line, env=self.get_env_vars() or None)
             with self._state_lock:
                 self._conn = conn
