@@ -108,6 +108,8 @@ is broken again, fix the enforcement at the highest level that works, then updat
 | No raw `threading.Thread` in production code (use `run_in_background`/`AsyncProcess`)                                  | Semgrep rule `raw-uno-thread-ban` in `tests/semgrep/uno_thread_safety.yml` (`# nosemgrep` only with reason) |
 | Sequence UNO properties must be typed (`uno_any` via `uno.invoke`), never plain tuples to `setPropertyValue`           | `tests/framework/test_uno_call_guards.py` (zero-baseline AST guard)                                         |
 | `uno.getComponentContext()` only in the sanctioned `get_ctx` fallback (use the caller's ctx elsewhere)                 | `tests/framework/test_uno_call_guards.py` (allowlist: `uno_context.get_ctx`, test harness resolver)         |
+| No `import pytest` in `*_uno.py` tests (LibreOffice Python has none); use plain asserts                                 | `tests/framework/test_uno_call_guards.py::test_no_pytest_import_in_uno_tests` (zero-baseline AST guard)       |
+| Every `plugin/*.py` ships in some bundle or is dev-only (new modules must be consciously placed)                      | `tests/framework/test_uno_call_guards.py::test_every_plugin_module_is_shipped_or_dev_only`; per-bundle closure in `tests/scripts/test_librepy_import_graph.py` / `test_librepy_compute_bundle.py` / `test_build_libreharper_oxt.py` |
 
 ---
 
