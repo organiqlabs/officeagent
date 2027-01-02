@@ -992,7 +992,7 @@ class ToolCallingMixin:
                 on_stopped=self._handle_stream_stopped,
                 on_error=self._on_stream_error_keeps_drain,
                 on_status_fn=self._panel._set_status,
-                cancel=self._panel._send_cancellation,
+                cancel=spawn_scope(self._panel),
                 show_search_thinking=show_search_thinking,
                 on_approval_required=lambda item: show_inline_approval(self._panel, item),
                 flush_pending=turn.batcher.flush,

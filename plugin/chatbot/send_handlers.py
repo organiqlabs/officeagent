@@ -213,7 +213,7 @@ class SendHandlersMixin:
         try:
             # worker_fn closes over StreamQueue. Putting on a different object
             # would miss terminal items and drain would queue a second STREAM_DONE.
-            run_async_worker_with_drain(self._panel.ctx, lambda _q: worker_fn(), apply_chunk, on_stream_done, on_error, on_status_fn=self._panel._set_status, cancel=self._panel._send_cancellation, on_stopped_fn=on_stopped, name="chatbot-send-handler", q=q, on_approval_required=on_approval_callback)
+            run_async_worker_with_drain(self._panel.ctx, lambda _q: worker_fn(), apply_chunk, on_stream_done, on_error, on_status_fn=self._panel._set_status, cancel=spawn_scope(self._panel), on_stopped_fn=on_stopped, name="chatbot-send-handler", q=q, on_approval_required=on_approval_callback)
         finally:
 
             def _drain_epilogue() -> None:
