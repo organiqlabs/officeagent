@@ -557,7 +557,7 @@ def test_stderr_thread_name() -> None:
     assert stderr_thread_name("---", fallback="warm") == "wa-warm-stderr"
 
 
-def test_lease_cancel_aborts_wait_within_poll(tmp_path: Any, supervisor: Supervisor) -> None:
+def test_lease_cancel_aborts_wait_within_poll(tmp_path: Any, supervisor: Supervisor, monkeypatch: pytest.MonkeyPatch) -> None:
     script = _stdio_worker(tmp_path)
     warm = WarmChild(_spec(script), supervisor=supervisor)
     holder_ready = threading.Event()
@@ -576,15 +576,29 @@ def test_lease_cancel_aborts_wait_within_poll(tmp_path: Any, supervisor: Supervi
     scope = SendCancellation()
 
     def flip() -> None:
-        time.sleep(0.1)
+        assert waiter_blocked.wait(timeout=10)
         scope.cancel()
 
-    threading.Thread(target=flip, daemon=True).start()
+    waiter_blocked = threading.Event()
+    real_is_cancelled = warm_child_mod.is_cancelled
+
+    def _signaling_is_cancelled(scope_obj: Any) -> bool:
+        # The lease wait loop polls is_cancelled each slice; the first poll with
+        # our scope proves the waiter is blocked in the loop.
+        if scope_obj is scope:
+            waiter_blocked.set()
+        return real_is_cancelled(scope_obj)
+
+    monkeypatch.setattr(warm_child_mod, "is_cancelled", _signaling_is_cancelled)
+    flip_thread = threading.Thread(target=flip, daemon=True)
     try:
+        flip_thread.start()
         with warm.lease(Deadline(30), wait=30, cancel=scope, poll_sec=0.05) as leased:
             assert isinstance(leased, dict)
             assert leased.get("code") == "CANCELLED"
     finally:
+        flip_thread.join(timeout=10)
+        assert not flip_thread.is_alive()
         release_holder.set()
         holder_thread.join(timeout=15)
         warm.retire()
